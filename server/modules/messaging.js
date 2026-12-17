@@ -21,9 +21,37 @@ function init() {
 }
 
 const env = (k) => process.env[k] || '';
+// Credentials come from the environment, or from the settings row that the Ops
+// centre writes, so the owner never has to open a hosting control panel.
+function storedCfg() {
+  try {
+    const row = db().prepare("SELECT value FROM settings WHERE key='messaging'").get();
+    return parse(row && row.value, {}) || {};
+  } catch { return {}; }
+}
+function cfg() {
+  const s = storedCfg();
+  const wa = s.whatsapp || {}, sm = s.msg91 || {};
+  return {
+    whatsapp: {
+      token: env('WHATSAPP_TOKEN') || wa.token || '',
+      phone_id: env('WHATSAPP_PHONE_ID') || wa.phone_id || '',
+      template: env('WHATSAPP_TEMPLATE') || wa.template || '',
+      template_lang: env('WHATSAPP_TEMPLATE_LANG') || wa.template_lang || 'en',
+    },
+    msg91: {
+      authkey: env('MSG91_AUTHKEY') || sm.authkey || '',
+      sender: env('MSG91_SENDER') || sm.sender || 'YASHCL',
+      template_id: env('MSG91_TEMPLATE_ID') || sm.template_id || '',
+    },
+    fcm: s.fcm || {},
+  };
+}
+
 function providerFor(channel) {
-  if (channel === 'whatsapp' && env('WHATSAPP_TOKEN') && env('WHATSAPP_PHONE_ID')) return 'whatsapp_cloud';
-  if (channel === 'sms' && env('MSG91_AUTHKEY')) return 'msg91';
+  const c = cfg();
+  if (channel === 'whatsapp' && c.whatsapp.token && c.whatsapp.phone_id) return 'whatsapp_cloud';
+  if (channel === 'sms' && c.msg91.authkey) return 'msg91';
   if (channel === 'email' && env('SMTP_URL')) return 'smtp';
   return null;
 }
@@ -70,18 +98,19 @@ async function deliver(id) {
   }
   try {
     let res;
+    const c = cfg();
     if (provider === 'whatsapp_cloud') {
       const to = m.to_phone.length === 10 ? '91' + m.to_phone : m.to_phone;
-      const tpl = m.template && env('WHATSAPP_TEMPLATE_' + String(m.template).toUpperCase());
+      const tpl = (m.template && (c.whatsapp.templates || {})[m.template]) || (m.template && env('WHATSAPP_TEMPLATE_' + String(m.template).toUpperCase())) || c.whatsapp.template || '';
       const payload = parse(m.payload, {}) || {};
       const body = tpl
-        ? { messaging_product: 'whatsapp', to, type: 'template', template: { name: tpl, language: { code: env('WHATSAPP_TEMPLATE_LANG') || 'en' }, components: [{ type: 'body', parameters: (payload.params || [m.body]).map((t) => ({ type: 'text', text: String(t) })) }] } }
+        ? { messaging_product: 'whatsapp', to, type: 'template', template: { name: tpl, language: { code: c.whatsapp.template_lang || 'en' }, components: [{ type: 'body', parameters: (payload.params || [m.body]).map((t) => ({ type: 'text', text: String(t) })) }] } }
         : { messaging_product: 'whatsapp', to, type: 'text', text: { preview_url: false, body: m.body } };
-      res = await post(`https://graph.facebook.com/${env('WHATSAPP_API_VERSION') || 'v21.0'}/${env('WHATSAPP_PHONE_ID')}/messages`,
-        { Authorization: 'Bearer ' + env('WHATSAPP_TOKEN'), 'Content-Type': 'application/json' }, J(body));
+      res = await post(`https://graph.facebook.com/${c.whatsapp.api_version || 'v21.0'}/${c.whatsapp.phone_id}/messages`,
+        { Authorization: 'Bearer ' + c.whatsapp.token, 'Content-Type': 'application/json' }, J(body));
     } else if (provider === 'msg91') {
-      const body = J({ sender: env('MSG91_SENDER') || 'YASHCL', route: '4', country: '91', sms: [{ message: m.body, to: [m.to_phone] }] });
-      res = await post('https://api.msg91.com/api/v2/sendsms', { authkey: env('MSG91_AUTHKEY'), 'Content-Type': 'application/json' }, body);
+      const body = J({ sender: c.msg91.sender || 'YASHCL', route: '4', country: '91', sms: [{ message: m.body, to: [m.to_phone] }] });
+      res = await post('https://api.msg91.com/api/v2/sendsms', { authkey: c.msg91.authkey, 'Content-Type': 'application/json' }, body);
     } else {
       res = { status: 200, body: '{}' };
     }
@@ -166,6 +195,32 @@ function mount(app, ctx) {
     res.json(m);
   });
 
+  // The owner pastes gateway credentials here (Admin -> Ops centre -> Messages),
+  // so a new WhatsApp/SMS provider never needs a hosting control panel.
+  app.get('/api/messages/settings', auth(['admin']), (req, res) => {
+    const c = cfg();
+    const mask = (v) => (v ? String(v).slice(0, 4) + '...' + String(v).slice(-3) : '');
+    res.json({
+      whatsapp: { phone_id: c.whatsapp.phone_id, token: mask(c.whatsapp.token), template: c.whatsapp.template, template_lang: c.whatsapp.template_lang, ready: !!(c.whatsapp.token && c.whatsapp.phone_id) },
+      msg91: { authkey: mask(c.msg91.authkey), sender: c.msg91.sender, template_id: c.msg91.template_id, ready: !!c.msg91.authkey },
+      fcm: { configured: !!require('./push').status().configured },
+    });
+  });
+  app.post('/api/messages/settings', auth(['admin']), (req, res) => {
+    const b = req.body || {};
+    const cur = storedCfg();
+    const next = { ...cur };
+    if (b.whatsapp) next.whatsapp = { ...(cur.whatsapp || {}), ...b.whatsapp };
+    if (b.msg91) next.msg91 = { ...(cur.msg91 || {}), ...b.msg91 };
+    if (b.fcm) next.fcm = { ...(cur.fcm || {}), ...b.fcm };
+    ['whatsapp.token', 'msg91.authkey'].forEach((k) => {
+      const [g, f] = k.split('.');
+      if (next[g] && typeof next[g][f] === 'string' && /^.{0,4}\.\.\..{0,3}$/.test(next[g][f])) next[g][f] = (cur[g] || {})[f] || '';
+    });
+    db().prepare("INSERT OR REPLACE INTO settings(key,value) VALUES('messaging',?)").run(J(next));
+    audit && audit(req.user.id, 'update', 'settings', 'messaging');
+    res.json({ ok: true, whatsapp_ready: !!(next.whatsapp && next.whatsapp.token && next.whatsapp.phone_id), sms_ready: !!(next.msg91 && next.msg91.authkey) });
+  });
   app.post('/api/messages/test', auth(['admin']), async (req, res) => {
     const { phone, body, channel } = req.body || {};
     if (!phoneDigits(phone)) return res.status(400).json({ error: 'Mobile number chahiye' });

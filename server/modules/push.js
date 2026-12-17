@@ -16,7 +16,15 @@ function init() {
 function db() { init(); return require('../db').db; }
 
 function serviceAccount() {
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT || process.env.FCM_SERVICE_ACCOUNT;
+  let raw = process.env.FIREBASE_SERVICE_ACCOUNT || process.env.FCM_SERVICE_ACCOUNT;
+  if (!raw) {
+    // The Ops centre can store it, so no hosting panel is needed.
+    try {
+      const row = require('../db').db.prepare("SELECT value FROM settings WHERE key='messaging'").get();
+      const cfg = row ? JSON.parse(row.value) : {};
+      raw = (cfg.fcm && cfg.fcm.service_account) || '';
+    } catch { raw = ''; }
+  }
   if (!raw) return null;
   try {
     const json = raw.trim().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8');
@@ -142,7 +150,7 @@ function mount(app, ctx) {
       configured: !!sa, project: sa ? sa.project_id : null,
       devices: d.prepare('SELECT COUNT(*) n FROM device_tokens').get().n,
       by_user: d.prepare('SELECT u.name, u.role, COUNT(t.id) devices FROM device_tokens t JOIN users u ON u.id=t.user_id GROUP BY t.user_id').all(),
-      note: sa ? 'Danger alarms will ring even when the app is closed.' : 'Add FIREBASE_SERVICE_ACCOUNT to turn on background alarms.',
+      note: sa ? 'Danger alarms will ring even when the app is closed.' : 'Paste the Firebase service account in Ops centre -> Messages to turn on background alarms.',
     });
   });
 
@@ -153,4 +161,9 @@ function mount(app, ctx) {
   });
 }
 
-module.exports = { mount, notifyUsers, notifyRole, serviceAccount };
+function status() {
+  const sa = serviceAccount();
+  return { configured: !!sa, project: sa ? sa.project_id : null };
+}
+
+module.exports = { mount, notifyUsers, notifyRole, serviceAccount, status };

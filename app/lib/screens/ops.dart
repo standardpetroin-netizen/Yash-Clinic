@@ -157,11 +157,19 @@ class _Messages extends StatelessWidget {
           Surface(
             title: I18n.t('Delivery channels'),
             sub: I18n.t('WhatsApp Cloud API or MSG91 SMS. Add the keys and the queue drains itself.'),
-            action: FilledButton.icon(
-              onPressed: () => _testSheet(c, reload),
-              icon: const Icon(Icons.send_rounded, size: 16),
-              label: Text(I18n.t('Send a test')),
-            ),
+            action: Row(mainAxisSize: MainAxisSize.min, children: [
+              OutlinedButton.icon(
+                onPressed: () => _keysSheet(c, reload),
+                icon: const Icon(Icons.vpn_key_outlined, size: 16),
+                label: Text(I18n.t('Gateway keys')),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                onPressed: () => _testSheet(c, reload),
+                icon: const Icon(Icons.send_rounded, size: 16),
+                label: Text(I18n.t('Send a test')),
+              ),
+            ]),
             child: Wrap(spacing: 8, runSpacing: 8, children: [
               for (final ch in channels) Tag('${ch['channel']} • ${ch['ready'] == true ? I18n.t('ready') : I18n.t('needs keys')}', color: ch['ready'] == true ? T.green : T.amber, dot: true),
               Tag('${stats['total'] ?? 0} ${I18n.t('messages')}', color: T.brand),
@@ -202,6 +210,66 @@ class _Messages extends StatelessWidget {
           ),
         ]);
       });
+
+void _keysSheet(BuildContext c, Future<void> Function() reload) async {
+  final wa = TextEditingController();
+  final waPhone = TextEditingController();
+  final waTpl = TextEditingController();
+  final smsKey = TextEditingController();
+  final smsSender = TextEditingController(text: 'YASHCL');
+  final fcm = TextEditingController();
+  try {
+    final s = Map.from(await Api.get('/api/messages/settings'));
+    final w = Map.from(s['whatsapp'] ?? {});
+    final m = Map.from(s['msg91'] ?? {});
+    waPhone.text = '${w['phone_id'] ?? ''}';
+    waTpl.text = '${w['template'] ?? ''}';
+    smsSender.text = '${m['sender'] ?? 'YASHCL'}';
+    wa.text = '${w['token'] ?? ''}';
+    smsKey.text = '${m['authkey'] ?? ''}';
+  } catch (_) {}
+  if (!c.mounted) return;
+  await showModalBottomSheet(
+    context: c,
+    isScrollControlled: true,
+    builder: (c2) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(c2).viewInsets.bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          SheetHead(title: I18n.t('Gateway keys'), sub: I18n.t('Saved in this clinic\'s own database. Nothing is sent until these are right.')),
+          const SizedBox(height: 8),
+          Field(label: 'WhatsApp phone number id', child: TextField(controller: waPhone, decoration: const InputDecoration(hintText: '123456789012345'))),
+          Field(label: 'WhatsApp access token', hint: I18n.t('leave as dots to keep the saved one'), child: TextField(controller: wa, decoration: const InputDecoration(hintText: 'EAAG...'))),
+          Field(label: 'Approved template name (optional)', child: TextField(controller: waTpl, decoration: const InputDecoration(hintText: 'appointment_reminder'))),
+          const SizedBox(height: 6),
+          Field(label: 'MSG91 auth key', child: TextField(controller: smsKey, decoration: const InputDecoration(hintText: 'authkey'))),
+          Field(label: 'SMS sender id', child: TextField(controller: smsSender)),
+          Field(label: 'Firebase service account JSON', hint: I18n.t('turns on background alarms when the app is closed'), child: TextField(controller: fcm, maxLines: 3, decoration: const InputDecoration(hintText: '{ "type": "service_account", ... }'))),
+          const SizedBox(height: 6),
+          FilledButton(
+            onPressed: () async {
+              try {
+                final body = <String, dynamic>{
+                  'whatsapp': {'phone_id': waPhone.text.trim(), 'token': wa.text.trim(), 'template': waTpl.text.trim()},
+                  'msg91': {'authkey': smsKey.text.trim(), 'sender': smsSender.text.trim()},
+                  if (fcm.text.trim().isNotEmpty) 'fcm': {'service_account': fcm.text.trim()},
+                };
+                await Api.post('/api/messages/settings', body);
+                if (c2.mounted) Navigator.pop(c2);
+                reload();
+                if (c.mounted) toast(c, I18n.t('Saved. Send a test to confirm.'));
+              } catch (e) {
+                if (c2.mounted) toast(c2, '$e', error: true);
+              }
+            },
+            child: Text(I18n.t('Save keys')),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
 
   void _testSheet(BuildContext c, Future<void> Function() reload) {
     final phone = TextEditingController(text: Api.user?['phone']?.toString() ?? '');
