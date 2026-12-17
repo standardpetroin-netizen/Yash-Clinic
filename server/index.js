@@ -1093,6 +1093,22 @@ require('./hr')({ app, db, auth, audit, notify, today, J, parse });
 const alarms = require('./alerts')({ app, db, auth, audit, notify, J, parse, nowIso, jwt, SECRET });
 require('./modules/clinical2')({ app, db, auth, audit, J, parse, nowIso });
 require('./modules/ledger2')({ app, db, auth, audit, J, parse, nowIso, today });
+// wave four: the day-care sheet, antenatal card, chronic plans, lab quality,
+// outsourced tests, staff leave, purchase orders, the three printed papers,
+// prescription verification, sealed backups and the audit chain.
+require('./modules/mar')({ app, db, auth, audit, nowIso, today });
+require('./modules/antenatal')({ app, db, auth, audit, J, parse, nowIso, today });
+require('./modules/careplan')({ app, db, auth, audit, J, parse, nowIso, today });
+require('./modules/labqc')({ app, db, auth, audit, J, parse, nowIso, today });
+require('./modules/outsource')({ app, db, auth, audit, parse, nowIso, today });
+require('./modules/leave')({ app, db, auth, audit, nowIso, today });
+require('./modules/purchase')({ app, db, auth, audit, J, parse, nowIso, today });
+require('./modules/docs2')({ app, db, auth, audit, nowIso, today });
+const VERIFY = require('./modules/verify');
+VERIFY({ app, db, auth, audit, parse, nowIso, today });
+global.__drawQr = VERIFY.drawQr;
+require('./modules/backup2')({ app, db, auth, audit, nowIso });
+require('./modules/auditchain')({ app, db, auth, audit, nowIso });
 global.__alarms = alarms;
 
 // live device fabric, patient capture into the case study, and code/ABHA sign-in

@@ -255,7 +255,9 @@ module.exports = function mountLive({ app, db, auth, audit, notify, today, J, pa
     const staff = db.prepare("SELECT * FROM users WHERE upper(replace(login_code,'-',''))=? AND role<>'patient' AND active=1").get(raw)
       || db.prepare("SELECT * FROM users WHERE upper(login_code)=? AND role<>'patient' AND active=1").get(String((req.body || {}).code || '').toUpperCase().trim());
     if (staff) {
-      const token = jwt.sign({ id: staff.id, role: staff.role, name: staff.name }, SECRET, { expiresIn: '12h' });
+      // tv must ride in the token, otherwise "log out everywhere" locks every
+      // staff code out until the next restart.
+      const token = jwt.sign({ id: staff.id, role: staff.role, name: staff.name, tv: Number(staff.token_version || 0) }, SECRET, { expiresIn: '12h' });
       audit(staff.id, 'login', 'user', staff.id, 'code');
       return res.json({ kind: 'staff', token, user: { id: staff.id, name: staff.name, role: staff.role, phone: staff.phone, specialty: staff.specialty, fee: staff.fee, reg_no: staff.reg_no } });
     }

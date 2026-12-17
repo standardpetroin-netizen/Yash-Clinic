@@ -7,6 +7,8 @@ import 'clinical_cards.dart';
 import 'trends.dart';
 import 'live.dart';
 import '../i18n.dart';
+import 'patient_cards5.dart';
+import 'wave5.dart' show MarSheetCard;
 
 /// Patient 360° — one screen that answers "who is this patient, what happened
 /// to them, what are they on, and what do we owe or are owed".
@@ -96,6 +98,14 @@ class _Patient360State extends State<Patient360> {
                   PatientEwsCard(patientId: widget.patientId),
                   const SizedBox(height: 14),
                   PatientTrendsCard(patientId: widget.patientId),
+                  const SizedBox(height: 14),
+                  PapersCard(patientId: widget.patientId, visitId: visits.isEmpty ? null : (visits.first['id'] as int?)),
+                  const SizedBox(height: 14),
+                  AncCard(patientId: widget.patientId),
+                  const SizedBox(height: 14),
+                  CarePlanCard(patientId: widget.patientId),
+                  const SizedBox(height: 14),
+                  MarSheetCard(patientId: widget.patientId),
                   const SizedBox(height: 14),
                   VaccinationCard(patientId: widget.patientId),
                   const SizedBox(height: 14),

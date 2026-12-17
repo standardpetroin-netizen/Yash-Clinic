@@ -6,6 +6,7 @@ import '../design.dart';
 import '../i18n.dart';
 import 'ops.dart' show openDocUrl;
 import 'fixdesk.dart';
+import 'wave5.dart';
 
 Future<void> _open(BuildContext c, String path) async => openDocUrl(c, path);
 
@@ -186,6 +187,10 @@ class _QualityTabState extends State<QualityTab> {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const EarlyWarningCard(),
           const SizedBox(height: 14),
+          const LabQcCard(),
+          const SizedBox(height: 14),
+          const OutsourceCard(),
+          const SizedBox(height: 14),
           const DuplicatePatientsCard(),
           const SizedBox(height: 14),
           Surface(
@@ -250,6 +255,8 @@ class _MoneyTruthTabState extends State<MoneyTruthTab> {
         final reg = Map.from(m['reg'] ?? {});
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const CashShiftCard(),
+          const SizedBox(height: 14),
+          const PurchaseOrderCard(),
           const SizedBox(height: 14),
           Surface(
             title: I18n.t('Credit notes and refunds'),
@@ -510,6 +517,12 @@ class _ReliabilityTabState extends State<ReliabilityTab> {
             ),
             child: _row(I18n.t('Cost'), I18n.t('Rs 0: TOTP is computed on the phone, nothing is sent')),
           ),
+          const SizedBox(height: 14),
+          const OffsiteBackupCard(),
+          const SizedBox(height: 14),
+          const AuditChainCard(),
+          const SizedBox(height: 14),
+          const LeaveCard(),
           const SizedBox(height: 14),
           const AuditDiffsCard(),
           const SizedBox(height: 14),
