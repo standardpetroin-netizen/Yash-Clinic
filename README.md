@@ -46,6 +46,26 @@ Demo data (clinic, 4 doctors, staff, 24 drugs, 9 lab tests, 11 devices, 7 camera
 | Lab | 9000000008 | lab123 |
 | Patient | 9811111111 | patient123 |
 
+
+## Live
+
+| What | URL |
+|---|---|
+| Website | https://justdeal24x7.com |
+| Web portal (same app in the browser) | https://justdeal24x7.com/app/ |
+| Waiting-room TV board | https://justdeal24x7.com/board |
+| API health | https://justdeal24x7.com/api/health |
+
+Hosted on Hostinger (Node 22). The API, portal and board run on the Node app;
+`server/public/site` is the marketing page. Deployment notes, including why a Git
+pull alone can leave a 503 and how the app now recovers on its own, are in
+[HOSTINGER.md](HOSTINGER.md).
+
+The database opens through a driver cascade: `better-sqlite3` when the host's glibc
+allows the prebuilt binary, otherwise Node's built-in `node:sqlite`. The live host
+uses `node:sqlite` (its glibc is older than the prebuilt expects). `/api/health`
+reports which driver is active.
+
 ## App build
 
 ```bash
