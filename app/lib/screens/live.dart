@@ -885,11 +885,21 @@ class _DeviceConsoleScreenState extends State<DeviceConsoleScreen> {
   /// The patient this machine is currently working on. Kept across refreshes so a
   /// test reading does not silently drop the patient the real reading carried.
   int? patientId;
+  String? patientName, patientUhid;
 
   Future<List> _load() async {
     final rows = List.from(await Api.get('/api/devices/${d['id']}/events'));
     final tagged = rows.firstWhere((e) => e['patient_id'] != null, orElse: () => null);
     if (tagged != null) patientId = tagged['patient_id'] as int?;
+    if (patientId != null && patientName == null) {
+      try {
+        final p = Map.from(await Api.get('/api/patients/$patientId'));
+        patientName = p['name'] as String?;
+        patientUhid = p['uhid'] as String?;
+      } on ApiError {
+        // the patient row can be missing on an old event; the id is enough
+      }
+    }
     return rows;
   }
 
@@ -1027,7 +1037,7 @@ class _DeviceConsoleScreenState extends State<DeviceConsoleScreen> {
               final live = mins != null && mins < 5;
               var patient = d['latest'] is Map ? (d['latest'] as Map)['patient'] : null;
               if (patient == null && patientId != null) {
-                patient = {'id': patientId, 'name': '${I18n.t('Patient')} #$patientId', 'uhid': ''};
+                patient = {'id': patientId, 'name': patientName ?? '${I18n.t('Patient')} #$patientId', 'uhid': patientUhid ?? ''};
               }
               final (big, label, unit) = _headline(latest);
               final chips = _chips(latest);
