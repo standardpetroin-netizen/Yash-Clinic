@@ -561,6 +561,26 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   .price-card{padding:4px 16px 12px}
 }
 
+
+/* ---------- responsive pass for the new photo heads and bands (kept last so it wins) ---------- */
+@media (max-width:980px){
+  .sec-head.split{grid-template-columns:1fr;gap:26px;margin-bottom:34px}
+  .sec-head.split .art{aspect-ratio:16/11}
+  .sec-head.split .art.tall{aspect-ratio:16/11}
+  .emerg-in{grid-template-columns:1fr;gap:26px}
+  .emerg{padding:56px 0}
+  .ecg-in{grid-template-columns:1fr;gap:16px}
+  .ecg-stats{justify-content:flex-start;gap:26px}
+  .ecg-stats div{text-align:left}
+  .ecg-svg{height:64px}
+  .ecg-band{padding:28px 0}
+}
+@media (max-width:620px){
+  .ecg-label{font-size:11px;letter-spacing:.07em}
+  .ecg-stats b{font-size:16px}
+  .emerg-art{aspect-ratio:16/10;border-radius:20px}
+  .art{border-radius:20px}
+}
 </style>
 </head>
 <body>
