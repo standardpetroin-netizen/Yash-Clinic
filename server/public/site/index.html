@@ -698,6 +698,24 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
     dateInput.min = d.toISOString().slice(0, 10);
   }
 
+  function whatsappFallback(data) {
+    var doctorSel = document.getElementById('bDoctor');
+    var doctorLabel = doctorSel && doctorSel.options[doctorSel.selectedIndex]
+      ? doctorSel.options[doctorSel.selectedIndex].text : 'Doctor';
+    var text = 'Namaste Yash Clinic, appointment request\n'
+      + 'Name: ' + (data.name || '') + '\n'
+      + 'Phone: ' + (data.phone || '') + '\n'
+      + 'Doctor: ' + doctorLabel + '\n'
+      + 'Date: ' + (data.preferred_date || '') + '\n'
+      + 'Time: ' + (data.slot === 'evening' ? 'Evening 5-8 pm' : 'Morning 9:30 am - 1:30 pm') + '\n'
+      + 'Problem: ' + (data.reason || '-');
+    var url = 'https://wa.me/919876543210?text=' + encodeURIComponent(text);
+    ok.innerHTML = 'Request seedha WhatsApp par bhejein: <a href="' + url
+      + '" target="_blank" rel="noopener" style="color:#0B4FD6;font-weight:800;text-decoration:underline">WhatsApp kholen</a>'
+      + ' <span style="display:block;font-weight:500;margin-top:4px">Message pehle se bhara hua hai, bas send dabaein. Clinic call karke time confirm karega.</span>';
+    ok.classList.add('show');
+  }
+
   if (form) {
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -727,14 +745,15 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
             ok.classList.add('show');
             form.reset();
             if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
-          } else {
-            err.textContent = res.j.error || 'Request nahi gayi, dobara try karein.';
+          } else if (res.j && res.j.error && /naam|mobile/i.test(res.j.error)) {
+            err.textContent = res.j.error;
             err.classList.add('show');
+          } else {
+            whatsappFallback(data);
           }
         })
         .catch(function () {
-          err.textContent = 'Network problem. Clinic ko seedha call karein: +91 98765 43210';
-          err.classList.add('show');
+          whatsappFallback(data);
         })
         .finally(function () { btn.disabled = false; btn.textContent = 'Request slot'; });
     });

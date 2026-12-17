@@ -119,6 +119,11 @@ CREATE TABLE IF NOT EXISTS leaves (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, from_date TEXT, to_date TEXT, reason TEXT,
   status TEXT DEFAULT 'pending', substitute_id INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS appointment_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, clinic_id INTEGER DEFAULT 1, name TEXT, phone TEXT,
+  doctor_id INTEGER, preferred_date TEXT, slot TEXT, reason TEXT,
+  status TEXT DEFAULT 'new', source TEXT DEFAULT 'website', created_at TEXT
+);
 CREATE TABLE IF NOT EXISTS appointments (
   id INTEGER PRIMARY KEY AUTOINCREMENT, clinic_id INTEGER DEFAULT 1, patient_id INTEGER, doctor_id INTEGER,
   date TEXT, time TEXT, channel TEXT DEFAULT 'walk-in', priority TEXT DEFAULT 'normal',

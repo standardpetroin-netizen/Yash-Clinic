@@ -251,6 +251,31 @@ function queueFor(doctor_id, date) {
 app.get('/api/queue/:doctorId', auth(), (req, res) => res.json(queueFor(req.params.doctorId, req.query.date || today())));
 
 // public TV board (no auth)
+// Website booking request: the only write the public site can make. Staff confirm
+// it from reception; nothing is booked until they do.
+app.post('/api/public/appointment-request', (req, res) => {
+  const b = req.body || {};
+  const name = String(b.name || '').trim().slice(0, 80);
+  const phone = String(b.phone || '').replace(/\D/g, '').slice(-10);
+  if (name.length < 2) return res.status(400).json({ ok: false, error: 'Apna naam likhein' });
+  if (phone.length !== 10) return res.status(400).json({ ok: false, error: '10 digit mobile number daalein' });
+  const recent = db.prepare("SELECT count(*) c FROM appointment_requests WHERE phone=? AND created_at > datetime('now','-1 day')").get(phone);
+  if (recent && recent.c >= 3) return res.status(429).json({ ok: false, error: 'Aaj ke liye request bhej di gayi hai, clinic call karega' });
+  const info = db.prepare('INSERT INTO appointment_requests(name,phone,doctor_id,preferred_date,slot,reason,created_at) VALUES(?,?,?,?,?,?,?)')
+    .run(name, phone, b.doctor_id || null, b.preferred_date || today(), b.slot || 'morning', String(b.reason || '').slice(0, 200), nowIso());
+  res.json({ ok: true, id: info.lastInsertRowid, message: 'Request mil gaya. Clinic se call aayega confirm karne ke liye.' });
+});
+
+app.get('/api/appointment-requests', auth(['reception', 'admin']), (req, res) => {
+  res.json(db.prepare("SELECT r.*, u.name doctor_name FROM appointment_requests r LEFT JOIN users u ON u.id=r.doctor_id WHERE r.status='new' ORDER BY r.id DESC LIMIT 100").all());
+});
+
+app.put('/api/appointment-requests/:id', auth(['reception', 'admin']), (req, res) => {
+  const status = ['new', 'contacted', 'booked', 'dropped'].includes(req.body.status) ? req.body.status : 'contacted';
+  db.prepare('UPDATE appointment_requests SET status=? WHERE id=?').run(status, req.params.id);
+  res.json({ ok: true });
+});
+
 app.get('/api/public/board', (req, res) => {
   const docs = db.prepare("SELECT id,name,specialty FROM users WHERE role='doctor' AND active=1").all();
   res.json({ clinic: 'Yash Clinic', time: nowIso(), rooms: docs.map((d) => { const q = queueFor(d.id, today()); return { doctor: d.name, specialty: d.specialty, room: 'Room ' + (((d.id - 2) % 3) + 1), current: q.current && q.current.token, next: q.next && q.next.token, waiting: q.waiting.length, eta_min: q.waiting.length ? q.waiting[0].eta_min : 0 }; }) });
@@ -833,6 +858,27 @@ app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
   res.status(500).json({ error: 'Server error', detail: String((err && err.message) || err).slice(0, 300) });
 });
+
+// ---- restart when a deploy replaces the code -------------------------------
+// The hosting panel updates files but does not restart the process, so new routes
+// stayed invisible until something crashed. Watch our own files and exit cleanly;
+// the app supervisor starts us again on the new code.
+if (process.env.RESTART_ON_DEPLOY !== '0') {
+  const fs = require('fs');
+  const watched = [__filename, require('path').join(__dirname, 'db.js'), require('path').join(__dirname, 'bootstrap.js')];
+  const stamp = () => watched.map((f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } }).join(',');
+  let last = stamp();
+  const startedAt = Date.now();
+  const timer = setInterval(() => {
+    if (stamp() === last) return;
+    last = stamp();
+    if (Date.now() - startedAt < 60000) return;
+    console.log('[yash-clinic] code changed on disk, exiting so the supervisor reloads it');
+    clearInterval(timer);
+    setTimeout(() => process.exit(0), 3000);
+  }, 30000);
+  if (timer.unref) timer.unref();
+}
 
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST || '0.0.0.0';
