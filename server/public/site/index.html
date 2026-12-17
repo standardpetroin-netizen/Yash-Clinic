@@ -261,8 +261,16 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
 .rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}
 .rv.in{opacity:1;transform:none}
 
-@media (max-width:1180px){
-  .nav-links{gap:16px;font-size:13.5px}
+@media (max-width:1420px){
+  .nav-links{gap:18px;font-size:14px}
+  .brand{font-size:18px}
+  .brand small{font-size:11.5px;margin-left:6px}
+  .brand small:before{margin-right:6px}
+}
+@media (max-width:1300px){
+  .nav-in{padding:0 22px;gap:14px}
+  .nav-links{gap:14px;font-size:13.5px}
+  .nav-cta .btn{padding:10px 15px;font-size:13.5px}
   .brand small{display:none}
 }
 @media (max-width:980px){
