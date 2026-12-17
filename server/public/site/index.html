@@ -284,6 +284,12 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   .hero-copy{max-width:none}
   .film-card{height:auto;aspect-ratio:16/11;border-radius:22px}
   .g3,.g4,.steps,.flow,.strip-in,.hyg-list{grid-template-columns:1fr 1fr}
+  .sec-head.split,.emerg-in{grid-template-columns:1fr;gap:26px}
+  .sec-head.split .art.tall{aspect-ratio:16/11}
+  .ecg-in{grid-template-columns:1fr;gap:14px}
+  .ecg-stats{justify-content:flex-start}
+  .ecg-stats div{text-align:left}
+  .ecg-svg{height:60px}
   .nav-links{display:none}
   footer.site .cols{grid-template-columns:1fr 1fr}
   .sec{padding:64px 0}
@@ -321,6 +327,49 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
 .sec-soft{background:var(--soft)}
 .sec-alt{background:linear-gradient(180deg,#fff,var(--soft))}
 .sec-head.center{margin-left:auto;margin-right:auto;text-align:center}
+
+/* ---------- split headings: the copy on the left, a photograph fills the empty half ---------- */
+.sec-head.split{max-width:none;display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:46px;align-items:center;margin-bottom:46px}
+.sec-head.split .sh-copy{max-width:640px}
+.sec-head.split .art{aspect-ratio:16/10}
+.sec-head.split .art.tall{aspect-ratio:4/5}
+.art{position:relative;border-radius:26px;overflow:hidden;background:var(--navy);box-shadow:0 26px 60px rgba(9,32,74,.20)}
+.art img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .7s ease}
+.art:hover img{transform:scale(1.05)}
+.art:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,23,51,0) 48%,rgba(8,23,51,.52));pointer-events:none}
+.art .art-chip{position:absolute;left:16px;bottom:16px;z-index:2;display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.95);color:var(--navy);font-size:12.5px;font-weight:800;padding:9px 15px;border-radius:999px;box-shadow:0 8px 22px rgba(8,23,51,.28)}
+.art .art-chip i{width:8px;height:8px;border-radius:50%;background:var(--heart);box-shadow:0 0 0 4px rgba(227,28,45,.18)}
+.art .art-top{position:absolute;left:16px;top:16px;z-index:2;display:inline-flex;align-items:center;gap:8px;background:rgba(8,23,51,.62);backdrop-filter:blur(8px);color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.08em;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18)}
+
+/* ---------- live ECG strip: a heartbeat drawn across the band ---------- */
+.ecg-band{position:relative;overflow:hidden;background:linear-gradient(112deg,#07152F 0%,#0A204B 46%,#0C4EA2 100%);color:#fff;padding:30px 0}
+.ecg-band:before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);background-size:44px 44px;opacity:.7;pointer-events:none}
+.ecg-in{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:26px;align-items:center}
+.ecg-label{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.86)}
+.ecg-label i{width:9px;height:9px;border-radius:50%;background:var(--heart);box-shadow:0 0 0 5px rgba(227,28,45,.22);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.86)}}
+.ecg-svg{width:100%;height:74px;display:block}
+.ecg-svg .tr-base{fill:none;stroke:rgba(255,255,255,.16);stroke-width:2;vector-effect:non-scaling-stroke}
+.ecg-svg .tr-live{fill:none;stroke:#FF5A66;stroke-width:2.6;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-dasharray:280 1600;animation:trace 5.2s linear infinite;filter:drop-shadow(0 0 6px rgba(255,90,102,.75))}
+@keyframes trace{from{stroke-dashoffset:1880}to{stroke-dashoffset:0}}
+.ecg-stats{display:flex;gap:22px}
+.ecg-stats div{text-align:right}
+.ecg-stats b{display:block;font-size:19px;font-weight:900;letter-spacing:-.02em}
+.ecg-stats small{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+
+/* ---------- emergency band with the ambulance ---------- */
+.emerg{padding:76px 0;background:var(--white)}
+.emerg-in{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:46px;align-items:center}
+.emerg-art{position:relative;border-radius:26px;overflow:hidden;box-shadow:0 26px 60px rgba(9,32,74,.22);aspect-ratio:16/11;background:var(--navy)}
+.emerg-art img{width:100%;height:100%;object-fit:cover;display:block}
+.emerg-art .em-live{position:absolute;left:16px;top:16px;display:inline-flex;align-items:center;gap:8px;background:rgba(227,28,45,.94);color:#fff;font-size:11.5px;font-weight:900;letter-spacing:.09em;padding:8px 13px;border-radius:999px}
+.emerg-art .em-live i{width:8px;height:8px;border-radius:50%;background:#fff;animation:pulse 1.4s ease-in-out infinite}
+.emerg-copy h2{font-size:clamp(26px,3.2vw,38px);line-height:1.12;font-weight:900;margin:14px 0 14px}
+.emerg-copy p{color:var(--muted);font-size:16.5px}
+.emerg-list{list-style:none;display:grid;gap:12px;margin:22px 0 26px}
+.emerg-list li{display:flex;gap:12px;align-items:flex-start;font-size:14.5px;color:var(--ink)}
+.emerg-list li b{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:var(--heart-050);color:var(--heart);display:grid;place-items:center;font-size:12px;font-weight:900}
+.emerg-actions{display:flex;gap:12px;flex-wrap:wrap}
 .card{transition:transform .2s,box-shadow .2s,border-color .2s}
 .card:hover{transform:translateY(-3px);box-shadow:0 22px 48px rgba(10,31,68,.1);border-color:#C9DDF6}
 
@@ -580,6 +629,18 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   </div>
 </header>
 
+<section class="ecg-band">
+  <div class="wrap ecg-in">
+    <span class="ecg-label"><i></i>Live vitals, straight into your file</span>
+    <svg class="ecg-svg" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+      <path class="tr-base" d="M0 60 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 H1200"></path>
+      <path class="tr-live" d="M0 60 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 H1200"></path>
+    </svg>
+    <div class="ecg-stats"><div><b>Autoclave</b><small>134°C</small></div><div><b>Vitals to doctor</b><small>5 min</small></div><div><b>Registration</b><small>₹0</small></div></div>
+  </div>
+</section>
+
+
 <div class="strip">
   <div class="wrap strip-in">
     <div><b>18+ yrs</b><span>Senior doctor experience</span></div>
@@ -618,11 +679,11 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
 
 <section class="sec" id="services">
   <div class="wrap">
-    <div class="sec-head rv">
+    <div class="sec-head split rv"><div class="sh-copy">
       <span class="eyebrow">OPD services</span>
       <h2>Everyday health problems, handled properly.</h2>
       <p>Most visits are for common illnesses that need a proper look, the right tests and the right medicines, not a rushed two-minute prescription. That is exactly what our OPD is built around.</p>
-    </div>
+    </div><div class="art tall"><span class="art-top">EVERY VISIT</span><img src="assets/stetho.jpg" alt="Stethoscope used at every consultation" loading="lazy"><span class="art-chip"><i></i>A proper examination, every time</span></div></div>
     <div class="grid g4">
       <article class="card rv">
         <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg></div>
@@ -676,11 +737,11 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
 
 <section class="sec sec-alt" id="prices">
   <div class="wrap">
-    <div class="sec-head rv">
+    <div class="sec-head split rv"><div class="sh-copy">
       <span class="eyebrow">Fees, before you come</span>
       <h2>You should know the price before you sit down.</h2>
       <p>Our full fee list is printed and displayed at reception. There is no registration charge and no consultation surcharge. Medicines and a few services carry GST, which is shown separately on the bill.</p>
-    </div>
+    </div><div class="art"><span class="art-top">IN-CLINIC</span><img src="assets/ecg.jpg" alt="ECG monitor showing a heartbeat trace" loading="lazy"><span class="art-chip"><i></i>ECG here, no lab queue</span></div></div>
     <div class="price-wrap">
       <div class="price-card rv">
         <h3>Consultations</h3>
@@ -1098,11 +1159,11 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
 
 <section class="sec" id="hygiene">
   <div class="wrap">
-    <div class="sec-head rv">
+    <div class="sec-head split rv"><div class="sh-copy">
       <span class="eyebrow">Hygiene</span>
       <h2>What happens to an instrument before it touches you.</h2>
       <p>Five steps, every time, whether it is a dressing tray, a dental probe or a BP cuff.</p>
-    </div>
+    </div><div class="art"><span class="art-top">STERILE TRAY</span><img src="assets/instruments.jpg" alt="Clean clinical instruments laid out" loading="lazy"><span class="art-chip"><i></i>Autoclaved at 134°C</span></div></div>
     <div class="steps">
       <div class="step rv"><b>1</b><h4>Rinse &amp; soak</h4><p>Used instruments go straight into an enzyme soak, never back on the tray.</p></div>
       <div class="step rv"><b>2</b><h4>Ultrasonic clean</h4><p>Hidden debris is lifted off by vibration, then every piece is dried.</p></div>
@@ -1184,11 +1245,11 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
 
 <section class="sec" id="visit-flow" style="background:var(--soft)">
   <div class="wrap">
-    <div class="sec-head rv">
+    <div class="sec-head split rv"><div class="sh-copy">
       <span class="eyebrow">Your visit</span>
       <h2>Four steps, about forty minutes.</h2>
       <p>You get a token at reception and a live queue screen shows whose turn it is, so you can sit instead of standing at the counter.</p>
-    </div>
+    </div><div class="art"><span class="art-top">RECEPTION</span><img src="assets/front.jpg" alt="Clinic reception and entrance" loading="lazy"><span class="art-chip"><i></i>Token at the counter</span></div></div>
     <div class="flow">
       <div class="rv"><h4>Register</h4><p>Name, phone and a UHID. Bring an old prescription if you have one.</p><time>2 min</time></div>
       <div class="rv"><h4>Vitals</h4><p>BP, weight, SpO2, temperature. Device readings go straight into your file.</p><time>5 min</time></div>
@@ -1330,11 +1391,11 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
 
 <section class="sec" id="conditions">
   <div class="wrap">
-    <div class="sec-head rv">
+    <div class="sec-head split rv"><div class="sh-copy">
       <span class="eyebrow">What we treat</span>
       <h2>If it is on this list, you are in the right place.</h2>
       <p>Common problems we see every week. If your symptom is not here, call the clinic and ask; we will tell you honestly whether we can help or whether you need a specialist.</p>
-    </div>
+    </div><div class="art"><span class="art-top">CONSULTATION</span><img src="assets/explain.jpg" alt="Doctor explaining a treatment plan" loading="lazy"><span class="art-chip"><i></i>One doctor, full history</span></div></div>
     <div class="cloud rv">
       <span>Fever</span><span>Dry cough</span><span>Sore throat</span><span>Cold and flu</span><span>Typhoid</span><span>Dengue</span><span>Malaria</span>
       <span>Loose motions</span><span>Vomiting</span><span>Acidity</span><span>Gastritis</span><span>Constipation</span><span>Piles</span>
@@ -1353,6 +1414,41 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
     </div>
   </div>
 </section>
+
+<section class="emerg" id="emergency">
+  <div class="wrap emerg-in">
+    <div class="emerg-art">
+      <span class="em-live"><i></i>ON CALL</span>
+      <img src="assets/ambulance.jpg" alt="Ambulance waiting at the clinic entrance" loading="lazy">
+    </div>
+    <div class="emerg-copy rv">
+      <span class="eyebrow">Emergency &amp; transfer</span>
+      <h2>When it cannot wait, we do not turn you away.</h2>
+      <p>We are an OPD clinic, not an emergency department, and we say that honestly. What we do have is a doctor on the floor, oxygen, an ECG, IV fluids and a phone that gets answered, so a chest pain or a breathless patient is stabilised here while the ambulance is already on its way.</p>
+      <ul class="emerg-list">
+        <li><b>1</b><span>Stabilised first: oxygen, ECG, IV line and the first dose of medicine, before any paperwork.</span></li>
+        <li><b>2</b><span>108 is called with you, and we speak to the receiving hospital so the ICU bed is ready before you arrive.</span></li>
+        <li><b>3</b><span>Your file, ECG strip and reports travel with you on the phone, so the next doctor is not starting from zero.</span></li>
+      </ul>
+      <div class="emerg-actions">
+        <a class="btn btn-heart" href="tel:108">Call 108 now</a>
+        <a class="btn btn-line" href="tel:+919876543210">Call the clinic</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ecg-band">
+  <div class="wrap ecg-in">
+    <span class="ecg-label"><i></i>Every reading goes into the same file</span>
+    <svg class="ecg-svg" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+      <path class="tr-base" d="M0 60 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 H1200"></path>
+      <path class="tr-live" d="M0 60 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 h18 l6 -5 l6 5 h10 l4 7 l5 -42 l6 66 l5 -31 l4 0 h14 l6 -9 l7 9 h10 h9 H1200"></path>
+    </svg>
+    <div class="ecg-stats"><div><b>Oximeter</b><small>SpO2</small></div><div><b>Every visit</b><small>BP</small></div><div><b>On the spot</b><small>ECG</small></div></div>
+  </div>
+</section>
+
 
 <section class="sec visit" id="visit">
   <div class="wrap">
