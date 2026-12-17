@@ -435,10 +435,7 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 // ---------- Role-based shell ----------
-class NavItem {
-  final String label; final IconData icon; final Widget page;
-  NavItem(this.label, this.icon, this.page);
-}
+// NavItem lives in design.dart next to MobileNav, which draws the phone bar.
 
 List<NavItem> navFor(String role) {
   switch (role) {
@@ -638,10 +635,9 @@ class _HomeShellState extends State<HomeShell> {
         ],
       ),
       body: AlarmHost(child: IndexedStack(index: i, children: [for (final n in items) n.page])),
-      bottomNavigationBar: items.length < 2 ? null : NavigationBar(
-        selectedIndex: i, onDestinationSelected: (v) => setState(() => i = v),
-        destinations: [for (final n in items) NavigationDestination(icon: Icon(n.icon), label: n.label)],
-      ),
+      bottomNavigationBar: items.length < 2
+          ? null
+          : MobileNav(items: items, index: i, onSelected: (v) => setState(() => i = v)),
     );
   }
 

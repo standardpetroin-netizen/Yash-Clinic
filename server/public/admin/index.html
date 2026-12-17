@@ -1281,6 +1281,7 @@ tbody tr:hover{background:#FAFCFF}
       });
     }).catch(function(e){ $('queueRows').innerHTML='<tr><td colspan="6" class="empty">'+e.message+'</td></tr>'; });
 
+    if (!['admin','reception'].includes((me&&me.role)||'admin')) { var _rb=$('reqRows'); if(_rb) _rb.innerHTML='<tr><td colspan="5" class="empty">Requests are handled by reception.</td></tr>'; } else
     api('/api/appointment-requests').then(function(rows){
       var tb = $('reqRows'); tb.innerHTML='';
       if (!rows.length) tb.innerHTML='<tr><td colspan="6" class="empty">No new website requests.</td></tr>';
@@ -1352,7 +1353,7 @@ tbody tr:hover{background:#FAFCFF}
       });
     }).catch(function(){});
 
-    api('/api/doctor-payouts').then(function(rows){
+    if (((me&&me.role)||'admin') === 'admin') api('/api/doctor-payouts').then(function(rows){
       var tb=$('payoutRows'); tb.innerHTML='';
       if(!rows.length) tb.innerHTML='<tr><td colspan="4" class="empty">No doctors yet.</td></tr>';
       rows.forEach(function(p){

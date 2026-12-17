@@ -16,6 +16,7 @@ const kAccent = Color(0xFFE31C2D); // the crimson that carries the heart
 const kBg = Color(0xFFF4F8FF);
 const kInk = Color(0xFF0A204B);
 const kMuted = Color(0xFF6B7A99);
+const kLine = Color(0xFFDCE8F7);
 
 // Server URL: production default, overridable at build time or from the login screen.
 /// Clinic server baked into the build. Overridable at login / in settings.
@@ -300,11 +301,30 @@ class LoaderState<T> extends State<Loader<T>> {
   Widget build(BuildContext context) {
     if (loading && data == null) return const Center(child: CircularProgressIndicator());
     if (error != null && data == null) {
-      return Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.cloud_off, size: 44, color: kMuted), const SizedBox(height: 10),
-        Text(error!, textAlign: TextAlign.center), const SizedBox(height: 14),
-        FilledButton.icon(onPressed: reload, icon: const Icon(Icons.refresh), label: Text(I18n.t('Try again'))),
-      ])));
+      // A permission answer is not a failure: it means this desk belongs to another
+      // role. Say that plainly and quietly, and never pretend the screen is broken.
+      final denied = error!.toLowerCase().contains('access nahi') || error!.toLowerCase().contains('forbidden') || error!.contains('403');
+      return Center(child: Padding(padding: const EdgeInsets.all(24), child: Container(
+        constraints: const BoxConstraints(maxWidth: 420),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kLine)),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(denied ? Icons.lock_outline_rounded : Icons.cloud_off_rounded, size: 34, color: denied ? kMuted : kMuted),
+          const SizedBox(height: 10),
+          Text(I18n.t(denied ? 'This desk belongs to another role' : 'Could not load this screen'),
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: kInk)),
+          const SizedBox(height: 6),
+          Text(
+            denied
+                ? I18n.t('Your code opens only the sections your role is allowed. Ask the admin if you need this one.')
+                : error!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12.5, height: 1.5, color: kMuted),
+          ),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(onPressed: reload, icon: const Icon(Icons.refresh_rounded, size: 18), label: Text(I18n.t('Try again'))),
+        ]),
+      )));
     }
     return RefreshIndicator(onRefresh: reload, child: widget.builder(context, data as T, reload));
   }

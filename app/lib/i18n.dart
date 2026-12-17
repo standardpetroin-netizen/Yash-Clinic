@@ -439,6 +439,12 @@ const Map<String, Map<String, String>> _dict = {
     'Login link copied. Send it to them: it opens the app with their code filled in.': 'Login link copy ho gaya. Unhe bhejein: app khulega aur code pehle se bhara hoga.',
     'Scroll sections left': 'Sections ko left scroll karein',
     'Scroll sections right': 'Sections ko right scroll karein',
+    'More': 'Zyada',
+    'All sections': 'Saare sections',
+    'sections': 'sections',
+    'This desk belongs to another role': 'Ye desk doosre role ka hai',
+    'Your code opens only the sections your role is allowed. Ask the admin if you need this one.': 'Aapka code sirf aapke role ke sections kholta hai. Ye chahiye to admin se baat karein.',
+    'Could not load this screen': 'Ye screen load nahi ho payi',
     // nav
     'Dashboard': 'Dashboard',
     'Live flow': 'Live flow',

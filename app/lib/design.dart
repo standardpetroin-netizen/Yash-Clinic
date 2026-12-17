@@ -877,6 +877,168 @@ class _SegTabsState extends State<SegTabs> {
       );
 }
 
+
+/// One section of the role's shell: a label, an icon and the screen it opens.
+class NavItem {
+  final String label;
+  final IconData icon;
+  final Widget page;
+  NavItem(this.label, this.icon, this.page);
+}
+
+/// The phone's bottom bar. A role with ten sections used to squeeze ten labels
+/// into one row, so "Dashboard" wrapped into "Dashbo ard" and neighbours
+/// overlapped. Now the bar holds at most five even slots: the four most used
+/// sections plus a More tile that opens every remaining section as a tappable
+/// grid. Nothing is crowded, and no section is out of reach.
+class MobileNav extends StatelessWidget {
+  final List<NavItem> items;
+  final int index;
+  final ValueChanged<int> onSelected;
+  const MobileNav({super.key, required this.items, required this.index, required this.onSelected});
+
+  static const int maxSlots = 5;
+
+  @override
+  Widget build(BuildContext context) {
+    final overflow = items.length > maxSlots;
+    final shown = overflow ? maxSlots - 1 : items.length;
+    final inMore = overflow && index >= shown;
+    final bottomPad = MediaQuery.of(context).padding.bottom;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: T.line)),
+        boxShadow: [BoxShadow(color: Color(0x140A204B), blurRadius: 14, offset: Offset(0, -3))],
+      ),
+      padding: EdgeInsets.only(bottom: bottomPad > 0 ? bottomPad : 6, top: 6),
+      child: Row(
+        children: [
+          for (var k = 0; k < shown; k++)
+            Expanded(child: _cell(items[k].icon, items[k].label, k == index, () => onSelected(k))),
+          if (overflow)
+            Expanded(
+              child: _cell(
+                inMore ? items[index].icon : Icons.grid_view_rounded,
+                inMore ? items[index].label : I18n.t('More'),
+                inMore,
+                () => _openAll(context),
+                badge: inMore ? null : items.length - shown,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cell(IconData icon, String label, bool active, VoidCallback onTap, {int? badge}) => Semantics(
+        button: true,
+        selected: active,
+        label: label,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Stack(clipBehavior: Clip.none, children: [
+                Container(
+                  height: 26, width: 40,
+                  decoration: BoxDecoration(
+                    color: active ? T.brandSofter : Colors.transparent,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(icon, size: 19, color: active ? T.brand : T.faint),
+                ),
+                if (badge != null)
+                  Positioned(
+                    right: -2, top: -4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      decoration: BoxDecoration(color: T.brand, borderRadius: BorderRadius.circular(8)),
+                      child: Text('+$badge', style: const TextStyle(fontSize: 8.5, height: 1.2, fontWeight: FontWeight.w900, color: Colors.white)),
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 3),
+              // One line, never wrapped: the label shrinks instead of colliding.
+              MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.0,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    height: 1.1,
+                    letterSpacing: -.1,
+                    fontWeight: active ? FontWeight.w900 : FontWeight.w600,
+                    color: active ? T.brand : T.muted,
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+
+  void _openAll(BuildContext c) {
+    showModalBottomSheet<void>(
+      context: c,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: .62,
+        minChildSize: .35,
+        maxChildSize: .92,
+        builder: (ctx2, ctrl) => ListView(
+          controller: ctrl,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            Text(I18n.t('All sections'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: T.ink, letterSpacing: -.2)),
+            const SizedBox(height: 2),
+            Text('${Api.role.toUpperCase()} · ${items.length} ${I18n.t('sections')}', style: Tx.tiny),
+            const SizedBox(height: 14),
+            Wrap(spacing: 10, runSpacing: 10, children: [
+              for (var k = 0; k < items.length; k++)
+                SizedBox(
+                  width: (MediaQuery.sizeOf(ctx2).width - 42) / 2,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () { onSelected(k); Navigator.pop(ctx2); },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: k == index ? T.brand : Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: k == index ? T.brand : T.line),
+                      ),
+                      child: Row(children: [
+                        Icon(items[k].icon, size: 18, color: k == index ? Colors.white : T.brand),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(items[k].label,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12.5, height: 1.2, fontWeight: FontWeight.w800, color: k == index ? Colors.white : T.ink)),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Tinted banner for warnings, alerts and hints.
 class Banner2 extends StatelessWidget {
   final String text;
