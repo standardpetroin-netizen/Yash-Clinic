@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../i18n.dart';
 import '../core.dart';
 import 'common.dart';
 
@@ -33,17 +34,17 @@ class _DoctorHomeState extends State<DoctorHome> {
         final cur = q['current'] as Map?; final waiting = q['waiting'] as List;
         return ListView(padding: const EdgeInsets.all(14), children: [
           if (cur != null) Card(color: const Color(0xFFEAF2FF), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('CONSULTATION CHAL RAHI HAI', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1A73E8), letterSpacing: 1)),
+            Text(I18n.t('Consultation in progress'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1A73E8), letterSpacing: 1)),
             const SizedBox(height: 4), Text('#${cur['token']} ${cur['patient_name']}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)), Text('${cur['age'] ?? '-'}y ${cur['gender'] ?? ''} • ${cur['reason'] ?? ''}'),
             const SizedBox(height: 12), FilledButton.icon(onPressed: () async {
               final qv = await Api.get('/api/patients/${cur['patient_id']}/timeline'); // ensure reachable
               final visits = (qv['visits'] as List); final open = visits.firstWhere((v) => v['appointment_id'] == cur['id'], orElse: () => null);
               if (open != null && c.mounted) { await Navigator.push(c, MaterialPageRoute(builder: (_) => ConsultScreen(visitId: open['id'], appt: Map.from(cur)))); reload(); }
-            }, icon: const Icon(Icons.play_arrow), label: const Text('Consultation continue karein')),
+            }, icon: Icon(Icons.play_arrow), label: Text(I18n.t('Continue consultation'))),
           ]))) else Card(color: kBrand, child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [
             Text(waiting.isEmpty ? 'Queue khaali hai' : '${waiting.length} patient intezaar mein', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
             if (waiting.isNotEmpty) Text('Agla: #${waiting.first['token']} ${waiting.first['patient_name']}', style: const TextStyle(color: Colors.white70)),
-            const SizedBox(height: 14), FilledButton.icon(onPressed: busy || waiting.isEmpty ? null : _callNext, style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: kBrand, minimumSize: const Size(double.infinity, 54)), icon: const Icon(Icons.campaign), label: const Text('Agla patient bulayein')),
+            SizedBox(height: 14), FilledButton.icon(onPressed: busy || waiting.isEmpty ? null : _callNext, style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: kBrand, minimumSize: Size(double.infinity, 54)), icon: Icon(Icons.campaign), label: Text(I18n.t('Call next patient'))),
           ]))),
           Section('Queue (priority ke hisaab se)', [
             if (waiting.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Empty('Koi waiting patient nahi', icon: Icons.event_available))),
@@ -111,7 +112,7 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
         final go = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
           icon: const Icon(Icons.warning_amber_rounded, color: Color(0xFFB3261E), size: 40), title: const Text('Clinical alert'),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [for (final a in alerts) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('• ${a['message']}', style: const TextStyle(fontWeight: FontWeight.w600)))]),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Dawai badlein')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Phir bhi likhein', style: TextStyle(color: Color(0xFFB3261E))))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(I18n.t('Change medicine'))), TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Phir bhi likhein', style: TextStyle(color: Color(0xFFB3261E))))],
         ));
         if (go == true) { await _complete(override: true); return; }
         tab.animateTo(2);
@@ -126,7 +127,7 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0, title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('#${a['token']} ${a['patient_name']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)), Text('${a['age'] ?? '-'}y ${a['gender'] ?? ''} • ${p?['uhid'] ?? ''}', style: const TextStyle(fontSize: 11, color: Colors.white70))]),
-        bottom: TabBar(controller: tab, isScrollable: true, labelColor: Colors.white, unselectedLabelColor: Colors.white60, indicatorColor: kAccent, tabs: const [Tab(text: 'Timeline'), Tab(text: 'Exam'), Tab(text: 'Rx'), Tab(text: 'Diagnosis'), Tab(text: 'Lab & Docs')]),
+        bottom: TabBar(controller: tab, isScrollable: true, labelColor: Colors.white, unselectedLabelColor: Colors.white60, indicatorColor: kAccent, tabs: [Tab(text: 'Timeline'), Tab(text: 'Exam'), Tab(text: 'Rx'), Tab(text: I18n.t('Diagnosis')), Tab(text: 'Lab & Docs')]),
       ),
       bottomNavigationBar: SafeArea(child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
         if (alerts.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 10), child: Badge(label: Text('${alerts.length}'), child: const Icon(Icons.warning_amber_rounded, color: Color(0xFFB3261E), size: 30))),
@@ -153,7 +154,7 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
         if (template == 'pediatric') Card(color: const Color(0xFFFFF8E1), child: Padding(padding: const EdgeInsets.all(12), child: Text(_pedHint(), style: const TextStyle(fontSize: 13)))),
         if (template == 'dental') const OdontogramCard(),
         for (final f in templates[template]!) Padding(padding: const EdgeInsets.only(bottom: 10), child: TextFormField(initialValue: exam['$template.$f'] ?? '', onChanged: (v) => exam['$template.$f'] = v, maxLines: 2, decoration: InputDecoration(labelText: f, suffixIcon: IconButton(icon: const Icon(Icons.mic_none), tooltip: 'Voice-to-text: keyboard ka mic use karein', onPressed: () => toast(context, 'Keyboard ke mic button se bolkar likhein')) ))),
-        TextField(controller: notes, maxLines: 4, decoration: const InputDecoration(labelText: 'Clinical notes', alignLabelWithHint: true)),
+        TextField(controller: notes, maxLines: 4, decoration: InputDecoration(labelText: I18n.t('Clinical notes'), alignLabelWithHint: true)),
       ]);
   String _pedHint() {
     final age = widget.appt['age'] ?? 0; final w = (timeline?['vitals'] as List?)?.reversed.firstWhere((v) => v['weight'] != null, orElse: () => null);
@@ -164,7 +165,7 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
   // ---- Rx builder ----
   Widget _rxTab() => ListView(padding: const EdgeInsets.all(14), children: [
         if (alerts.isNotEmpty) for (final a in alerts) Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: a['severity'] == 'critical' ? const Color(0xFFFDECEA) : const Color(0xFFFFF4E5), borderRadius: BorderRadius.circular(10), border: Border.all(color: a['severity'] == 'critical' ? const Color(0xFFB3261E) : kAccent)), child: Row(children: [Icon(Icons.warning_amber_rounded, color: a['severity'] == 'critical' ? const Color(0xFFB3261E) : kAccent), const SizedBox(width: 8), Expanded(child: Text(a['message'], style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)))])),
-        FilledButton.tonalIcon(onPressed: () async { final d = await sheet<Map>(context, (c) => const DrugPicker(), full: true); if (d != null) { setState(() => rx.add({'drug_id': d['id'], 'name': d['name'], 'generic': d['generic'], 'strength': d['strength'], 'dosage': '1-0-1', 'days': 5, 'timing': 'after food'})); _checkCdss(); } }, icon: const Icon(Icons.add), label: const Text('Dawai add karein')),
+        FilledButton.tonalIcon(onPressed: () async { final d = await sheet<Map>(context, (c) => const DrugPicker(), full: true); if (d != null) { setState(() => rx.add({'drug_id': d['id'], 'name': d['name'], 'generic': d['generic'], 'strength': d['strength'], 'dosage': '1-0-1', 'days': 5, 'timing': 'after food'})); _checkCdss(); } }, icon: const Icon(Icons.add), label: Text(I18n.t('Add medicine'))),
         const SizedBox(height: 8),
         if (rx.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Empty('Abhi koi dawai nahi', icon: Icons.medication_outlined)),
         for (var i = 0; i < rx.length; i++) Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -174,7 +175,7 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
           const SizedBox(height: 6),
           Row(children: [
             const Text('Din: '), IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.remove_circle_outline), onPressed: () => setState(() => rx[i]['days'] = ((rx[i]['days'] as int) - 1).clamp(1, 90))), Text('${rx[i]['days']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)), IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.add_circle_outline), onPressed: () => setState(() => rx[i]['days'] = (rx[i]['days'] as int) + 1)),
-            const Spacer(), DropdownButton<String>(value: rx[i]['timing'], underline: const SizedBox(), items: const [DropdownMenuItem(value: 'after food', child: Text('Khane ke baad')), DropdownMenuItem(value: 'before food', child: Text('Khane se pehle')), DropdownMenuItem(value: 'bedtime', child: Text('Sote waqt'))], onChanged: (v) => setState(() => rx[i]['timing'] = v)),
+            const Spacer(), DropdownButton<String>(value: rx[i]['timing'], underline: SizedBox(), items: [DropdownMenuItem(value: 'after food', child: Text(I18n.t('After food'))), DropdownMenuItem(value: 'before food', child: Text(I18n.t('Before food'))), DropdownMenuItem(value: 'bedtime', child: Text('Sote waqt'))], onChanged: (v) => setState(() => rx[i]['timing'] = v)),
           ]),
         ]))),
         if (rx.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [const Text('Rx language: ', style: TextStyle(fontWeight: FontWeight.w700)), const SizedBox(width: 8), SegmentedButton<String>(segments: const [ButtonSegment(value: 'en', label: Text('English')), ButtonSegment(value: 'hi', label: Text('हिन्दी'))], selected: {lang}, onSelectionChanged: (s) => setState(() => lang = s.first))])),
@@ -194,7 +195,7 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
       ]);
   Future<void> _cert(String type) async {
     final days = TextEditingController(text: '3'), note = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: const Text('Certificate'), content: Column(mainAxisSize: MainAxisSize.min, children: [if (type == 'sick') TextField(controller: days, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Rest ke din')), const SizedBox(height: 8), TextField(controller: note, decoration: InputDecoration(labelText: type == 'referral' ? 'Kisko / kyun refer' : 'Note (optional)'))]), actions: [FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Generate'))]));
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: const Text('Certificate'), content: Column(mainAxisSize: MainAxisSize.min, children: [if (type == 'sick') TextField(controller: days, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: I18n.t('Rest days'))), const SizedBox(height: 8), TextField(controller: note, decoration: InputDecoration(labelText: type == 'referral' ? 'Kisko / kyun refer' : 'Note (optional)'))]), actions: [FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Generate'))]));
     if (ok != true) return;
     try {
       final r = await Api.post('/api/certificates', {'patient_id': widget.appt['patient_id'], 'visit_id': widget.visitId, 'type': type, 'days': int.tryParse(days.text), 'note': note.text});
@@ -205,7 +206,7 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
 
   // ---- Lab orders + docs ----
   Widget _labTab() => ListView(padding: const EdgeInsets.all(14), children: [
-        const Text('Lab tests order karein', style: TextStyle(fontWeight: FontWeight.w800)),
+        Text(I18n.t('Order lab tests'), style: TextStyle(fontWeight: FontWeight.w800)),
         Wrap(spacing: 8, children: [for (final t in tests) FilterChip(label: Text('${t['name']} ${inr(t['price'])}'), selected: labIds.contains(t['id']), onSelected: (v) => setState(() => v ? labIds.add(t['id']) : labIds.remove(t['id'])))]),
         if (labIds.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${labIds.length} test(s): visit complete par seedha lab desk par jayenge.', style: const TextStyle(color: kMuted, fontSize: 12))),
         Section('Is patient ke documents', [
@@ -229,7 +230,7 @@ class _DrugPickerState extends State<DrugPicker> {
   void initState() { super.initState(); _s(''); }
   void _s(String v) { t?.cancel(); t = Timer(const Duration(milliseconds: 250), () async { try { final r = await Api.get('/api/drugs', {'q': v}); if (mounted) setState(() => res = r); } catch (_) {} }); }
   @override
-  Widget build(BuildContext context) => Scaffold(backgroundColor: Colors.white, appBar: AppBar(title: const Text('Dawai dhundein'), leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context))), body: Column(children: [
+  Widget build(BuildContext context) => Scaffold(backgroundColor: Colors.white, appBar: AppBar(title: Text(I18n.t('Find medicine')), leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context))), body: Column(children: [
         Padding(padding: const EdgeInsets.all(12), child: TextField(autofocus: true, onChanged: _s, decoration: const InputDecoration(hintText: 'Brand ya generic naam', prefixIcon: Icon(Icons.search)))),
         Expanded(child: ListView(children: [for (final d in res) ListTile(title: Text('${d['name']} ${d['strength'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${d['generic']} • ${d['form']}'), trailing: Pill(d['stock'] > 0 ? 'stock ${d['stock']}' : 'out of stock', color: d['stock'] > 0 ? const Color(0xFF1E8E3E) : const Color(0xFFB3261E)), onTap: () => Navigator.pop(context, d))])),
       ]));

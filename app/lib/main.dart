@@ -8,19 +8,30 @@ import 'screens/admin.dart';
 import 'screens/liveflow.dart';
 import 'screens/patient.dart';
 import 'screens/common.dart';
+import 'screens/language.dart';
+import 'i18n.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Api.load();
+  await I18n.load();
   runApp(const YashClinicApp());
 }
 
 class YashClinicApp extends StatelessWidget {
   const YashClinicApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'Yash Clinic', debugShowCheckedModeBanner: false, theme: buildTheme(),
-        home: const Gate(),
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: I18n.rev,
+        builder: (context, _, __) => MaterialApp(
+          title: 'Yash Clinic', debugShowCheckedModeBanner: false, theme: buildTheme(),
+          // Urdu reads right to left; every other language keeps the LTR layout.
+          builder: (context, child) => Directionality(
+            textDirection: I18n.isRtl ? TextDirection.rtl : TextDirection.ltr,
+            child: child ?? const SizedBox.shrink(),
+          ),
+          home: const Gate(),
+        ),
       );
 }
 
@@ -32,8 +43,15 @@ class Gate extends StatefulWidget {
 
 class _GateState extends State<Gate> {
   bool? ok;
+  bool pickLang = false;
+  bool splashDone = false;
   @override
-  void initState() { super.initState(); _check(); }
+  void initState() {
+    super.initState();
+    pickLang = !I18n.chosen; // first launch: ask for the language after the splash
+    _check();
+    Future.delayed(const Duration(milliseconds: 1400), () { if (mounted) setState(() => splashDone = true); });
+  }
   Future<void> _check() async {
     if (Api.token == null) { setState(() => ok = false); return; }
     try { await Api.get('/api/me'); setState(() => ok = true); } on ApiError catch (e) { setState(() => ok = e.status == null ? true : false); }
@@ -42,7 +60,8 @@ class _GateState extends State<Gate> {
   void _onLogout() async { await Api.logout(); setState(() => ok = false); }
   @override
   Widget build(BuildContext context) {
-    if (ok == null) return const Splash();
+    if (ok == null || !splashDone) return const Splash();
+    if (pickLang) return LanguageScreen(onDone: () => setState(() => pickLang = false));
     if (ok == false) return LoginScreen(onLogin: _onLogin);
     return HomeShell(onLogout: _onLogout);
   }
@@ -138,11 +157,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     if (Api.base.trim().isEmpty) { _serverDialog(); return; }
-    if (phone.text.trim().length < 10 || pass.text.isEmpty) { toast(context, 'Mobile number aur password dalein', error: true); return; }
+    if (phone.text.trim().length < 10 || pass.text.isEmpty) { toast(context, t('Mobile number and password required'), error: true); return; }
     setState(() => busy = true);
     try {
       if (signup) {
-        if (name.text.trim().isEmpty) { toast(context, 'Apna naam dalein', error: true); setState(() => busy = false); return; }
+        if (name.text.trim().isEmpty) { toast(context, t('Enter your name'), error: true); setState(() => busy = false); return; }
         final r = await Api.post('/api/auth/patient-signup', {'name': name.text.trim(), 'phone': phone.text.trim(), 'password': pass.text});
         Api.token = r['token']; Api.user = Map<String, dynamic>.from(r['user']); await Api.saveSession();
       } else { await Api.login(phone.text.trim(), pass.text); }
@@ -156,18 +175,18 @@ class _LoginScreenState extends State<LoginScreen> {
   void _serverDialog() {
     final c = TextEditingController(text: Api.base);
     showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Server address'),
+      title: Text(t('Server address')),
       content: TextField(controller: c, decoration: const InputDecoration(hintText: 'https://...')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('Cancel'))),
         FilledButton(onPressed: () async {
           final v = c.text.trim().replaceAll(RegExp(r'/+$'), '');
-          if (v.isEmpty) { toast(ctx, 'Address khali nahi ho sakta', error: true); return; }
+          if (v.isEmpty) { toast(ctx, t('Address cannot be empty'), error: true); return; }
           Api.base = v.startsWith('http') ? v : 'https://$v';
           await Api.saveSession();
           if (ctx.mounted) Navigator.pop(ctx);
           if (mounted) setState(() {});
-        }, child: const Text('Save')),
+        }, child: Text(t('Save'))),
       ],
     ));
   }
@@ -190,7 +209,21 @@ class _LoginScreenState extends State<LoginScreen> {
                     const LogoMark(size: 64, light: true), const SizedBox(height: 12),
                     const Text('Yash Clinic', textAlign: TextAlign.center, style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -.5)),
                     const SizedBox(height: 2),
-                    Text(signup ? 'Patient account banayein' : 'Clinic operations, ek jagah', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                    Text(signup ? t('Create a patient account') : t('Clinic operations, all in one place'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                    const SizedBox(height: 10),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () async { await showLanguageSheet(context); if (mounted) setState(() {}); },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.translate, size: 15, color: Colors.white),
+                          const SizedBox(width: 6),
+                          Text(I18n.current.native, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                        ]),
+                      ),
+                    ),
                   ]),
                 ),
                 const SizedBox(height: 22),
@@ -199,20 +232,20 @@ class _LoginScreenState extends State<LoginScreen> {
                   decoration: BoxDecoration(color: const Color(0xFFFFF4E5), borderRadius: BorderRadius.circular(12), border: Border.all(color: kAccent)),
                   child: Row(children: [
                     const Icon(Icons.dns_outlined, color: kAccent, size: 20), const SizedBox(width: 8),
-                    const Expanded(child: Text('Pehle clinic ke server ka address set karein', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                    Expanded(child: Text(t('Set the clinic server address first'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
                     TextButton(onPressed: _serverDialog, child: const Text('Set')),
                   ])),
                 const SizedBox(height: 28),
-                if (signup) ...[TextField(controller: name, decoration: const InputDecoration(labelText: 'Poora naam', prefixIcon: Icon(Icons.person_outline))), const SizedBox(height: 12)],
-                TextField(controller: phone, keyboardType: TextInputType.phone, maxLength: 10, decoration: const InputDecoration(labelText: 'Mobile number', prefixIcon: Icon(Icons.phone_outlined), counterText: '')),
+                if (signup) ...[TextField(controller: name, decoration: InputDecoration(labelText: t('Full name'), prefixIcon: Icon(Icons.person_outline))), const SizedBox(height: 12)],
+                TextField(controller: phone, keyboardType: TextInputType.phone, maxLength: 10, decoration: InputDecoration(labelText: t('Mobile number'), prefixIcon: Icon(Icons.phone_outlined), counterText: '')),
                 const SizedBox(height: 12),
-                TextField(controller: pass, obscureText: hide, onSubmitted: (_) => _submit(), decoration: InputDecoration(labelText: 'Password', prefixIcon: const Icon(Icons.lock_outline), suffixIcon: IconButton(icon: Icon(hide ? Icons.visibility_off : Icons.visibility), onPressed: () => setState(() => hide = !hide)))),
+                TextField(controller: pass, obscureText: hide, onSubmitted: (_) => _submit(), decoration: InputDecoration(labelText: t('Password'), prefixIcon: const Icon(Icons.lock_outline), suffixIcon: IconButton(icon: Icon(hide ? Icons.visibility_off : Icons.visibility), onPressed: () => setState(() => hide = !hide)))),
                 const SizedBox(height: 20),
-                FilledButton(onPressed: busy ? null : _submit, child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Text(signup ? 'Account banayein' : 'Login')),
-                TextButton(onPressed: () => setState(() => signup = !signup), child: Text(signup ? 'Pehle se account hai? Login' : 'Patient hain? Naya account banayein')),
+                FilledButton(onPressed: busy ? null : _submit, child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Text(signup ? t('Create account') : t('Login'))),
+                TextButton(onPressed: () => setState(() => signup = !signup), child: Text(signup ? t('Already have an account? Login') : t('New patient? Create an account'))),
                 if (!signup) ...[
                   const Divider(height: 32),
-                  const Text('DEMO LOGIN (tap karein)', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kMuted, letterSpacing: 1)),
+                  Text(t('DEMO LOGIN (tap to fill)'), textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kMuted, letterSpacing: 1)),
                   const SizedBox(height: 10),
                   Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
                     for (final d in const [
@@ -228,7 +261,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ]),
                 ],
                 const SizedBox(height: 18),
-                Center(child: TextButton.icon(onPressed: _serverDialog, icon: const Icon(Icons.dns_outlined, size: 16), label: const Text('Server settings', style: TextStyle(fontSize: 12)))),
+                Center(child: TextButton.icon(onPressed: _serverDialog, icon: const Icon(Icons.dns_outlined, size: 16), label: Text(t('Server settings'), style: TextStyle(fontSize: 12)))),
               ]),
             ),
           ),
@@ -247,21 +280,21 @@ class NavItem {
 List<NavItem> navFor(String role) {
   switch (role) {
     case 'admin':
-      return [NavItem('Dashboard', Icons.dashboard_outlined, const AdminDashboard()), NavItem('Live flow', Icons.timeline, const LiveFlowScreen()), NavItem('Reception', Icons.support_agent, const ReceptionHome()), NavItem('Staff & HR', Icons.badge_outlined, const HrScreen()), NavItem('Devices', Icons.sensors, const DevicesScreen()), NavItem('CCTV', Icons.videocam_outlined, const CctvScreen())];
+      return [NavItem(t('Dashboard'), Icons.dashboard_outlined, const AdminDashboard()), NavItem(t('Live flow'), Icons.timeline, const LiveFlowScreen()), NavItem(t('Reception'), Icons.support_agent, const ReceptionHome()), NavItem(t('Staff & HR'), Icons.badge_outlined, const HrScreen()), NavItem(t('Devices'), Icons.sensors, const DevicesScreen()), NavItem(t('CCTV'), Icons.videocam_outlined, const CctvScreen())];
     case 'reception':
-      return [NavItem('Queue', Icons.format_list_numbered, const ReceptionHome()), NavItem('Live flow', Icons.timeline, const LiveFlowScreen()), NavItem('Billing', Icons.receipt_long_outlined, const BillingScreen()), NavItem('Roster', Icons.calendar_month_outlined, const MyWorkScreen()), NavItem('CCTV', Icons.videocam_outlined, const CctvScreen())];
+      return [NavItem(t('Queue'), Icons.format_list_numbered, const ReceptionHome()), NavItem(t('Live flow'), Icons.timeline, const LiveFlowScreen()), NavItem(t('Billing'), Icons.receipt_long_outlined, const BillingScreen()), NavItem(t('Roster'), Icons.calendar_month_outlined, const MyWorkScreen()), NavItem(t('CCTV'), Icons.videocam_outlined, const CctvScreen())];
     case 'nurse':
-      return [NavItem('Triage', Icons.monitor_heart_outlined, const NurseHome()), NavItem('Devices', Icons.sensors, const DevicesScreen()), NavItem('My Work', Icons.checklist, const MyWorkScreen())];
+      return [NavItem(t('Triage'), Icons.monitor_heart_outlined, const NurseHome()), NavItem(t('Devices'), Icons.sensors, const DevicesScreen()), NavItem(t('My Work'), Icons.checklist, const MyWorkScreen())];
     case 'doctor':
-      return [NavItem('Consult', Icons.medical_services_outlined, const DoctorHome()), NavItem('Patients', Icons.search, const PatientSearchScreen()), NavItem('Lab Results', Icons.biotech_outlined, const LabScreen(readOnly: true)), NavItem('My Work', Icons.person_outline, const MyWorkScreen())];
+      return [NavItem(t('Consult'), Icons.medical_services_outlined, const DoctorHome()), NavItem(t('Patients'), Icons.search, const PatientSearchScreen()), NavItem(t('Lab Results'), Icons.biotech_outlined, const LabScreen(readOnly: true)), NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen())];
     case 'pharmacy':
-      return [NavItem('Orders', Icons.medication_outlined, const PharmacyScreen()), NavItem('My Work', Icons.person_outline, const MyWorkScreen())];
+      return [NavItem(t('Orders'), Icons.medication_outlined, const PharmacyScreen()), NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen())];
     case 'lab':
-      return [NavItem('Lab', Icons.biotech_outlined, const LabScreen()), NavItem('Devices', Icons.sensors, const DevicesScreen()), NavItem('My Work', Icons.person_outline, const MyWorkScreen())];
+      return [NavItem(t('Lab'), Icons.biotech_outlined, const LabScreen()), NavItem(t('Devices'), Icons.sensors, const DevicesScreen()), NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen())];
     case 'patient':
-      return [NavItem('Home', Icons.home_outlined, const PatientHome()), NavItem('Book', Icons.event_available_outlined, const BookScreen()), NavItem('Health Locker', Icons.folder_special_outlined, const HealthLocker()), NavItem('Bills', Icons.receipt_long_outlined, const PatientBills())];
+      return [NavItem(t('Home'), Icons.home_outlined, const PatientHome()), NavItem(t('Book'), Icons.event_available_outlined, const BookScreen()), NavItem(t('Health Locker'), Icons.folder_special_outlined, const HealthLocker()), NavItem(t('Bills'), Icons.receipt_long_outlined, const PatientBills())];
     default:
-      return [NavItem('My Work', Icons.person_outline, const MyWorkScreen())];
+      return [NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen())];
   }
 }
 
@@ -280,16 +313,18 @@ class _HomeShellState extends State<HomeShell> {
     final u = Api.user ?? {};
     return Scaffold(
       appBar: AppBar(
-        title: Row(children: [const LogoMark(size: 30, light: true), const SizedBox(width: 10), Text(items[i].label)]),
+        title: Row(children: [const LogoMark(size: 30, light: true), const SizedBox(width: 10), Text(t(items[i].label))]),
         actions: [
           IconButton(icon: const Icon(Icons.tv), tooltip: 'Waiting room board', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BoardScreen()))),
+          IconButton(icon: const Icon(Icons.translate), tooltip: t('Language'), onPressed: () => showLanguageSheet(context)),
           PopupMenuButton<String>(
             icon: CircleAvatar(radius: 15, backgroundColor: kBlueSoft, child: Text((u['name'] ?? '?').toString().substring(0, 1), style: const TextStyle(color: kBrand, fontWeight: FontWeight.w900))),
-            onSelected: (v) { if (v == 'out') widget.onLogout(); },
+            onSelected: (v) { if (v == 'out') widget.onLogout(); if (v == 'lang') showLanguageSheet(context); },
             itemBuilder: (_) => [
               PopupMenuItem(enabled: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(u['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.w700, color: kInk)), Text(Api.role.toUpperCase(), style: const TextStyle(fontSize: 11, color: kMuted))])),
               const PopupMenuDivider(),
-              const PopupMenuItem(value: 'out', child: Row(children: [Icon(Icons.logout, size: 18), SizedBox(width: 8), Text('Logout')])),
+              PopupMenuItem(value: 'lang', child: Row(children: [const Icon(Icons.translate, size: 18), const SizedBox(width: 8), Text(t('Language'))])),
+              PopupMenuItem(value: 'out', child: Row(children: [const Icon(Icons.logout, size: 18), const SizedBox(width: 8), Text(t('Logout'))])),
             ],
           ),
           const SizedBox(width: 6),

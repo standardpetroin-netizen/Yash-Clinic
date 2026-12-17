@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'i18n.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,6 +24,9 @@ ThemeData buildTheme() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
+    // Bundled Noto script fonts, so Hindi, Urdu, Tamil and the other languages
+    // render on every device instead of falling back to empty boxes.
+    fontFamilyFallback: const ['NotoDevanagari', 'NotoArabic', 'NotoBengali', 'NotoTamil', 'NotoTelugu', 'NotoKannada', 'NotoMalayalam', 'NotoGujarati', 'NotoGurmukhi', 'NotoOriya'],
     scaffoldBackgroundColor: kBg,
     appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white, foregroundColor: kInk, elevation: 0, scrolledUnderElevation: 0, centerTitle: false,
@@ -261,7 +265,7 @@ class LoaderState<T> extends State<Loader<T>> {
       return Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
         const Icon(Icons.cloud_off, size: 44, color: kMuted), const SizedBox(height: 10),
         Text(error!, textAlign: TextAlign.center), const SizedBox(height: 14),
-        FilledButton.icon(onPressed: reload, icon: const Icon(Icons.refresh), label: const Text('Dobara try karein')),
+        FilledButton.icon(onPressed: reload, icon: const Icon(Icons.refresh), label: Text(I18n.t('Try again'))),
       ])));
     }
     return RefreshIndicator(onRefresh: reload, child: widget.builder(context, data as T, reload));

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../i18n.dart';
 import '../core.dart';
 
 const kComplaints = ['Fever', 'Cough', 'Cold', 'Headache', 'Body pain', 'Stomach pain', 'Vomiting', 'Loose motion', 'Chest pain', 'Breathlessness', 'Weakness', 'Skin rash', 'Toothache', 'Joint pain', 'Burning urination', 'Dizziness'];
@@ -70,14 +71,14 @@ class _TriageFormState extends State<TriageForm> {
   }
 
   Future<void> _simulate() async {
-    try { await Api.post('/api/devices/simulate', {'kind': 'vitals', 'uhid': patient?['uhid']}); await _pollDevices(); if (mounted) toast(context, 'Device reading mil gayi'); } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
+    try { await Api.post('/api/devices/simulate', {'kind': 'vitals', 'uhid': patient?['uhid']}); await _pollDevices(); if (mounted) toast(context, I18n.t('Device reading received')); } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
   }
 
   double? get bmi { final h = double.tryParse(ht.text), w = double.tryParse(wt.text); return (h != null && w != null && h > 0) ? (w / ((h / 100) * (h / 100))) : null; }
   String _bmiLabel(double b) => b < 18.5 ? 'Underweight' : b < 25 ? 'Normal' : b < 30 ? 'Overweight' : 'Obese';
 
   Future<void> _save() async {
-    if (complaints.isEmpty && note.text.trim().isEmpty) { toast(context, 'Kam se kam ek complaint chuniye', error: true); return; }
+    if (complaints.isEmpty && note.text.trim().isEmpty) { toast(context, I18n.t('Choose at least one complaint'), error: true); return; }
     setState(() => busy = true);
     try {
       await Api.post('/api/vitals', {
@@ -103,7 +104,7 @@ class _TriageFormState extends State<TriageForm> {
     final b = bmi;
     return Scaffold(
       appBar: AppBar(title: Text('Triage • ${widget.appt['patient_name']}')),
-      bottomNavigationBar: SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: FilledButton.icon(onPressed: busy ? null : _save, icon: const Icon(Icons.send), label: const Text('Save & doctor ko bhejein')))),
+      bottomNavigationBar: SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: FilledButton.icon(onPressed: busy ? null : _save, icon: const Icon(Icons.send), label: Text(I18n.t('Save & send to doctor'))))),
       body: ListView(padding: const EdgeInsets.all(14), children: [
         if ((patient?['allergies_list'] as List?)?.isNotEmpty == true) Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: const Color(0xFFFDECEA), borderRadius: BorderRadius.circular(10)), child: Row(children: [const Icon(Icons.warning_amber_rounded, color: Color(0xFFB3261E)), const SizedBox(width: 8), Expanded(child: Text('Known allergy: ${(patient!['allergies_list'] as List).join(', ')}', style: const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w700)))])),
         Card(color: const Color(0xFFEAF2FF), child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
@@ -117,7 +118,7 @@ class _TriageFormState extends State<TriageForm> {
         Row(children: [_field('SpO2', spo2, 'spo2', unit: '%'), const SizedBox(width: 10), _field('Temp', temp, 'temp', unit: '°F', decimal: true), const SizedBox(width: 10), _field('Sugar', glu, 'glucose', unit: 'mg/dL')]),
         const SizedBox(height: 10),
         Row(children: [_field('Height', ht, 'height', unit: 'cm', decimal: true), const SizedBox(width: 10), _field('Weight', wt, 'weight', unit: 'kg', decimal: true), const SizedBox(width: 10), Expanded(child: Container(padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12), decoration: BoxDecoration(color: kBrand.withValues(alpha: .08), borderRadius: BorderRadius.circular(12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('BMI (auto)', style: TextStyle(fontSize: 11, color: kMuted)), Text(b == null ? '--' : b.toStringAsFixed(1), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: kBrand)), if (b != null) Text(_bmiLabel(b), style: const TextStyle(fontSize: 10.5))])))]),
-        _tags('Chief complaints', kComplaints, complaints), const SizedBox(height: 8), TextField(controller: note, decoration: const InputDecoration(labelText: 'Aur kuch (free text)')),
+        _tags('Chief complaints', kComplaints, complaints), const SizedBox(height: 8), TextField(controller: note, decoration: InputDecoration(labelText: I18n.t('Anything else (free text)'))),
         _tags('Allergies', kAllergyTags, allergies, color: const Color(0xFFB3261E)), _tags('Chronic illness', kChronicTags, chronic), _tags('Lifestyle', kHabits, habits, color: kAccent),
         const SizedBox(height: 20),
       ]),

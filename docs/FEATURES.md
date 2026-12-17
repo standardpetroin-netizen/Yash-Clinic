@@ -128,3 +128,18 @@ Har module ke saamne API endpoints aur screens diye hain, taaki koi bhi develope
 - Per-device event log linked to patient / visit / lab order / document.
 - Simulator for commissioning and demos (`/api/devices/simulate`).
 - Screen: `DevicesScreen`, `DeviceDetail`. APIs: `/api/devices*`. Details in `docs/HARDWARE.md`.
+
+## Language
+
+The website is English only. The app asks for a language once, right after the splash screen, and
+remembers it: English, Hinglish (Roman Hindi), Hindi, Urdu (right-to-left layout) plus Marathi,
+Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam, Punjabi and Odia.
+
+- The choice is stored in `shared_preferences` (`app_language`) and applied to the whole app.
+- Change it any time from the globe on the login card, the translate icon in the app bar, or the
+  avatar menu.
+- Labels go through `I18n.t('English label')` (`lib/i18n.dart`). Hindi, Hinglish and Urdu carry the
+  full app vocabulary; the regional languages carry the shared core and fall back to English where a
+  string is not written yet.
+- Ten Noto script fonts are bundled (`app/assets/fonts`), so every script renders on devices and
+  browsers that have no local Indic font.

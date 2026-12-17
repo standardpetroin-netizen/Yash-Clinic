@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:signature/signature.dart';
+import '../i18n.dart';
 import '../core.dart';
 import 'common.dart';
 
@@ -27,7 +28,7 @@ class _ReceptionHomeState extends State<ReceptionHome> {
   Future<void> _walkin() async {
     Map? picked;
     await sheet(context, (c) => SizedBox(height: MediaQuery.of(c).size.height * .8, child: Column(children: [
-      const Padding(padding: EdgeInsets.all(16), child: Text('Patient chuniye', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+      Padding(padding: EdgeInsets.all(16), child: Text(I18n.t('Select patient'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
       Expanded(child: PatientSearchScreen(onPick: (p) { picked = p; Navigator.pop(c); })),
     ])));
     if (picked != null && mounted) { final ok = await sheet<bool>(context, (c) => BookingSheet(patient: picked!), full: true); if (ok == true) key.currentState?.reload(); }
@@ -36,7 +37,7 @@ class _ReceptionHomeState extends State<ReceptionHome> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.transparent,
-        floatingActionButton: FloatingActionButton.extended(onPressed: _register, backgroundColor: kAccent, foregroundColor: Colors.white, icon: const Icon(Icons.person_add), label: const Text('Naya patient')),
+        floatingActionButton: FloatingActionButton.extended(onPressed: _register, backgroundColor: kAccent, foregroundColor: Colors.white, icon: Icon(Icons.person_add), label: Text(I18n.t('New patient'))),
         body: Loader<Map>(key: key, load: _load, builder: (c, d, reload) {
           final appts = (d['appts'] as List).where((a) => a['status'] != 'cancelled').toList(); final dash = d['dash'] as Map;
           return ListView(padding: const EdgeInsets.fromLTRB(14, 10, 14, 90), children: [
@@ -45,12 +46,12 @@ class _ReceptionHomeState extends State<ReceptionHome> {
             ]),
             const SizedBox(height: 10),
             Row(children: [
-              Expanded(child: OutlinedButton.icon(onPressed: _walkin, icon: const Icon(Icons.event_available), label: const Text('Booking / Token'))),
+              Expanded(child: OutlinedButton.icon(onPressed: _walkin, icon: Icon(Icons.event_available), label: Text(I18n.t('Booking / Token')))),
               const SizedBox(width: 10),
               Expanded(child: OutlinedButton.icon(onPressed: () => sheet(context, (c) => const WalletSheet(), full: true), icon: const Icon(Icons.account_balance_wallet_outlined), label: const Text('Wallet'))),
             ]),
             Section('Aaj ki queue', [
-              if (appts.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Empty('Aaj abhi koi appointment nahi.\n"Naya patient" se shuru karein.', icon: Icons.event_busy))),
+              if (appts.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Empty('Aaj abhi koi appointment nahi.\nt("New patient") se shuru karein.', icon: Icons.event_busy))),
               for (final a in appts) ApptTile(a: a, onChanged: reload),
             ]),
           ]);
@@ -75,7 +76,7 @@ class ApptTile extends StatelessWidget {
         Text('${a['doctor_name']} • ${a['time']} • ${a['channel']}', style: const TextStyle(color: kMuted, fontSize: 12)),
         const SizedBox(height: 4), Pill(st),
       ])),
-      if (st == 'booked') FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 14)), onPressed: () => _act(context, '/api/appointments/${a['id']}/checkin'), child: const Text('Check-in')),
+      if (st == 'booked') FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 14)), onPressed: () => _act(context, '/api/appointments/${a['id']}/checkin'), child: Text(I18n.t('Check-in'))),
       if (st == 'booked' || st == 'waiting' || st == 'triaged') PopupMenuButton<String>(
         onSelected: (v) { if (v == 'cancel') { _act(context, '/api/appointments/${a['id']}/cancel'); } else if (v == 'delay') { _act(context, '/api/appointments/${a['id']}/delay-alert', {'minutes': 15}); toast(context, 'Queue ko delay alert bhej diya'); } else { _act(context, '/api/appointments/${a['id']}/priority', {'priority': v}); } },
         itemBuilder: (_) => const [
@@ -102,7 +103,7 @@ class _RegisterPatientSheetState extends State<RegisterPatientSheet> {
     try { final r = await Api.get('/api/patients/lookup', {'q': v}); if (mounted) setState(() => existing = r); } catch (_) {}
   }
   Future<void> _save() async {
-    if (phone.text.length != 10 || name.text.trim().isEmpty) { toast(context, 'Naam aur 10-digit mobile zaroori hai', error: true); return; }
+    if (phone.text.length != 10 || name.text.trim().isEmpty) { toast(context, I18n.t('Name and a 10-digit mobile are required'), error: true); return; }
     setState(() => busy = true);
     try {
       final p = await Api.post('/api/patients', {'name': name.text.trim(), 'phone': phone.text, 'age': int.tryParse(age.text), 'gender': gender, 'address': addr.text.trim()});
@@ -113,7 +114,7 @@ class _RegisterPatientSheetState extends State<RegisterPatientSheet> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.white,
-        appBar: AppBar(title: const Text('Quick registration'), leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context))),
+        appBar: AppBar(title: Text(I18n.t('Quick registration')), leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context))),
         body: ListView(padding: const EdgeInsets.all(18), children: [
           TextField(controller: phone, keyboardType: TextInputType.phone, maxLength: 10, autofocus: true, onChanged: _lookup, decoration: const InputDecoration(labelText: 'Mobile number *', prefixIcon: Icon(Icons.phone), counterText: '', helperText: '10 digit dalte hi purane patient dikh jayenge')),
           if (existing.isNotEmpty) Card(color: const Color(0xFFE8F6EE), child: Padding(padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -192,10 +193,10 @@ class _BookingSheetState extends State<BookingSheet> {
           if (!walkin) ...[
             const SizedBox(height: 12),
             Row(children: [const Text('Date: ', style: TextStyle(fontWeight: FontWeight.w800)), TextButton(onPressed: () async { final d = await showDatePicker(context: context, initialDate: DateTime.parse(date), firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 60))); if (d != null) { date = d.toIso8601String().substring(0, 10); if (doc != null) _pick(doc!); } }, child: Text(date))]),
-            if (slots.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Is din doctor available nahi (leave / off day).', style: TextStyle(color: kMuted))),
+            if (slots.isEmpty) Padding(padding: EdgeInsets.all(12), child: Text(I18n.t('Doctor is not available that day (leave / off day).'), style: TextStyle(color: kMuted))),
             Wrap(spacing: 8, runSpacing: 8, children: [for (final s in slots) ChoiceChip(label: Text(s['time']), selected: slot == s['time'], onSelected: s['available'] == true ? (_) => setState(() => slot = s['time']) : null)]),
           ],
-          const SizedBox(height: 16), const Text('Priority', style: TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 16), Text(I18n.t('Priority'), style: TextStyle(fontWeight: FontWeight.w800)),
           Wrap(spacing: 8, children: [for (final p in const ['normal', 'followup', 'senior', 'vip', 'emergency']) ChoiceChip(label: Text(p), selected: priority == p, onSelected: (_) => setState(() => priority = p))]),
           const SizedBox(height: 14), TextField(controller: reason, decoration: const InputDecoration(labelText: 'Visit ka karan (optional)')),
           const SizedBox(height: 20), FilledButton(onPressed: busy ? null : _book, child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Text(walkin ? 'Token generate karein' : 'Appointment confirm karein')),
@@ -211,7 +212,7 @@ class PatientToolsSheet extends StatelessWidget {
         Text(patient['name'], style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), Text('${patient['uhid']} • ${patient['phone']}', style: const TextStyle(color: kMuted)), const SizedBox(height: 14),
         ListTile(leading: const Icon(Icons.verified_user, color: kBrand), title: const Text('ABHA link / verify'), subtitle: Text(patient['abha_id'] ?? 'Abhi link nahi'), onTap: () => sheet(context, (c) => AbhaSheet(patient: patient))),
         ListTile(leading: const Icon(Icons.draw, color: kBrand), title: const Text('Digital consent signature'), subtitle: Text(patient['consent_signed'] == 1 ? 'Signed' : 'Pending'), onTap: () => sheet(context, (c) => ConsentSheet(patient: patient), full: true)),
-        ListTile(leading: const Icon(Icons.family_restroom, color: kBrand), title: const Text('Family members'), onTap: () => sheet(context, (c) => FamilySheet(patient: patient))),
+        ListTile(leading: const Icon(Icons.family_restroom, color: kBrand), title: Text(I18n.t('Family members')), onTap: () => sheet(context, (c) => FamilySheet(patient: patient))),
         ListTile(leading: const Icon(Icons.timeline, color: kBrand), title: const Text('Patient 360° timeline'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => PatientTimeline(patientId: patient['id']))); }),
       ]));
 }
@@ -256,13 +257,13 @@ class _ConsentSheetState extends State<ConsentSheet> {
   @override
   Widget build(BuildContext context) => Scaffold(backgroundColor: Colors.white, appBar: AppBar(title: const Text('Consent & signature'), leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context))), body: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Main ${''}Yash Clinic mein apne ilaaj, medical records ke upyog aur privacy policy (DPDP Act 2023) ke liye apni sahmati deta/deti hoon.', style: TextStyle(height: 1.5)),
-        CheckboxListTile(value: agree, onChanged: (v) => setState(() => agree = v ?? false), title: const Text('Maine padh liya aur sahmat hoon'), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero),
+        CheckboxListTile(value: agree, onChanged: (v) => setState(() => agree = v ?? false), title: Text(I18n.t('I have read and agree')), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero),
         const Text('Yahan sign karein', style: TextStyle(fontWeight: FontWeight.w700)), const SizedBox(height: 6),
         Expanded(child: Container(decoration: BoxDecoration(border: Border.all(color: kBrand, width: 2), borderRadius: BorderRadius.circular(12)), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Signature(controller: ctl, backgroundColor: const Color(0xFFFAFCFF))))),
         Row(children: [TextButton(onPressed: ctl.clear, child: const Text('Clear')), const Spacer()]),
         FilledButton(onPressed: !agree ? null : () async {
-          if (ctl.isEmpty) { toast(context, 'Pehle sign karein', error: true); return; }
-          try { await Api.post('/api/patients/${widget.patient['id']}/consent', {'signature': 'strokes:${ctl.points.length}'}); if (context.mounted) { toast(context, 'Consent save ho gaya'); Navigator.pop(context); } } on ApiError catch (e) { if (context.mounted) toast(context, e.message, error: true); }
+          if (ctl.isEmpty) { toast(context, I18n.t('Sign first'), error: true); return; }
+          try { await Api.post('/api/patients/${widget.patient['id']}/consent', {'signature': 'strokes:${ctl.points.length}'}); if (context.mounted) { toast(context, I18n.t('Consent saved')); Navigator.pop(context); } } on ApiError catch (e) { if (context.mounted) toast(context, e.message, error: true); }
         }, child: const Text('Save consent')),
       ])));
 }
@@ -271,7 +272,7 @@ class FamilySheet extends StatelessWidget {
   final Map patient; const FamilySheet({super.key, required this.patient});
   @override
   Widget build(BuildContext context) => SizedBox(height: 360, child: Loader<List>(load: () async => List.from(await Api.get('/api/patients/${patient['id']}/family')), builder: (c, l, r) => ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Same mobile par family members', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)), const SizedBox(height: 8),
+        Text(I18n.t('Same mobile, family members'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)), const SizedBox(height: 8),
         for (final m in l) Card(child: ListTile(leading: const Icon(Icons.person), title: Text(m['name']), subtitle: Text('${m['uhid']} • ${m['age'] ?? '-'}y ${m['gender'] ?? ''}'))),
         const Text('Naya member add karne ke liye isi mobile number se registration karein.', style: TextStyle(color: kMuted, fontSize: 12)),
       ])));
@@ -360,9 +361,9 @@ class InvoiceSheet extends StatefulWidget {
 class _InvoiceSheetState extends State<InvoiceSheet> {
   final key = GlobalKey<LoaderState<Map>>(); String mode = 'cash'; final amt = TextEditingController(), ref = TextEditingController(); bool busy = false;
   Future<void> _pay(Map i) async {
-    final v = double.tryParse(amt.text); if (v == null || v <= 0) { toast(context, 'Amount dalein', error: true); return; }
+    final v = double.tryParse(amt.text); if (v == null || v <= 0) { toast(context, I18n.t('Enter amount'), error: true); return; }
     setState(() => busy = true);
-    try { await Api.post('/api/invoices/${i['id']}/pay', {'payments': [{'mode': mode, 'amount': v, 'ref': ref.text}]}); amt.clear(); ref.clear(); key.currentState?.reload(); if (mounted) toast(context, 'Payment record ho gaya'); }
+    try { await Api.post('/api/invoices/${i['id']}/pay', {'payments': [{'mode': mode, 'amount': v, 'ref': ref.text}]}); amt.clear(); ref.clear(); key.currentState?.reload(); if (mounted) toast(context, I18n.t('Payment recorded')); }
     on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
     if (mounted) setState(() => busy = false);
   }
@@ -397,7 +398,7 @@ class _InvoiceSheetState extends State<InvoiceSheet> {
               if (mode == 'upi') FutureBuilder(future: Api.get('/api/upi-qr/${i['id']}'), builder: (c, s) => s.hasData ? Center(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [QrImageView(data: (s.data as Map)['upi_uri'], size: 170), const Text('Scan karke UPI se pay karein', style: TextStyle(fontSize: 12, color: kMuted))]))) : const SizedBox()),
               const SizedBox(height: 8),
               Row(children: [Expanded(child: TextField(controller: amt, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Amount (split ke liye kam dalein)', hintText: due.toStringAsFixed(2)))), if (mode != 'cash') ...[const SizedBox(width: 10), Expanded(child: TextField(controller: ref, decoration: const InputDecoration(labelText: 'Ref / UTR')))]]),
-              const SizedBox(height: 12), FilledButton(onPressed: busy ? null : () => _pay(i), child: const Text('Payment lein')),
+              const SizedBox(height: 12), FilledButton(onPressed: busy ? null : () => _pay(i), child: Text(I18n.t('Take payment'))),
               if (Api.role == 'reception') TextButton(onPressed: () => _discount(i), child: const Text('Discount (OTP)')),
             ],
           ]);

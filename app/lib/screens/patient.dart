@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../i18n.dart';
 import '../core.dart';
 import 'common.dart';
 import 'reception.dart' show BookingSheet;
@@ -33,18 +34,18 @@ class _PatientHomeState extends State<PatientHome> {
         final upcoming = l.where((a) => !['completed', 'cancelled'].contains(a['status'])).toList(); final past = l.where((a) => a['status'] == 'completed').toList();
         return ListView(padding: const EdgeInsets.all(14), children: [
           Text('Namaste, ${Api.user!['name'].toString().split(' ').first} 👋', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-          const Text('Aapki sehat, hamari zimmedari', style: TextStyle(color: kMuted)), const SizedBox(height: 14),
-          if (upcoming.isEmpty) Card(color: kBrand, child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [Text('Koi upcoming appointment nahi', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)), SizedBox(height: 4), Text('"Book" tab se doctor ka time chuniye', style: TextStyle(color: Colors.white70))]))),
+          Text(I18n.t('Your health, our responsibility'), style: TextStyle(color: kMuted)), const SizedBox(height: 14),
+          if (upcoming.isEmpty) Card(color: kBrand, child: Padding(padding: EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(I18n.t('Nothing here yet'), style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)), SizedBox(height: 4), Text(I18n.t('Choose a time slot with the doctor from the Book tab'), style: TextStyle(color: Colors.white70))]))),
           for (final a in upcoming) _LiveToken(a: Map.from(a), onChanged: reload),
           Section('Pichli visits', [
-            if (past.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Abhi koi record nahi', style: TextStyle(color: kMuted)))),
+            if (past.isEmpty) Card(child: Padding(padding: EdgeInsets.all(16), child: Text(I18n.t('No records yet'), style: TextStyle(color: kMuted)))),
             for (final a in past) Card(child: ListTile(leading: const Icon(Icons.check_circle, color: Color(0xFF1E8E3E)), title: Text(a['doctor_name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${a['date']} • ${a['reason'] ?? ''}'), trailing: TextButton(onPressed: () => _review(c, a), child: const Text('Rate')))),
           ]),
         ]);
       });
   Future<void> _review(BuildContext c, Map a) async {
     int rating = 5; final comment = TextEditingController();
-    await showDialog(context: c, builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(title: const Text('Experience kaisa raha?'), content: Column(mainAxisSize: MainAxisSize.min, children: [
+    await showDialog(context: c, builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(title: Text(I18n.t('Rate your visit')), content: Column(mainAxisSize: MainAxisSize.min, children: [
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = 1; i <= 5; i++) IconButton(onPressed: () => set(() => rating = i), icon: Icon(i <= rating ? Icons.star : Icons.star_border, color: kAccent, size: 32))]),
       TextField(controller: comment, decoration: const InputDecoration(labelText: 'Comment (optional)')),
     ]), actions: [FilledButton(onPressed: () async {
@@ -66,7 +67,7 @@ class _LiveToken extends StatelessWidget {
           Row(children: [
             Container(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10), decoration: BoxDecoration(color: kBrand, borderRadius: BorderRadius.circular(14)), child: Column(children: [const Text('TOKEN', style: TextStyle(color: Colors.white70, fontSize: 10, letterSpacing: 1)), Text('#${a['token']}', style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900))])),
             const SizedBox(width: 14),
-            Expanded(child: live ? const Text('Aapka number aa gaya hai.\nKripya doctor ke cabin mein jayein.', style: TextStyle(fontWeight: FontWeight.w700)) : room != null ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Abhi chal raha: ${room['current'] == null ? '--' : '#${room['current']}'}', style: const TextStyle(fontWeight: FontWeight.w700)), Text('Is room mein ${room['waiting']} intezaar mein • ~${room['eta_min']} min', style: const TextStyle(color: kMuted, fontSize: 12.5))]) : const Text('Appointment confirmed. Din par live queue yahan dikhegi.', style: TextStyle(color: kMuted))),
+            Expanded(child: live ? const Text('Aapka number aa gaya hai.\nKripya doctor ke cabin mein jayein.', style: TextStyle(fontWeight: FontWeight.w700)) : room != null ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Abhi chal raha: ${room['current'] == null ? '--' : '#${room['current']}'}', style: const TextStyle(fontWeight: FontWeight.w700)), Text('Is room mein ${room['waiting']} intezaar mein • ~${room['eta_min']} min', style: const TextStyle(color: kMuted, fontSize: 12.5))]) : Text(I18n.t('Appointment confirmed. The live queue shows here that day.'), style: TextStyle(color: kMuted))),
           ]),
           const SizedBox(height: 10),
           Row(children: [
@@ -95,9 +96,9 @@ class HealthLocker extends StatelessWidget {
   const HealthLocker({super.key});
   @override
   Widget build(BuildContext context) => Loader<List>(load: _family, builder: (c, fam, r) => ListView(padding: const EdgeInsets.all(14), children: [
-        const Text('Digital Health Locker', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), const Text('Prescriptions, lab, ECG aur visit history', style: TextStyle(color: kMuted)), const SizedBox(height: 8),
+        const Text('Digital Health Locker', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), Text(I18n.t('Prescriptions, lab, ECG and visit history'), style: TextStyle(color: kMuted)), const SizedBox(height: 8),
         for (final p in fam) Card(child: ListTile(leading: const Icon(Icons.folder_special, color: kBrand), title: Text(p['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text(p['uhid']), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => PatientTimeline(patientId: p['id']))))),
-        if (fam.isEmpty) const Empty('Abhi koi record nahi', icon: Icons.folder_open),
+        if (fam.isEmpty) Empty(I18n.t('No records yet'), icon: Icons.folder_open),
       ]));
 }
 
@@ -115,13 +116,13 @@ class PatientBills extends StatelessWidget {
       final sent = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
         title: Text('UPI se pay: ${inr(q['amount'])}'),
         content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (!launched) ...[QrImageView(data: q['upi_uri'], size: 190), const SizedBox(height: 6), const Text('Kisi bhi UPI app se scan karein.', style: TextStyle(fontSize: 12, color: kMuted))],
+          if (!launched) ...[QrImageView(data: q['upi_uri'], size: 190), const SizedBox(height: 6), Text(I18n.t('Scan with any UPI app.'), style: TextStyle(fontSize: 12, color: kMuted))],
           const SizedBox(height: 10),
           const Text('Payment ke baad UPI app mein dikhne wala reference (UTR) yahan daalein. Reception verify karke bill paid kar degi.', style: TextStyle(fontSize: 12.5)),
           const SizedBox(height: 8),
           TextField(controller: utr, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'UPI reference / UTR')),
         ])),
-        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Baad mein')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Maine pay kar diya'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Baad mein')), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(I18n.t('I have paid')))],
       ));
       if (sent == true) {
         final r = await Api.post('/api/my/bills/${bill['id']}/claim', {'utr': utr.text.trim()});

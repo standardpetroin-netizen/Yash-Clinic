@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import '../i18n.dart';
 import '../core.dart';
 
 // ======== Patient search (used by doctor/reception/nurse) ========
@@ -28,7 +29,7 @@ class _PatientSearchScreenState extends State<PatientSearchScreen> {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.all(14),
         child: Column(children: [
-          TextField(controller: q, onChanged: _search, autofocus: widget.onPick != null, decoration: InputDecoration(hintText: 'Mobile / UHID / naam se dhundein', prefixIcon: const Icon(Icons.search), suffixIcon: busy ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))) : null)),
+          TextField(controller: q, onChanged: _search, autofocus: widget.onPick != null, decoration: InputDecoration(hintText: I18n.t('Search by mobile / UHID / name'), prefixIcon: const Icon(Icons.search), suffixIcon: busy ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))) : null)),
           const SizedBox(height: 8),
           Expanded(child: results.isEmpty ? Empty(q.text.length < 3 ? 'Kam se kam 3 akshar type karein' : 'Koi patient nahi mila', icon: Icons.person_search) : ListView.builder(
             itemCount: results.length,
@@ -82,7 +83,7 @@ class TimelineBody extends StatelessWidget {
       if (vitals.length >= 2) Section('Vitals trend', [VitalsChart(vitals: vitals)]) else if (vitals.isNotEmpty) Section('Latest vitals', [VitalsRow(v: vitals.last)]),
       if (ecgs.isNotEmpty) Section('ECG', [for (final e in ecgs.take(2)) EcgCard(doc: e)]),
       Section('Visits', [
-        if (visits.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Koi pichla visit nahi', style: TextStyle(color: kMuted)))),
+        if (visits.isEmpty) Card(child: Padding(padding: EdgeInsets.all(16), child: Text(I18n.t('No records yet'), style: TextStyle(color: kMuted)))),
         for (final v in visits) Card(child: ExpansionTile(
           shape: const Border(), collapsedShape: const Border(),
           title: Text(v['diagnosis'] ?? 'Visit #${v['id']}', style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -269,7 +270,7 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
       if (mounted) toast(context, r['action'] == 'check_in' ? 'Check-in ho gaya ${r['time']}' : 'Check-out ho gaya ${r['time']}');
       key.currentState?.reload();
     } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
-    catch (e) { if (mounted) toast(context, 'Location nahi mil paayi', error: true); }
+    catch (e) { if (mounted) toast(context, I18n.t('Location not found'), error: true); }
     if (mounted) setState(() => busy = false);
   }
   Future<void> _leave() async {
@@ -277,10 +278,10 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
     final ok = await sheet<bool>(context, (c) => Padding(padding: const EdgeInsets.all(18), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Text('Leave request', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), const SizedBox(height: 14),
       Row(children: [Expanded(child: TextField(controller: from, decoration: const InputDecoration(labelText: 'From (YYYY-MM-DD)'))), const SizedBox(width: 10), Expanded(child: TextField(controller: to, decoration: const InputDecoration(labelText: 'To')))]),
-      const SizedBox(height: 10), TextField(controller: why, decoration: const InputDecoration(labelText: 'Reason')), const SizedBox(height: 14),
+      const SizedBox(height: 10), TextField(controller: why, decoration: InputDecoration(labelText: I18n.t('Reason'))), const SizedBox(height: 14),
       FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Submit')),
     ])));
-    if (ok == true) { try { await Api.post('/api/leaves', {'from_date': from.text, 'to_date': to.text, 'reason': why.text}); if (mounted) toast(context, 'Leave request bhej di gayi'); key.currentState?.reload(); } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); } }
+    if (ok == true) { try { await Api.post('/api/leaves', {'from_date': from.text, 'to_date': to.text, 'reason': why.text}); if (mounted) toast(context, I18n.t('Leave request sent')); key.currentState?.reload(); } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); } }
   }
   @override
   Widget build(BuildContext context) => Loader<Map>(key: key, load: _load, builder: (c, d, r) {
@@ -293,7 +294,7 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
             const SizedBox(height: 10),
             Text(a == null ? 'Aaj abhi tak check-in nahi' : 'In: ${a['check_in']}${a['check_out'] != null ? '   Out: ${a['check_out']}' : ''}  (${a['source']})', style: const TextStyle(color: kMuted)),
             const SizedBox(height: 12),
-            FilledButton.icon(onPressed: busy || (a != null && a['check_out'] != null) ? null : _punch, icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.fingerprint), label: Text(a == null ? 'Check-in' : a['check_out'] != null ? 'Aaj ka kaam poora' : 'Check-out'), style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 52))),
+            FilledButton.icon(onPressed: busy || (a != null && a['check_out'] != null) ? null : _punch, icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.fingerprint), label: Text(a == null ? I18n.t('Check-in') : a['check_out'] != null ? 'Aaj ka kaam poora' : 'Check-out'), style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 52))),
           ]))),
           Section('Meri duty roster', [if (myShifts.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('Is hafte koi shift assign nahi', style: TextStyle(color: kMuted)))), for (final s in myShifts) Card(child: ListTile(dense: true, leading: Icon(s['shift'] == 'morning' ? Icons.wb_sunny_outlined : Icons.nights_stay_outlined, color: kAccent), title: Text(s['date']), trailing: Pill(s['shift'], color: kBrand)))]),
           Section('Tasks & checklists', [

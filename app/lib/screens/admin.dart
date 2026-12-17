@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import '../i18n.dart';
 import '../core.dart';
 
 // ======================= Admin dashboard =======================
@@ -88,7 +89,7 @@ class _RosterTab extends StatelessWidget {
         final roster = m['r'] as List; final leaves = m['l'] as List; final byDate = <String, List>{}; for (final x in roster) { byDate.putIfAbsent(x['date'], () => []).add(x); }
         return ListView(padding: const EdgeInsets.all(14), children: [
           Section('Leave requests', [
-            if (leaves.isEmpty) const Text('Koi leave request nahi', style: TextStyle(color: kMuted)),
+            if (leaves.isEmpty) Text(I18n.t('Nothing here yet'), style: TextStyle(color: kMuted)),
             for (final l in leaves) Card(child: ListTile(title: Text('${l['name']}: ${l['from_date']} → ${l['to_date']}'), subtitle: Text(l['reason'] ?? ''), trailing: l['status'] == 'pending' ? Row(mainAxisSize: MainAxisSize.min, children: [
               IconButton(icon: const Icon(Icons.check_circle, color: Color(0xFF1E8E3E)), onPressed: () async { await Api.post('/api/leaves/${l['id']}/decide', {'status': 'approved'}); reload(); }),
               IconButton(icon: const Icon(Icons.cancel, color: Color(0xFFB3261E)), onPressed: () async { await Api.post('/api/leaves/${l['id']}/decide', {'status': 'rejected'}); reload(); }),
@@ -196,7 +197,7 @@ class _CctvScreenState extends State<CctvScreen> {
             SizedBox(height: 120, child: BarChart(BarChartData(gridData: const FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: FlTitlesData(topTitles: const AxisTitles(), rightTitles: const AxisTitles(), leftTitles: const AxisTitles(), bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, getTitlesWidget: (v, _) => Text((foot['rows'] as List)[v.toInt()]['hour'].toString().substring(0, 2), style: const TextStyle(fontSize: 9))))), barGroups: [for (var i = 0; i < (foot['rows'] as List).length; i++) BarChartGroupData(x: i, barRods: [BarChartRodData(toY: ((foot['rows'] as List)[i]['count'] as num).toDouble(), color: kBrand, width: 12, borderRadius: BorderRadius.circular(4))])]))),
           ])))]),
           if (bm != null && bm.isNotEmpty) Section('Event-linked video bookmarks', [for (final b in bm.take(5)) Card(child: ListTile(dense: true, leading: const Icon(Icons.bookmark, color: kAccent), title: Text(b['event']), subtitle: Text('${b['camera_name']} • ${b['created_at']}')))]),
-          if (audit != null) Section('Kisne footage dekhi (audit log)', [if (audit.isEmpty) const Text('Abhi koi view nahi', style: TextStyle(color: kMuted)), for (final a in audit.take(6)) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: const Icon(Icons.shield_outlined, size: 18), title: Text('${a['user_name']} ne ${a['action']} kiya: ${a['camera_name']}'), subtitle: Text(a['created_at']))]),
+          if (audit != null) Section('Kisne footage dekhi (audit log)', [if (audit.isEmpty) Text(I18n.t('Nothing here yet'), style: TextStyle(color: kMuted)), for (final a in audit.take(6)) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: const Icon(Icons.shield_outlined, size: 18), title: Text('${a['user_name']} ne ${a['action']} kiya: ${a['camera_name']}'), subtitle: Text(a['created_at']))]),
         ]);
       });
 }
