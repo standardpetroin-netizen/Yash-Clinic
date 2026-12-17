@@ -1891,7 +1891,7 @@ tbody tr:hover{background:#FAFCFF}
   };
   function roleAllows(tab){ var r = (me && me.role) || 'admin'; var list = NAV_ROLES[tab]; return !list || list.indexOf(r) >= 0; }
 
-  function loadConsult(body){
+  function loadConsult(body){ body = body || $('consultBody');
     var todayStr = new Date().toISOString().slice(0,10);
     Promise.all([api('/api/appointments?date=' + todayStr), api('/api/appointments?status=in-consult')]).then(function(a){
       var appts = (a[0]||[]).concat(a[1]||[]);
@@ -1970,7 +1970,7 @@ tbody tr:hover{background:#FAFCFF}
     }).catch(function(e){ toast(e.message); });
   }
 
-  function loadLabDesk(body){
+  function loadLabDesk(body){ body = body || $('labdeskBody');
     api('/api/lab/orders').then(function(rows){
       rows = rows||[];
       var open = rows.filter(function(o){ return o.status!=='reported'; });
@@ -2005,7 +2005,7 @@ tbody tr:hover{background:#FAFCFF}
     body.appendChild(c);
   }
 
-  function loadPharm(body){
+  function loadPharm(body){ body = body || $('pharmBody');
     Promise.all([api('/api/pharmacy/inventory'), api('/api/pharmacy/orders')]).then(function(a){
       var inv = a[0]||[], orders = a[1]||[];
       var pending = orders.filter(function(o){ return o.status==='pending'; });
@@ -2026,7 +2026,7 @@ tbody tr:hover{background:#FAFCFF}
     }).catch(function(e){ deskCard(body,'Pharmacy counter', e.message); });
   }
 
-  function loadPatientDesk(body){
+  function loadPatientDesk(body){ body = body || $('patientBody');
     var c = deskCard(body,'Patient desk','Search a patient to open their record, papers and money.');
     var q = document.createElement('input'); q.placeholder='Name, phone or UHID';
     var box = el('div');
