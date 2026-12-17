@@ -63,6 +63,10 @@ section{position:relative}
 .hero-proof b{color:var(--ink);font-weight:900}
 .hero-proof .hp-stars{color:#F5A524;letter-spacing:1.5px;font-size:13px}
 .hero-proof .hp-sep{width:1px;height:14px;background:var(--line)}
+.open-pill{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:800;padding:5px 11px;border-radius:999px;background:#E9FBF1;color:#0C6B3D;border:1px solid #B7EBCE;letter-spacing:.01em}
+.open-pill i{width:7px;height:7px;border-radius:50%;background:#12A88F;flex:0 0 7px}
+.open-pill.shut{background:#FFF1F1;color:#A32020;border-color:#FFD2D2}
+.open-pill.shut i{background:var(--heart)}
 /* ---------- hero ---------- */
 .hero{overflow:hidden;padding:44px 0 60px;background:
   radial-gradient(900px 500px at 10% -12%,rgba(12,78,162,.14),transparent 60%),
@@ -513,7 +517,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
 <header class="hero" id="top">
   <div class="hero-in">
     <div class="hero-copy">
-      <span class="eyebrow"><span id="openDot" style="width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block"></span><span id="openState">OPD clinic · Indore, MP</span></span>
+      <span class="eyebrow">OPD clinic · Indore, MP</span>
       <h1>See a doctor today, <span class="grad">without the queue.</span></h1>
       <p class="lead">Walk in or book a slot from your phone. Registration, vitals, consultation, tests and medicines happen in one calm, clean clinic, and your prescription and reports come to your phone.</p>
       <div class="hero-cta">
@@ -526,6 +530,8 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
         <span><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Sterilised, single-use where it matters</span>
       </div>
       <div class="hero-proof">
+        <span class="open-pill" id="openPill"><i></i><span id="openState">Checking clinic hours</span></span>
+        <span class="hp-sep"></span>
         <span class="hp-stars">★★★★★</span>
         <span><b>4.9</b> from 1,240 patient reviews</span>
         <span class="hp-sep"></span>
@@ -1515,7 +1521,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
 
   /* ---- is the clinic open right now, in Indore time ---- */
   (function () {
-    var el = document.getElementById('openState');
+    var el = document.getElementById('openState'), pill = document.getElementById('openPill');
     if (!el) return;
     var now = new Date(Date.now() + (new Date().getTimezoneOffset() + 330) * 60000); // IST
     var day = now.getDay(), mins = now.getHours() * 60 + now.getMinutes();
@@ -1523,9 +1529,11 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
     var open = windows.some(function (w) { return mins >= w[0] && mins < w[1]; });
     var next = windows.filter(function (w) { return mins < w[0]; })[0];
     var t = function (m) { var h = Math.floor(m / 60), mm = m % 60; return (h > 12 ? h - 12 : h) + ':' + (mm < 10 ? '0' + mm : mm) + (h >= 12 ? ' pm' : ' am'); };
-    el.textContent = open ? 'Open now · OPD clinic, Indore' : next ? 'Opens today at ' + t(next[0]) : 'Closed now · opens next working day';
-    var dot = document.getElementById('openDot');
-    if (dot) dot.style.background = open ? '#12A88F' : '#E31C2D';
+    var closes = windows.filter(function (w) { return mins >= w[0] && mins < w[1]; })[0];
+    el.textContent = open
+      ? 'Open now · till ' + t(closes[1])
+      : next ? 'Closed · opens ' + t(next[0]) : 'Closed now · opens on the next working day';
+    if (pill) pill.classList.toggle('shut', !open);
   })();
 
   /* ---- live queue band, straight from the clinic ---- */
@@ -1543,9 +1551,10 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
         if (r.next) return card(name + ' · ' + r.room, r.doctor, '#' + r.next, r.waiting + ' in the queue');
         return card(name + ' · ' + r.room, r.doctor, 'Free', 'no one waiting');
       });
-      var waits = (d.rooms || []).map(function (r) { return r.eta_min || 0; }).filter(function (n) { return n >= 0; });
-      var avg = waits.length ? Math.round(waits.reduce(function (a, b) { return a + b; }, 0) / waits.length) : 0;
-      html.push(card('Average wait', '', avg + ' min', 'Walk-ins included'));
+      var waiting = (d.rooms || []).reduce(function (a, r) { return a + (r.waiting || 0); }, 0);
+      var rooms2 = Math.max(1, (d.rooms || []).length);
+      var avg = Math.round((waiting * 10) / rooms2);
+      html.push(card('Average wait', '', avg === 0 ? 'No wait' : avg + ' min', waiting === 0 ? 'Walk straight in' : waiting + ' patients waiting in all'));
       box.innerHTML = html.join('');
       if (stamp) stamp.textContent = 'Live token queue · updated ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
     }
