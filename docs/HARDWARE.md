@@ -12,6 +12,8 @@ The clinic never exposes devices to the internet. A small **Edge Agent** runs in
 
 Why this shape: no port forwarding, no public RTSP, no DICOM PACS on the internet, works behind any clinic router, and every device has its own revocable token.
 
+> **Edge Agent ka code ab repo mein hai:** [`edge-agent/`](../edge-agent/README.md). Setup 5 minute ka hai, `node agent.js --check` se pehle test karein.
+
 ## Device registry
 
 Each device row carries `category`, `protocol`, `host`, `port`, `location`, a unique `token`, and `status` / `last_seen` / `last_payload`. The admin screen shows online/offline, stale (> 15 min) and a real TCP connection test for LAN devices.

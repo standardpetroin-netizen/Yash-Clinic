@@ -380,4 +380,13 @@ function seed() {
 }
 seed();
 
+// ---- additive migrations (safe to run on every boot) ----
+(function migrate() {
+  const cols = (t) => db.prepare('PRAGMA table_info(' + t + ')').all().map((c) => c.name);
+  if (!cols('users').includes('biometric_pin')) db.exec('ALTER TABLE users ADD COLUMN biometric_pin TEXT');
+  // seed demo PINs once so the terminal demo works: staff id 5..9 -> 1005..1009
+  db.prepare("UPDATE users SET biometric_pin = '10' || printf('%02d', id) WHERE biometric_pin IS NULL AND role != 'patient'").run();
+  if (!cols('devices').includes('offline_alerted')) db.exec('ALTER TABLE devices ADD COLUMN offline_alerted INTEGER DEFAULT 0');
+})();
+
 module.exports = { db, today, dbDriver, dbFile, dbExternal: picked.external };

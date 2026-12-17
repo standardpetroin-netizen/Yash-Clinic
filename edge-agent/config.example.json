@@ -1,0 +1,14 @@
+{
+  "name": "Reception PC",
+  "server": "https://justdeal24x7.com",
+  "folders": [
+    { "name": "12-Lead ECG", "path": "C:/ECG/Export", "token": "PASTE_ECG_DEVICE_TOKEN", "endpoint": "/api/ingest/ecg" }
+  ],
+  "analyzers": [
+    { "name": "Hematology Analyzer", "protocol": "hl7",  "listenPort": 6001, "token": "PASTE_HEMATOLOGY_TOKEN" },
+    { "name": "Biochemistry Analyzer", "protocol": "astm", "listenPort": 6002, "token": "PASTE_BIOCHEM_TOKEN" }
+  ],
+  "serial": [
+    { "name": "Smart Weighing Scale", "port": "COM3", "baud": 9600, "format": "weight", "token": "PASTE_SCALE_TOKEN" }
+  ]
+}

@@ -307,11 +307,20 @@ class BillingScreen extends StatefulWidget {
 
 class _BillingScreenState extends State<BillingScreen> {
   final key = GlobalKey<LoaderState<Map>>();
-  Future<Map> _load() async => {'inv': await Api.get('/api/invoices', {'date': todayStr()}), 'rec': await Api.get('/api/billing/reconciliation')};
+  Future<Map> _load() async => {'inv': await Api.get('/api/invoices', {'date': todayStr()}), 'rec': await Api.get('/api/billing/reconciliation'), 'claims': await Api.get('/api/upi-claims')};
   @override
   Widget build(BuildContext context) => Loader<Map>(key: key, load: _load, builder: (c, d, reload) {
-        final inv = d['inv'] as List; final rec = d['rec'] as Map; final modes = (rec['by_mode'] as Map);
+        final inv = d['inv'] as List; final rec = d['rec'] as Map; final modes = (rec['by_mode'] as Map); final claims = List.from(d['claims'] ?? []);
         return ListView(padding: const EdgeInsets.all(14), children: [
+          if (claims.isNotEmpty) Card(color: const Color(0xFFFFF4E5), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [const Icon(Icons.qr_code_scanner, color: Color(0xFFE37400)), const SizedBox(width: 8), Text('${claims.length} UPI payment verify karni hai', style: const TextStyle(fontWeight: FontWeight.w800))]),
+            const Text('Patient ne bataya ki usne pay kiya. Bank app mein UTR match karke confirm karein.', style: TextStyle(fontSize: 12, color: kMuted)),
+            for (final cl in claims) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${cl['patient_name']} • ${inr(cl['amount'])}', style: const TextStyle(fontWeight: FontWeight.w700)), Text('Bill #${cl['invoice_id']} • UTR ${cl['utr']}', style: const TextStyle(fontSize: 12, color: kMuted))])),
+              IconButton(tooltip: 'Reject', onPressed: () async { await Api.post('/api/upi-claims/${cl['id']}/decide', {'approve': false}); reload(); }, icon: const Icon(Icons.close, color: Color(0xFFB3261E))),
+              FilledButton(onPressed: () async { await Api.post('/api/upi-claims/${cl['id']}/decide', {'approve': true}); if (c.mounted) toast(c, 'Payment confirm: bill paid'); reload(); }, child: const Text('Confirm')),
+            ])),
+          ]))),
           Card(color: kBrand, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Aaj ka collection', style: TextStyle(color: Colors.white70)), Text(inr(rec['collected']), style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900)),
             Text('Billed ${inr(rec['billed'])} • Baaki ${inr(rec['outstanding'])} • ${rec['invoices']} bills', style: const TextStyle(color: Colors.white70, fontSize: 12)),

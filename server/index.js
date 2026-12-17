@@ -350,8 +350,12 @@ app.post('/api/vitals', auth(['nurse', 'doctor', 'reception']), (req, res) => {
 app.get('/api/patients/:id/vitals', auth(), (req, res) => res.json(db.prepare('SELECT * FROM vitals WHERE patient_id=? ORDER BY id DESC LIMIT 50').all(req.params.id).map((v) => ({ ...v, complaints: parse(v.complaints, []), history: parse(v.history, {}) }))));
 // live device readings for an active triage session (nurse tablet polls this)
 app.get('/api/triage/live/:patientId', auth(), (req, res) => {
-  const since = req.query.since || new Date(Date.now() - 10 * 60000).toISOString();
-  const ev = db.prepare("SELECT e.*, d.category, d.name dname FROM device_events e JOIN devices d ON d.id=e.device_id WHERE e.kind='vitals' AND e.created_at>=? ORDER BY e.id DESC LIMIT 30").all(since);
+  // device_events.created_at is SQLite 'YYYY-MM-DD HH:MM:SS' (UTC); compare in the same format.
+  const sqlTs = (v) => String(v).replace('T', ' ').replace(/\.\d+Z?$/, '').replace(/Z$/, '');
+  const since = sqlTs(req.query.since || new Date(Date.now() - 15 * 60000).toISOString());
+  const pid = Number(req.params.patientId) || 0;
+  // readings tagged to this patient, plus untagged ones from the triage bench (activePatient fallback)
+  const ev = db.prepare("SELECT e.*, d.category, d.name dname FROM device_events e JOIN devices d ON d.id=e.device_id WHERE e.kind='vitals' AND e.created_at>=? AND (e.patient_id=? OR e.patient_id IS NULL) ORDER BY e.id DESC LIMIT 30").all(since, pid);
   const merged = {};
   for (const e of ev.reverse()) Object.assign(merged, parse(e.payload, {}));
   res.json({ reading: merged, events: ev.length });
@@ -557,8 +561,8 @@ app.post('/api/lab/orders/:id/results', auth(['lab']), (req, res) => {
   const results = flagResults(parse(o.params, []), req.body.values || {});
   db.prepare("UPDATE lab_orders SET results=?, status='reported', reported_at=?, source='manual' WHERE id=?").run(J(results), nowIso(), o.id);
   const p = db.prepare('SELECT * FROM patients WHERE id=?').get(o.patient_id);
-  if (req.body.send_whatsapp !== false) notify(p.phone, `Aapki lab report taiyaar hai (PDF): /report/lab/${o.id}`, p.id);
-  res.json({ results });
+  const after = afterLabReported(o.id);
+  res.json({ results, abnormal: after && after.abnormal });
 });
 app.get('/api/lab/orders/:id/report', auth(), (req, res) => {
   const o = db.prepare('SELECT o.*, t.name test_name FROM lab_orders o JOIN lab_tests t ON t.id=o.test_id WHERE o.id=?').get(req.params.id);
@@ -605,8 +609,57 @@ app.post('/api/invoices/:id/pay', auth(['reception', 'pharmacy']), (req, res) =>
   const status = paid >= i.total - 0.001 ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
   db.prepare('UPDATE invoices SET paid=?, payments=?, status=? WHERE id=?').run(paid, J(pays), status, i.id); res.json(invOut(db.prepare('SELECT * FROM invoices WHERE id=?').get(i.id)));
 });
+const myFamilyIds = (userId) => db.prepare('SELECT p.id FROM patients p JOIN patients me ON me.phone=p.phone WHERE me.user_id=?').all(userId).map((r) => r.id);
+// The patient's own money view: every bill for them and their family (same phone), newest first.
+app.get('/api/my/bills', auth(['patient']), (req, res) => {
+  const ids = myFamilyIds(req.user.id); if (!ids.length) return res.json({ bills: [], due: 0, paid: 0 });
+  const rows = db.prepare(`SELECT i.*, p.name patient_name, p.uhid FROM invoices i JOIN patients p ON p.id=i.patient_id WHERE i.patient_id IN (${ids.map(() => '?').join(',')}) ORDER BY i.id DESC LIMIT 100`).all(...ids).map(invOut);
+  res.json({ bills: rows, due: rows.reduce((a, b) => a + Math.max(0, b.total - b.paid), 0), paid: rows.reduce((a, b) => a + (b.paid || 0), 0) });
+});
+// Messages the clinic sent to this patient/family (queue calls, reports, reminders).
+app.get('/api/my/notifications', auth(['patient']), (req, res) => {
+  const ids = myFamilyIds(req.user.id); if (!ids.length) return res.json([]);
+  res.json(db.prepare(`SELECT id,channel,message,created_at FROM notifications WHERE patient_id IN (${ids.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 50`).all(...ids));
+});
+
+// Patient says "I paid by UPI" with the UTR. This never marks the bill paid (anyone could claim that);
+// it parks a claim for the desk, which confirms it against the bank app in one tap.
+app.post('/api/my/bills/:id/claim', auth(['patient']), (req, res) => {
+  const i = db.prepare('SELECT * FROM invoices WHERE id=?').get(req.params.id);
+  if (!i || !myFamilyIds(req.user.id).includes(i.patient_id)) return res.status(404).json({ error: 'Bill nahi mila' });
+  if (i.status === 'paid') return res.status(409).json({ error: 'Ye bill pehle se paid hai' });
+  const utr = String((req.body || {}).utr || '').trim(); if (!/^[A-Za-z0-9]{8,24}$/.test(utr)) return res.status(400).json({ error: 'UPI reference (UTR) 8 se 24 akshar/ank ka hona chahiye' });
+  const pays = parse(i.payments, []) || [];
+  if (pays.some((x) => x.ref === utr)) return res.status(409).json({ error: 'Ye UTR pehle se use ho chuka hai' });
+  const claims = parse(db.prepare("SELECT value FROM settings WHERE key='upi_claims'").get()?.value, []) || [];
+  if (claims.some((c) => c.utr === utr && c.status === 'pending')) return res.status(409).json({ error: 'Ye claim pehle se bheja ja chuka hai' });
+  claims.push({ id: Date.now(), invoice_id: i.id, patient_id: i.patient_id, amount: Math.max(0, i.total - i.paid), utr, status: 'pending', at: nowIso() });
+  db.prepare("INSERT OR REPLACE INTO settings(key,value) VALUES('upi_claims',?)").run(J(claims.slice(-200)));
+  db.prepare('INSERT INTO notifications(channel,to_phone,patient_id,message,status) VALUES(?,?,?,?,?)').run('system', 'reception', i.patient_id, `UPI payment verify karein: Bill #${i.id}, UTR ${utr}`, 'sent');
+  res.json({ ok: true, message: 'Reception ko bata diya gaya. Verify hote hi bill paid ho jayega.' });
+});
+app.get('/api/upi-claims', auth(['reception', 'admin']), (req, res) => {
+  const claims = (parse(db.prepare("SELECT value FROM settings WHERE key='upi_claims'").get()?.value, []) || []).filter((c) => c.status === 'pending');
+  res.json(claims.map((c) => { const p = db.prepare('SELECT name,uhid FROM patients WHERE id=?').get(c.patient_id) || {}; return { ...c, patient_name: p.name, uhid: p.uhid }; }));
+});
+app.post('/api/upi-claims/:id/decide', auth(['reception', 'admin']), (req, res) => {
+  const claims = parse(db.prepare("SELECT value FROM settings WHERE key='upi_claims'").get()?.value, []) || [];
+  const c = claims.find((x) => String(x.id) === String(req.params.id) && x.status === 'pending'); if (!c) return res.status(404).json({ error: 'Claim nahi mila' });
+  const ok = req.body.approve !== false; c.status = ok ? 'approved' : 'rejected'; c.by = req.user.id; c.decided_at = nowIso();
+  if (ok) {
+    const i = db.prepare('SELECT * FROM invoices WHERE id=?').get(c.invoice_id); const pays = parse(i.payments, []) || []; const paid = i.paid + c.amount;
+    pays.push({ mode: 'upi', amount: c.amount, ref: c.utr, at: nowIso(), by: req.user.id, via: 'patient-claim' });
+    db.prepare('UPDATE invoices SET paid=?, payments=?, status=? WHERE id=?').run(paid, J(pays), paid >= i.total - 0.001 ? 'paid' : 'partial', i.id);
+    const pt = db.prepare('SELECT * FROM patients WHERE id=?').get(c.patient_id); if (pt) notify(pt.phone, `Aapka UPI payment ${inr0(c.amount)} mil gaya. Bill #${i.id} paid hai. Shukriya!`, pt.id);
+  }
+  db.prepare("INSERT OR REPLACE INTO settings(key,value) VALUES('upi_claims',?)").run(J(claims));
+  audit(req.user.id, ok ? 'upi-approve' : 'upi-reject', 'invoice', c.invoice_id); res.json({ ok: true, status: c.status });
+});
+const inr0 = (n) => 'Rs ' + Number(n).toLocaleString('en-IN');
+
 app.get('/api/upi-qr/:invoiceId', auth(), (req, res) => {
-  const i = db.prepare('SELECT * FROM invoices WHERE id=?').get(req.params.invoiceId); const vpa = db.prepare("SELECT value FROM settings WHERE key='upi_vpa'").get().value;
+  const i = db.prepare('SELECT * FROM invoices WHERE id=?').get(req.params.invoiceId); if (!i) return res.status(404).json({ error: 'Bill nahi mila' });
+  if (req.user.role === 'patient' && !myFamilyIds(req.user.id).includes(i.patient_id)) return res.status(403).json({ error: 'Access denied' }); const vpa = db.prepare("SELECT value FROM settings WHERE key='upi_vpa'").get().value;
   const due = Math.max(0, i.total - i.paid);
   res.json({ upi_uri: `upi://pay?pa=${vpa}&pn=Yash%20Clinic&am=${due.toFixed(2)}&cu=INR&tn=INV${i.id}`, amount: due });
 });
@@ -664,7 +717,7 @@ app.post('/api/devices/:id/test', auth(['admin']), (req, res) => {
 });
 const devAuth = (req, res, next) => {
   const tok = req.headers['x-device-token'] || req.query.token; const d = db.prepare('SELECT * FROM devices WHERE token=?').get(tok);
-  if (!d) return res.status(401).json({ error: 'Invalid device token' }); req.device = d; db.prepare("UPDATE devices SET status='online', last_seen=? WHERE id=?").run(nowIso(), d.id); next();
+  if (!d) return res.status(401).json({ error: 'Invalid device token' }); req.device = d; db.prepare("UPDATE devices SET status='online', last_seen=?, offline_alerted=0 WHERE id=?").run(nowIso(), d.id); next();
 };
 function findPatientByRef(ref) { if (!ref) return null; return db.prepare('SELECT * FROM patients WHERE uhid=? OR id=?').get(String(ref), Number(ref) || -1); }
 // active consultation / triage patient fallback (the one currently in triage or consult)
@@ -680,6 +733,8 @@ app.post('/api/ingest/vitals', devAuth, (req, res) => {
   res.json({ ok: true, decoded: reading, patient: p && p.uhid });
 });
 // ECG: XML/SCP-ECG metadata + waveform samples + optional PDF (base64)
+// Edge Agent heartbeat: keeps "last seen" fresh so the admin's Live flow shows the device as live even when no patient is being tested.
+app.post('/api/ingest/heartbeat', devAuth, (req, res) => res.json({ ok: true, device: req.device.name, server_time: nowIso() }));
 app.post('/api/ingest/ecg', devAuth, (req, res) => {
   let meta = {}; let samples = null; let pdf = null; let raw = req.body;
   if (typeof raw === 'string') meta = P.parseECGXml(raw); else { meta = raw.xml ? P.parseECGXml(raw.xml) : (raw.meta || {}); samples = raw.samples || null; pdf = raw.pdf_base64 || null; meta.patientId = meta.patientId || raw.uhid; }
@@ -691,18 +746,38 @@ app.post('/api/ingest/ecg', devAuth, (req, res) => {
   res.json({ ok: true, document_id: r.lastInsertRowid, patient: p.uhid, linked_visit: app_ && app_.vid });
 });
 // Lab analyzers: HL7 / ASTM over HTTP (the Edge Agent forwards TCP/serial frames here)
+
+// One place for everything that follows a reported lab result, so analyzer pushes and
+// manual entry behave identically: lab invoice (once per visit), patient WhatsApp, doctor alert.
+function afterLabReported(orderId) {
+  const o = db.prepare('SELECT o.*, t.name test_name, t.price, t.params FROM lab_orders o JOIN lab_tests t ON t.id=o.test_id WHERE o.id=?').get(orderId);
+  if (!o) return;
+  const p = db.prepare('SELECT * FROM patients WHERE id=?').get(o.patient_id);
+  const res = parse(o.results, []); const abn = res.filter((f) => f.flag && f.flag !== 'N' && f.flag !== 'normal').length;
+  // lab invoice: one open lab bill per visit, tests added as they are reported
+  const key = o.visit_id || null;
+  let inv = db.prepare("SELECT * FROM invoices WHERE kind='lab' AND patient_id=? AND COALESCE(visit_id,0)=COALESCE(?,0) AND status!='paid' ORDER BY id DESC").get(o.patient_id, key);
+  const line = { desc: 'Lab - ' + o.test_name, qty: 1, rate: o.price, amount: o.price, order_id: o.id };
+  if (!inv) db.prepare("INSERT INTO invoices(patient_id,visit_id,kind,items,subtotal,gst,total,doctor_id,created_by) VALUES(?,?,?,?,?,?,?,?,?)").run(o.patient_id, key, 'lab', J([line]), o.price, 0, o.price, o.doctor_id || null, 0);
+  else { const items = parse(inv.items, []); if (!items.some((i) => i.order_id === o.id)) { items.push(line); const sub = items.reduce((a, i) => a + i.amount, 0); db.prepare('UPDATE invoices SET items=?, subtotal=?, total=? WHERE id=?').run(J(items), sub, sub - (inv.discount || 0), inv.id); } }
+  if (p) notify(p.phone, `Aapki ${o.test_name} report taiyaar hai${abn ? ' (kuch values normal range se bahar hain, doctor se milein)' : ''}. App ke Health Locker mein dekhein.`, p.id);
+  if (o.doctor_id) db.prepare('INSERT INTO notifications(channel,to_phone,patient_id,message,status) VALUES(?,?,?,?,?)').run('system', 'doctor:' + o.doctor_id, o.patient_id, `Lab result aa gaya: ${p ? p.name : ''}${abn ? ' - ' + abn + ' abnormal' : ''}`, 'sent');
+  return { abnormal: abn };
+}
+
 function applyLabResults(parsed, dev, via) {
   const codes = parsed.results.map((r) => r.code);
   const covers = (o) => parse(o.params, []).some((p) => codes.includes(p.code));
-  let order = parsed.sampleBarcode && db.prepare('SELECT o.*, t.params FROM lab_orders o JOIN lab_tests t ON t.id=o.test_id WHERE o.barcode=?').get(parsed.sampleBarcode);
+  let order = parsed.sampleBarcode && db.prepare('SELECT o.*, t.params, t.name test_name FROM lab_orders o JOIN lab_tests t ON t.id=o.test_id WHERE o.barcode=?').get(parsed.sampleBarcode);
   if (order && !covers(order)) order = null;
-  if (!order) { const p = findPatientByRef(parsed.patientId); if (p) order = db.prepare("SELECT o.*, t.params FROM lab_orders o JOIN lab_tests t ON t.id=o.test_id WHERE o.patient_id=? AND o.status IN ('ordered','collected') ORDER BY o.id DESC").all(p.id).find(covers) || null; }
+  if (!order) { const p = findPatientByRef(parsed.patientId); if (p) order = db.prepare("SELECT o.*, t.params, t.name test_name FROM lab_orders o JOIN lab_tests t ON t.id=o.test_id WHERE o.patient_id=? AND o.status IN ('ordered','collected') ORDER BY o.id DESC").all(p.id).find(covers) || null; }
   if (!order) return { matched: false, reason: 'Koi pending order in result codes se match nahi hua', codes };
   const vals = {}; parsed.results.forEach((r) => { vals[r.code] = r.value; });
   const flagged = flagResults(parse(order.params, []), vals);
   db.prepare("UPDATE lab_orders SET results=?, status='reported', reported_at=?, source=? WHERE id=?").run(J(flagged), nowIso(), via + ':' + dev.name, order.id);
   db.prepare('INSERT INTO device_events(device_id,kind,payload,patient_id,linked_to) VALUES(?,?,?,?,?)').run(dev.id, 'lab', J(parsed.results), order.patient_id, 'lab_order:' + order.id);
-  return { matched: true, order_id: order.id, populated: flagged.length };
+  const after = afterLabReported(order.id) || { abnormal: 0 };
+  return { matched: true, order_id: order.id, populated: flagged.length, abnormal: after.abnormal };
 }
 app.post('/api/ingest/lab/hl7', devAuth, (req, res) => { const msg = typeof req.body === 'string' ? req.body : req.body.message; const r = applyLabResults(P.parseHL7(msg), req.device, 'hl7'); res.type('text/plain').send(P.hl7Ack(msg) + '\n' + J(r)); });
 app.post('/api/ingest/lab/astm', devAuth, (req, res) => { const msg = typeof req.body === 'string' ? req.body : req.body.message; res.json(applyLabResults(P.parseASTM(msg), req.device, 'astm')); });
@@ -719,7 +794,12 @@ function punch(user, ts, source) {
   else db.prepare('UPDATE attendance SET check_out=? WHERE id=?').run(time, row.id);
 }
 function onBiometric(dev, body) {
-  let n = 0; for (const l of P.parseADMS(body)) { const u = db.prepare('SELECT * FROM users WHERE id=?').get(Number(l.pin)); if (u) { punch(u, l.time.replace(' ', 'T'), 'biometric'); n++; } }
+  let n = 0; let unknown = 0;
+  for (const l of P.parseADMS(body)) {
+    const u = db.prepare("SELECT * FROM users WHERE biometric_pin=? AND active=1 AND role!='patient'").get(String(l.pin)) || db.prepare("SELECT * FROM users WHERE id=? AND role!='patient'").get(Number(l.pin));
+    if (u) { punch(u, l.time.replace(' ', 'T'), 'biometric'); n++; } else unknown++;
+  }
+  if (unknown) notify('admin', `Biometric terminal par ${unknown} unknown PIN punch hua. Staff profile mein Biometric PIN jodiye.`, null, 'system');
   db.prepare('INSERT INTO device_events(device_id,kind,payload) VALUES(?,?,?)').run(dev.id, 'punch', J({ lines: n })); return n;
 }
 app.post('/iclock/cdata', (req, res) => { const d = db.prepare('SELECT * FROM devices WHERE category=? LIMIT 1').get('biometric'); if (!d) return res.send('OK'); db.prepare("UPDATE devices SET status='online',last_seen=? WHERE id=?").run(nowIso(), d.id); const n = onBiometric(d, typeof req.body === 'string' ? req.body : ''); res.send('OK:' + n); });
@@ -773,16 +853,16 @@ app.get('/api/cctv/health', auth(['admin']), (req, res) => {
 // ---------------- HR & staff ----------------
 app.get('/api/staff', auth(['admin', 'reception']), (req, res) => {
   const soon = new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 10);
-  res.json(db.prepare("SELECT id,name,phone,email,role,specialty,reg_no,fee,commission_type,commission_value,salary,license_expiry,active FROM users WHERE role!='patient' ORDER BY role,name").all().map((u) => ({ ...u, license_alert: u.license_expiry ? (u.license_expiry < today() ? 'expired' : u.license_expiry <= soon ? 'expiring' : null) : null })));
+  res.json(db.prepare("SELECT id,name,phone,email,role,specialty,reg_no,fee,commission_type,commission_value,salary,license_expiry,active,biometric_pin FROM users WHERE role!='patient' ORDER BY role,name").all().map((u) => ({ ...u, license_alert: u.license_expiry ? (u.license_expiry < today() ? 'expired' : u.license_expiry <= soon ? 'expiring' : null) : null })));
 });
 app.post('/api/staff', auth(['admin']), (req, res) => {
   const b = req.body; if (!b.name || !b.phone || !b.role) return res.status(400).json({ error: 'Name, phone, role chahiye' });
-  try { const r = db.prepare('INSERT INTO users(name,phone,email,password,role,specialty,reg_no,fee,commission_type,commission_value,salary,license_expiry) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(b.name, b.phone, b.email || null, bcrypt.hashSync(b.password || 'welcome123', 8), b.role, b.specialty || null, b.reg_no || null, b.fee || 0, b.commission_type || 'fixed', b.commission_value || 0, b.salary || 0, b.license_expiry || null); res.json({ id: r.lastInsertRowid }); }
+  try { const r = db.prepare('INSERT INTO users(name,phone,email,password,role,specialty,reg_no,fee,commission_type,commission_value,salary,license_expiry,biometric_pin) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(b.name, b.phone, b.email || null, bcrypt.hashSync(b.password || 'welcome123', 8), b.role, b.specialty || null, b.reg_no || null, b.fee || 0, b.commission_type || 'fixed', b.commission_value || 0, b.salary || 0, b.license_expiry || null, b.biometric_pin ? String(b.biometric_pin) : null); res.json({ id: r.lastInsertRowid }); }
   catch (e) { res.status(409).json({ error: 'Ye phone number pehle se hai' }); }
 });
 app.put('/api/staff/:id', auth(['admin']), (req, res) => {
   const cur = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id); const m = { ...cur, ...req.body };
-  db.prepare('UPDATE users SET name=?,email=?,specialty=?,reg_no=?,fee=?,commission_type=?,commission_value=?,salary=?,license_expiry=?,active=? WHERE id=?').run(m.name, m.email, m.specialty, m.reg_no, m.fee, m.commission_type, m.commission_value, m.salary, m.license_expiry, m.active, cur.id); res.json({ ok: true });
+  db.prepare('UPDATE users SET name=?,email=?,specialty=?,reg_no=?,fee=?,commission_type=?,commission_value=?,salary=?,license_expiry=?,active=?,biometric_pin=? WHERE id=?').run(m.name, m.email, m.specialty, m.reg_no, m.fee, m.commission_type, m.commission_value, m.salary, m.license_expiry, m.active, m.biometric_pin ? String(m.biometric_pin) : null, cur.id); res.json({ ok: true });
 });
 app.get('/api/attendance', auth(), (req, res) => {
   const date = req.query.date || today(); const mine = req.user.role !== 'admin' && req.user.role !== 'reception';
@@ -842,6 +922,40 @@ app.post('/api/reviews', auth(['patient']), (req, res) => {
 app.get('/api/reviews', auth(['admin']), (req, res) => res.json(db.prepare('SELECT * FROM reviews ORDER BY id DESC').all()));
 app.get('/api/branches', auth(['admin']), (req, res) => res.json(db.prepare('SELECT * FROM branches').all().map((b) => ({ ...b, today_patients: b.id === 1 ? db.prepare('SELECT COUNT(*) c FROM appointments WHERE date=?').get(today()).c : 3, today_revenue: b.id === 1 ? db.prepare("SELECT COALESCE(SUM(paid),0) s FROM invoices WHERE date(created_at)=?").get(today()).s : 4200 }))));
 app.get('/api/audit', auth(['admin']), (req, res) => res.json(db.prepare('SELECT a.*, u.name user_name FROM audit_log a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 200').all()));
+
+// Live pipeline for the whole clinic: every stage of the patient journey, every hardware feed,
+// and anything that is stuck. One call powers the admin/reception "Live flow" screen.
+app.get('/api/sync/status', auth(['admin', 'reception', 'doctor', 'nurse']), (req, res) => {
+  const d = today(); const c = (sql, ...a) => db.prepare(sql).get(...a).c;
+  const stages = [
+    { key: 'booked', label: 'Booked', n: c("SELECT COUNT(*) c FROM appointments WHERE date=? AND status='booked'", d) },
+    { key: 'waiting', label: 'Checked in', n: c("SELECT COUNT(*) c FROM appointments WHERE date=? AND status='waiting'", d) },
+    { key: 'triaged', label: 'Vitals done', n: c("SELECT COUNT(*) c FROM appointments WHERE date=? AND status='triaged'", d) },
+    { key: 'in-consult', label: 'With doctor', n: c("SELECT COUNT(*) c FROM appointments WHERE date=? AND status='in-consult'", d) },
+    { key: 'lab', label: 'Lab pending', n: c("SELECT COUNT(*) c FROM lab_orders WHERE status IN ('ordered','collected')") },
+    { key: 'pharmacy', label: 'Pharmacy pending', n: c("SELECT COUNT(*) c FROM pharmacy_orders WHERE status='pending'") },
+    { key: 'billing', label: 'Unpaid bills', n: c("SELECT COUNT(*) c FROM invoices WHERE status!='paid'") },
+    { key: 'completed', label: 'Done today', n: c("SELECT COUNT(*) c FROM appointments WHERE date=? AND status='completed'", d) },
+  ];
+  const now = Date.now();
+  const devices = db.prepare('SELECT id,name,category,protocol,status,last_seen FROM devices ORDER BY category,name').all().map((x) => {
+    const age = x.last_seen ? Math.round((now - new Date(x.last_seen).getTime()) / 60000) : null;
+    const ev = db.prepare('SELECT COUNT(*) c FROM device_events WHERE device_id=?').get(x.id).c;
+    return { ...x, minutes_since: age, events: ev, health: x.status === 'offline' ? 'offline' : age === null ? 'never-seen' : age > 10 ? 'stale' : 'live' };
+  });
+  const cams = db.prepare('SELECT status, COUNT(*) c FROM cameras GROUP BY status').all();
+  const stuck = [];
+  db.prepare("SELECT a.id,a.token,p.name,a.status,a.created_at FROM appointments a JOIN patients p ON p.id=a.patient_id WHERE a.date=? AND a.status='waiting' AND a.created_at < ?").all(d, new Date(now - 40 * 60000).toISOString().replace('T', ' ').slice(0, 19))
+    .forEach((r) => stuck.push({ kind: 'waiting-long', text: `${r.name} (Token ${r.token}) 40+ minute se wait kar raha hai`, ref: r.id }));
+  db.prepare("SELECT o.id,p.name,t.name test FROM lab_orders o JOIN patients p ON p.id=o.patient_id JOIN lab_tests t ON t.id=o.test_id WHERE o.status='collected' AND o.collected_at < ?").all(new Date(now - 90 * 60000).toISOString())
+    .forEach((r) => stuck.push({ kind: 'lab-slow', text: `${r.name}: ${r.test} ka result 90 minute se pending`, ref: r.id }));
+  db.prepare("SELECT o.id,p.name FROM pharmacy_orders o JOIN patients p ON p.id=o.patient_id WHERE o.status='pending' AND o.created_at < ?").all(new Date(now - 30 * 60000).toISOString().replace('T', ' ').slice(0, 19))
+    .forEach((r) => stuck.push({ kind: 'pharmacy-slow', text: `${r.name}: dawai 30 minute se pending`, ref: r.id }));
+  devices.filter((x) => x.health === 'offline' || x.health === 'stale').forEach((x) => stuck.push({ kind: 'device', text: `${x.name} ${x.health === 'offline' ? 'offline hai' : 'kuch der se chup hai'}`, ref: x.id }));
+  const feed = db.prepare("SELECT e.id,e.kind,e.linked_to,e.created_at,d.name device,p.name patient FROM device_events e JOIN devices d ON d.id=e.device_id LEFT JOIN patients p ON p.id=e.patient_id ORDER BY e.id DESC LIMIT 12").all();
+  res.json({ at: nowIso(), stages, devices, cameras: Object.fromEntries(cams.map((x) => [x.status, x.c])), stuck, feed, healthy: stuck.length === 0 });
+});
+
 app.get('/api/dashboard', auth(['admin', 'reception', 'doctor']), (req, res) => {
   const d = today();
   const q = (s, ...a) => db.prepare(s).get(...a);
@@ -855,6 +969,19 @@ app.get('/api/dashboard', auth(['admin', 'reception', 'doctor']), (req, res) => 
 });
 
 // ---------------- static site + health ----------------
+
+// ---- device heartbeat: a silent device flips offline and the admin hears about it once ----
+function deviceWatch() {
+  try {
+    const stale = db.prepare("SELECT * FROM devices WHERE status='online' AND last_seen IS NOT NULL AND last_seen < ? AND COALESCE(offline_alerted,0)=0").all(new Date(Date.now() - 10 * 60000).toISOString());
+    for (const d of stale) {
+      db.prepare("UPDATE devices SET status='offline', offline_alerted=1 WHERE id=?").run(d.id);
+      notify('admin', `Device offline: ${d.name} 10 minute se data nahi bhej raha. Cable/WiFi/Bluetooth check kijiye.`, null, 'system');
+    }
+  } catch (e) { /* never crash the server for a watcher */ }
+}
+if (!process.env.NO_DEVICE_WATCH) setInterval(deviceWatch, 60000).unref();
+
 app.get('/api/health', (req, res) => res.json({
   ok: !dbError,
   app: 'Yash Clinic',

@@ -50,22 +50,22 @@ class _HrScreenState extends State<HrScreen> with SingleTickerProviderStateMixin
 class _StaffTab extends StatelessWidget {
   const _StaffTab();
   Future<void> _add(BuildContext context, VoidCallback reload) async {
-    final name = TextEditingController(), phone = TextEditingController(), reg = TextEditingController(), salary = TextEditingController(), lic = TextEditingController(); String role = 'nurse';
+    final name = TextEditingController(), phone = TextEditingController(), reg = TextEditingController(), salary = TextEditingController(), lic = TextEditingController(), pin = TextEditingController(); String role = 'nurse';
     final ok = await sheet<bool>(context, (c) => StatefulBuilder(builder: (c, set) => Padding(padding: const EdgeInsets.all(18), child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Text('Naya staff member', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), const SizedBox(height: 12),
       TextField(controller: name, decoration: const InputDecoration(labelText: 'Naam')), const SizedBox(height: 10), TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile (login ID)')), const SizedBox(height: 10),
       DropdownButtonFormField<String>(initialValue: role, decoration: const InputDecoration(labelText: 'Role'), items: [for (final r in const ['doctor', 'nurse', 'reception', 'pharmacy', 'lab', 'support']) DropdownMenuItem(value: r, child: Text(r))], onChanged: (v) => set(() => role = v!)), const SizedBox(height: 10),
-      TextField(controller: reg, decoration: const InputDecoration(labelText: 'Council / license no.')), const SizedBox(height: 10), TextField(controller: lic, decoration: const InputDecoration(labelText: 'License expiry (YYYY-MM-DD)')), const SizedBox(height: 10), TextField(controller: salary, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Monthly salary ₹')), const SizedBox(height: 14),
+      TextField(controller: reg, decoration: const InputDecoration(labelText: 'Council / license no.')), const SizedBox(height: 10), TextField(controller: lic, decoration: const InputDecoration(labelText: 'License expiry (YYYY-MM-DD)')), const SizedBox(height: 10), TextField(controller: salary, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Monthly salary ₹')), const SizedBox(height: 10), TextField(controller: pin, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Biometric terminal PIN', helperText: 'Wahi number jo fingerprint/face terminal par enrol hai')), const SizedBox(height: 14),
       FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Add karein (default password: welcome123)')),
     ])))));
-    if (ok == true) { try { await Api.post('/api/staff', {'name': name.text, 'phone': phone.text, 'role': role, 'reg_no': reg.text, 'license_expiry': lic.text.isEmpty ? null : lic.text, 'salary': int.tryParse(salary.text) ?? 0}); reload(); } on ApiError catch (e) { if (context.mounted) toast(context, e.message, error: true); } }
+    if (ok == true) { try { await Api.post('/api/staff', {'name': name.text, 'phone': phone.text, 'role': role, 'reg_no': reg.text, 'license_expiry': lic.text.isEmpty ? null : lic.text, 'salary': int.tryParse(salary.text) ?? 0, 'biometric_pin': pin.text.isEmpty ? null : pin.text}); reload(); } on ApiError catch (e) { if (context.mounted) toast(context, e.message, error: true); } }
   }
   @override
   Widget build(BuildContext context) => Loader<List>(load: () async => List.from(await Api.get('/api/staff')), builder: (c, l, r) => Scaffold(backgroundColor: Colors.transparent,
         floatingActionButton: FloatingActionButton.extended(onPressed: () => _add(c, r), backgroundColor: kAccent, foregroundColor: Colors.white, icon: const Icon(Icons.person_add), label: const Text('Staff add')),
         body: ListView(padding: const EdgeInsets.fromLTRB(14, 10, 14, 90), children: [for (final s in l) Card(child: ListTile(
           leading: CircleAvatar(backgroundColor: kBrand.withValues(alpha: .12), child: Text(s['name'][0], style: const TextStyle(color: kBrand, fontWeight: FontWeight.w800))),
-          title: Text(s['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${s['role']}${s['specialty'] != null ? ' • ${s['specialty']}' : ''}${s['reg_no'] != null ? '\nReg: ${s['reg_no']}' : ''}'), isThreeLine: s['reg_no'] != null,
+          title: Text(s['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${s['role']}${s['specialty'] != null ? ' • ${s['specialty']}' : ''}${s['biometric_pin'] != null ? ' • PIN ${s['biometric_pin']}' : ''}${s['reg_no'] != null ? '\nReg: ${s['reg_no']}' : ''}'), isThreeLine: s['reg_no'] != null,
           trailing: s['license_alert'] != null ? Pill('license ${s['license_alert']}', color: s['license_alert'] == 'expired' ? const Color(0xFFB3261E) : kAccent) : Text(s['salary'] > 0 ? inr(s['salary']) : '', style: const TextStyle(fontWeight: FontWeight.w700)),
         ))]),
       ));

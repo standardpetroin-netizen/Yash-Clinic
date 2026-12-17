@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core.dart';
 import 'common.dart';
@@ -102,14 +103,65 @@ class HealthLocker extends StatelessWidget {
 
 class PatientBills extends StatelessWidget {
   const PatientBills({super.key});
+
+  Future<void> _pay(BuildContext context, Map bill, VoidCallback reload) async {
+    try {
+      final q = await Api.get('/api/upi-qr/${bill['id']}');
+      if (!context.mounted) return;
+      final uri = Uri.parse(q['upi_uri']);
+      final launched = await canLaunchUrl(uri) && await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!context.mounted) return;
+      final utr = TextEditingController();
+      final sent = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+        title: Text('UPI se pay: ${inr(q['amount'])}'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (!launched) ...[QrImageView(data: q['upi_uri'], size: 190), const SizedBox(height: 6), const Text('Kisi bhi UPI app se scan karein.', style: TextStyle(fontSize: 12, color: kMuted))],
+          const SizedBox(height: 10),
+          const Text('Payment ke baad UPI app mein dikhne wala reference (UTR) yahan daalein. Reception verify karke bill paid kar degi.', style: TextStyle(fontSize: 12.5)),
+          const SizedBox(height: 8),
+          TextField(controller: utr, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'UPI reference / UTR')),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Baad mein')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Maine pay kar diya'))],
+      ));
+      if (sent == true) {
+        final r = await Api.post('/api/my/bills/${bill['id']}/claim', {'utr': utr.text.trim()});
+        if (context.mounted) toast(context, r['message'] ?? 'Reception ko bata diya');
+        reload();
+      }
+    } on ApiError catch (e) { if (context.mounted) toast(context, e.message, error: true); }
+  }
+
   @override
-  Widget build(BuildContext context) => Loader<List>(load: () async {
-        final fam = await _family(); final out = <Map>[];
-        for (final p in fam) { try { final t = await Api.get('/api/patients/${p['id']}/timeline'); for (final v in (t['visits'] as List)) { out.add({'name': p['name'], 'date': v['created_at'].toString().substring(0, 10), 'dx': v['diagnosis'], 'doctor': v['doctor_name'], 'items': v['prescription']?['items'] ?? []}); } } catch (_) {} }
-        return out;
-      }, builder: (c, l, r) => ListView(padding: const EdgeInsets.all(14), children: [
-        const Text('Visit summary', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        if (l.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Empty('Abhi koi visit nahi', icon: Icons.receipt_long)),
-        for (final v in l) Card(child: ListTile(title: Text('${v['dx'] ?? 'Visit'}'), subtitle: Text('${v['name']} • ${v['date']} • ${v['doctor']}\n${(v['items'] as List).map((i) => i['name']).join(', ')}'), isThreeLine: true)),
-      ]));
+  Widget build(BuildContext context) => Loader<Map>(load: () async => {'b': await Api.get('/api/my/bills'), 'n': await Api.get('/api/my/notifications')}, builder: (c, m, r) {
+        final b = m['b'] as Map; final bills = List.from(b['bills']); final notes = List.from(m['n']);
+        final due = (b['due'] as num).toDouble();
+        return ListView(padding: const EdgeInsets.all(14), children: [
+          Row(children: [
+            Expanded(child: StatCard('Baaki', inr(due), Icons.pending_actions, color: due > 0 ? const Color(0xFFB3261E) : const Color(0xFF1E8E3E))),
+            const SizedBox(width: 10),
+            Expanded(child: StatCard('Ab tak diya', inr(b['paid']), Icons.check_circle_outline, color: const Color(0xFF1E8E3E))),
+          ]),
+          const Section('Aapke bills', []),
+          if (bills.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Empty('Abhi koi bill nahi', icon: Icons.receipt_long)),
+          for (final i in bills) Card(child: Theme(data: Theme.of(c).copyWith(dividerColor: Colors.transparent), child: ExpansionTile(
+            leading: Icon(i['status'] == 'paid' ? Icons.check_circle : Icons.receipt_long, color: i['status'] == 'paid' ? const Color(0xFF1E8E3E) : kBrand),
+            title: Text('${i['kind'] == 'opd' ? 'Consultation' : i['kind'] == 'lab' ? 'Lab tests' : i['kind'] == 'pharmacy' ? 'Pharmacy' : '${i['kind']}'} • ${inr(i['total'])}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text('${i['patient_name']} • ${'${i['created_at']}'.substring(0, 10)}'),
+            trailing: Pill(i['status'] == 'paid' ? 'Paid' : i['status'] == 'partial' ? 'Partial' : 'Baaki', color: i['status'] == 'paid' ? const Color(0xFF1E8E3E) : const Color(0xFFE37400)),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            children: [
+              for (final it in (i['items'] as List)) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [Expanded(child: Text('${it['desc'] ?? it['name']}${(it['qty'] ?? 1) > 1 ? '  x${it['qty']}' : ''}')), Text(inr(it['amount']))])),
+              if ((i['discount'] ?? 0) > 0) Row(children: [const Expanded(child: Text('Discount')), Text('- ${inr(i['discount'])}')]),
+              const Divider(),
+              Row(children: [const Expanded(child: Text('Total', style: TextStyle(fontWeight: FontWeight.w800))), Text(inr(i['total']), style: const TextStyle(fontWeight: FontWeight.w800))]),
+              if (i['status'] != 'paid') ...[
+                Row(children: [const Expanded(child: Text('Baaki')), Text(inr((i['total'] as num) - (i['paid'] as num)), style: const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w800))]),
+                const SizedBox(height: 10),
+                SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: () => _pay(c, i, r), icon: const Icon(Icons.qr_code_2), label: const Text('UPI se pay karein'))),
+              ],
+            ],
+          ))),
+          if (notes.isNotEmpty) Section('Clinic ke messages', [for (final n in notes.take(8)) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(n['channel'] == 'sms' ? Icons.sms_outlined : Icons.chat_outlined, size: 18, color: kBrand), title: Text('${n['message']}', style: const TextStyle(fontSize: 13)), subtitle: Text('${n['created_at']}', style: const TextStyle(fontSize: 11)))]),
+        ]);
+      });
 }

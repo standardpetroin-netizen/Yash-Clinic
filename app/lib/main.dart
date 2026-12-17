@@ -5,6 +5,7 @@ import 'screens/nurse.dart';
 import 'screens/doctor.dart';
 import 'screens/pharmacy_lab.dart';
 import 'screens/admin.dart';
+import 'screens/liveflow.dart';
 import 'screens/patient.dart';
 import 'screens/common.dart';
 
@@ -246,9 +247,9 @@ class NavItem {
 List<NavItem> navFor(String role) {
   switch (role) {
     case 'admin':
-      return [NavItem('Dashboard', Icons.dashboard_outlined, const AdminDashboard()), NavItem('Reception', Icons.support_agent, const ReceptionHome()), NavItem('Staff & HR', Icons.badge_outlined, const HrScreen()), NavItem('Devices', Icons.sensors, const DevicesScreen()), NavItem('CCTV', Icons.videocam_outlined, const CctvScreen())];
+      return [NavItem('Dashboard', Icons.dashboard_outlined, const AdminDashboard()), NavItem('Live flow', Icons.timeline, const LiveFlowScreen()), NavItem('Reception', Icons.support_agent, const ReceptionHome()), NavItem('Staff & HR', Icons.badge_outlined, const HrScreen()), NavItem('Devices', Icons.sensors, const DevicesScreen()), NavItem('CCTV', Icons.videocam_outlined, const CctvScreen())];
     case 'reception':
-      return [NavItem('Queue', Icons.format_list_numbered, const ReceptionHome()), NavItem('Billing', Icons.receipt_long_outlined, const BillingScreen()), NavItem('Roster', Icons.calendar_month_outlined, const MyWorkScreen()), NavItem('CCTV', Icons.videocam_outlined, const CctvScreen())];
+      return [NavItem('Queue', Icons.format_list_numbered, const ReceptionHome()), NavItem('Live flow', Icons.timeline, const LiveFlowScreen()), NavItem('Billing', Icons.receipt_long_outlined, const BillingScreen()), NavItem('Roster', Icons.calendar_month_outlined, const MyWorkScreen()), NavItem('CCTV', Icons.videocam_outlined, const CctvScreen())];
     case 'nurse':
       return [NavItem('Triage', Icons.monitor_heart_outlined, const NurseHome()), NavItem('Devices', Icons.sensors, const DevicesScreen()), NavItem('My Work', Icons.checklist, const MyWorkScreen())];
     case 'doctor':
