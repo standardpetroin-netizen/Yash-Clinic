@@ -583,7 +583,10 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px 10px;border-bottom:1
     setPolicy(pol); audit(req.user.id, 'update', 'hr_policy', 0, 'Automation settings changed'); res.json(automationState());
   });
   // the clock: every 30 minutes, and once shortly after boot
-  const tick = () => { try { accrueLeave(); runAuto(); } catch (e) { console.error('[hr] auto tick failed', e.message); } };
+  // staff life journey + the automatic warning engine
+  let life = { syncWarnings: () => ({}) };
+  try { life = require('./hrlife')({ app, db, auth, audit, notify, today, J }) || life; } catch (e) { console.error('[hr] life module failed', e.message); }
+  const tick = () => { try { accrueLeave(); runAuto(); life.syncWarnings(); } catch (e) { console.error('[hr] auto tick failed', e.message); } };
   setTimeout(tick, 8000).unref();
   setInterval(tick, 30 * 60 * 1000).unref();
 

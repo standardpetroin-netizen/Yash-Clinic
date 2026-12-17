@@ -28,6 +28,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
   int tab = 0;
   String month = _month(DateTime.now());
   int tick = 0;
+  int? person;
   void refresh() => setState(() => tick++);
 
   void _shift(int d) {
@@ -38,7 +39,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = [I18n.t('Overview'), I18n.t('Payroll run'), I18n.t('Salary structure'), I18n.t('Advances & loans'), I18n.t('Leave & holidays'), I18n.t('Attendance'), I18n.t('Documents'), I18n.t('Policy')];
+    final tabs = [I18n.t('Overview'), I18n.t('Payroll run'), I18n.t('Salary structure'), I18n.t('Advances & loans'), I18n.t('Leave & holidays'), I18n.t('Attendance'), I18n.t('Documents'), I18n.t('People'), I18n.t('Policy')];
     return PageScroll(maxWidth: 1180, children: [
       PageHead(
         crumb: I18n.t('People'),
@@ -55,8 +56,11 @@ class _PayrollScreenState extends State<PayrollScreen> {
           ),
         ],
       ),
-      SegTabs(items: tabs, index: tab, onChanged: (i) => setState(() => tab = i)),
+      SegTabs(items: tabs, index: tab, onChanged: (i) => setState(() { tab = i; person = null; })),
       const SizedBox(height: 16),
+      if (person != null)
+        _Journey(uid: person!, onBack: () => setState(() => person = null), onChanged: refresh)
+      else
       KeyedSubtree(
         key: ValueKey('$tab-$month-$tick'),
         child: switch (tab) {
@@ -67,6 +71,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
           4 => _LeaveHolidays(onChanged: refresh),
           5 => _Attendance(month: month, onChanged: refresh),
           6 => _Documents(onChanged: refresh),
+          7 => _People(onOpen: (id) => setState(() => person = id)),
           _ => _Policy(onChanged: refresh),
         },
       ),
@@ -1170,4 +1175,334 @@ class _Attendance extends StatelessWidget {
       ),
     );
   }
+}
+
+// ================================================================ people & life journey
+String _tenure(num? y) => y == null ? '—' : (y < 1 ? '${(y * 12).round()} mo' : '$y yr');
+
+/// Everyone who works here, from housekeeping to consultant, with the engine's
+/// current opinion of each person (attendance, warnings, tenure) on one screen.
+class _People extends StatelessWidget {
+  final ValueChanged<int> onOpen;
+  const _People({required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) => Loader<Map>(load: () async {
+        final wl = Map.from(await Api.get('/api/hr/watchlist'));
+        final people = Map.from(await Api.get('/api/hr/people'));
+        return {'watch': wl, 'people': people};
+      }, builder: (c, d, r) {
+        final wl = Map.from(d['watch'] ?? {});
+        final sev = Map.from(wl['severity'] ?? {});
+        final alerts = List.from(wl['alerts'] ?? []);
+        final people = List.from(Map.from(d['people'] ?? {})['people'] ?? []);
+        final byKind = Map.from(wl['by_kind'] ?? {});
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          LayoutBuilder(builder: (c, box) {
+            final cols = box.maxWidth > 900 ? 3 : 1;
+            final w = (box.maxWidth - (cols - 1) * 12) / cols;
+            Widget tile(String l, num v, IconData i, Color col) => SizedBox(width: w, child: StatTile(label: l, value: '$v', icon: i, color: col));
+            return Wrap(spacing: 12, runSpacing: 12, children: [
+              tile(I18n.t('Critical'), (sev['critical'] ?? 0) as num, Icons.error_outline_rounded, T.red),
+              tile(I18n.t('Warnings'), (sev['warning'] ?? 0) as num, Icons.warning_amber_rounded, T.amber),
+              tile(I18n.t('Heads up'), (sev['info'] ?? 0) as num, Icons.info_outline_rounded, T.brand),
+            ]);
+          }),
+          const SizedBox(height: 14),
+          LayoutBuilder(builder: (c, box) {
+            final wide = box.maxWidth > 860;
+            final sevCard = Surface(
+              title: I18n.t('What needs attention'),
+              sub: I18n.t('Open alerts right now'),
+              child: Pie(slices: [
+                PieSlice(I18n.t('Critical'), ((sev['critical'] ?? 0) as num).toDouble(), T.red),
+                PieSlice(I18n.t('Warnings'), ((sev['warning'] ?? 0) as num).toDouble(), T.amber),
+                PieSlice(I18n.t('Heads up'), ((sev['info'] ?? 0) as num).toDouble(), T.brand),
+              ], centre: '${alerts.length}', sub: I18n.t('alerts'), format: (v) => '${v.round()}'),
+            );
+            final kindCard = Surface(
+              title: I18n.t('Alerts by reason'),
+              sub: I18n.t('Where the problems cluster'),
+              child: byKind.isEmpty
+                  ? Blank(title: I18n.t('Nobody is flagged'), icon: Icons.check_circle_outline_rounded)
+                  : Pie(slices: [for (var i = 0; i < byKind.length; i++) PieSlice('${byKind.keys.elementAt(i)}'.replaceAll('_', ' '), (byKind.values.elementAt(i) as num).toDouble(), [T.brand, T.green, T.amber, T.violet, T.cyan, T.red][i % 6])], centre: '${byKind.length}', sub: I18n.t('reasons'), format: (v) => '${v.round()}'),
+            );
+            return wide ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: sevCard), const SizedBox(width: 14), Expanded(child: kindCard)]) : Column(children: [sevCard, const SizedBox(height: 12), kindCard]);
+          }),
+          const SizedBox(height: 14),
+          Surface(
+            title: I18n.t('Watchlist'),
+            sub: I18n.t('Tap a person to see their journey'),
+            child: alerts.isEmpty
+                ? Blank(title: I18n.t('Everyone is on track'), icon: Icons.verified_rounded)
+                : Column(children: [
+                    for (final a in alerts.take(12))
+                      InkWell(
+                        onTap: () => onOpen(a['user_id'] as int),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Row(children: [
+                            Tag('${a['severity']}', color: a['severity'] == 'critical' ? T.red : a['severity'] == 'warning' ? T.amber : T.brand, dot: true),
+                            const SizedBox(width: 10),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('${a['name']} · ${a['title']}', style: Tx.small.copyWith(fontWeight: FontWeight.w700, color: T.ink)),
+                              Text('${a['detail'] ?? ''}', style: Tx.tiny.copyWith(color: T.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
+                            ])),
+                            const Icon(Icons.chevron_right_rounded, color: T.muted),
+                          ]),
+                        ),
+                      ),
+                  ]),
+          ),
+          const SizedBox(height: 14),
+          Surface(
+            title: I18n.t('Team'),
+            sub: I18n.t('Every role, with attendance and warnings'),
+            child: LayoutBuilder(builder: (c, box) {
+              final cols = box.maxWidth > 900 ? 3 : box.maxWidth > 560 ? 2 : 1;
+              final w = (box.maxWidth - (cols - 1) * 12) / cols;
+              return Wrap(spacing: 12, runSpacing: 12, children: [
+                for (final p in people)
+                  SizedBox(
+                    width: w,
+                    child: InkWell(
+                      onTap: () => onOpen(p['id'] as int),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: T.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: T.line)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            Avatar('${p['name']}', size: 40),
+                            const SizedBox(width: 10),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('${p['name']}', style: Tx.small.copyWith(fontWeight: FontWeight.w800, color: T.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text('${p['designation'] ?? p['role']}', style: Tx.tiny.copyWith(color: T.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ])),
+                            Donut(value: ((Map.from(p['attendance'] ?? {})['pct'] ?? 0) as num) / 100, centre: '${Map.from(p['attendance'] ?? {})['pct'] ?? 0}%', color: ((Map.from(p['attendance'] ?? {})['pct'] ?? 0) as num) >= 85 ? T.green : T.amber, size: 52),
+                          ]),
+                          const SizedBox(height: 8),
+                          Text('${_tenure(p['tenure_years'] as num?)} here · ${inr(p['gross'] as num?)}/mo', style: Tx.tiny.copyWith(color: T.muted)),
+                          const SizedBox(height: 8),
+                          Wrap(spacing: 6, runSpacing: 6, children: [
+                            if (p['on_leave_today'] == true) Tag(I18n.t('on leave'), color: T.cyan, dot: true),
+                            if ((Map.from(p['warnings'] ?? {})['critical'] ?? 0) > 0) Tag('${Map.from(p['warnings'])['critical']} ${I18n.t('critical')}', color: T.red, dot: true),
+                            if ((Map.from(p['warnings'] ?? {})['warning'] ?? 0) > 0) Tag('${Map.from(p['warnings'])['warning']} ${I18n.t('warning')}', color: T.amber, dot: true),
+                            if ((Map.from(p['warnings'] ?? {})['total'] ?? 0) == 0) Tag(I18n.t('on track'), color: T.green, dot: true),
+                          ]),
+                        ]),
+                      ),
+                    ),
+                  ),
+              ]);
+            }),
+          ),
+        ]);
+      });
+}
+
+/// One person's whole time here: profile, KPIs, graphs, timeline, appraisals,
+/// training and warnings, with the admin actions that move the journey on.
+class _Journey extends StatelessWidget {
+  final int uid;
+  final VoidCallback onBack;
+  final VoidCallback onChanged;
+  const _Journey({required this.uid, required this.onBack, required this.onChanged});
+
+  Future<void> _form(BuildContext c, String kind, Map j) async {
+    final name = '${Map.from(j['profile'] ?? {})['name']}';
+    if (kind == 'event') {
+      final title = TextEditingController();
+      final detail = TextEditingController();
+      final ok = await showDialog<bool>(context: c, builder: (c) => AlertDialog(
+        title: Text(I18n.t('Add a life event')),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: title, decoration: InputDecoration(labelText: I18n.t('What happened'))),
+          TextField(controller: detail, decoration: InputDecoration(labelText: I18n.t('Detail'))),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(I18n.t('Cancel'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(I18n.t('Save')))],
+      ));
+      if (ok == true && title.text.trim().isNotEmpty) {
+        await Api.post('/api/hr/people/$uid/event', {'kind': 'note', 'title': title.text.trim(), 'detail': detail.text.trim()});
+        onChanged();
+      }
+    } else if (kind == 'appraisal') {
+      final score = TextEditingController(text: '4');
+      final goals = TextEditingController();
+      final ok = await showDialog<bool>(context: c, builder: (c) => AlertDialog(
+        title: Text(I18n.t('Appraisal for $name')),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: score, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: I18n.t('Score out of 5'))),
+          TextField(controller: goals, decoration: InputDecoration(labelText: I18n.t('Goals for next six months'))),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(I18n.t('Cancel'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(I18n.t('Save')))],
+      ));
+      if (ok == true) {
+        await Api.post('/api/hr/appraisals', {'user_id': uid, 'period': '${DateTime.now().year}-H2', 'score': double.tryParse(score.text) ?? 4, 'rating': (double.tryParse(score.text) ?? 4) >= 4 ? 'Exceeds' : 'Meets', 'goals': goals.text.trim()});
+        onChanged();
+      }
+    } else {
+      final title = TextEditingController();
+      final detail = TextEditingController();
+      final ok = await showDialog<bool>(context: c, builder: (c) => AlertDialog(
+        title: Text(I18n.t('Warning for $name')),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: title, decoration: InputDecoration(labelText: I18n.t('What is the issue'))),
+          TextField(controller: detail, decoration: InputDecoration(labelText: I18n.t('What was discussed'))),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(I18n.t('Cancel'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(I18n.t('Save')))],
+      ));
+      if (ok == true && title.text.trim().isNotEmpty) {
+        await Api.post('/api/hr/warnings', {'user_id': uid, 'severity': 'warning', 'title': title.text.trim(), 'detail': detail.text.trim()});
+        onChanged();
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Loader<Map>(load: () async => Map.from(await Api.get('/api/hr/people/$uid')), builder: (c, j, r) {
+        final p = Map.from(j['profile'] ?? {});
+        final st = Map.from(p['structure'] ?? {});
+        final k = Map.from(j['kpis'] ?? {});
+        final trend = List.from(j['trend'] ?? []);
+        final timeline = List.from(j['timeline'] ?? []);
+        final charts = Map.from(j['charts'] ?? {});
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Surface(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              TextButton.icon(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded, size: 18), label: Text(I18n.t('Back to team'))),
+              const SizedBox(height: 4),
+              Row(children: [
+                Avatar('${p['name']}', size: 56),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${p['name']}', style: Tx.h1),
+                  Text('${st['designation'] ?? p['role']} · ${st['department'] ?? ''} · ${st['employment'] ?? 'permanent'}', style: Tx.small.copyWith(color: T.muted)),
+                  Text('${I18n.t('joined')} ${st['joined_on'] ?? '—'} · ${_tenure(p['tenure_years'] as num?)} · ${inr(st['gross'] as num?)}/${I18n.t('mo')}', style: Tx.tiny.copyWith(color: T.muted)),
+                ])),
+              ]),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                OutlinedButton.icon(onPressed: () => _form(context, 'event', j), icon: const Icon(Icons.add_rounded, size: 18), label: Text(I18n.t('Add event'))),
+                OutlinedButton.icon(onPressed: () => _form(context, 'appraisal', j), icon: const Icon(Icons.workspace_premium_outlined, size: 18), label: Text(I18n.t('Appraisal'))),
+                OutlinedButton.icon(onPressed: () => _form(context, 'warning', j), icon: const Icon(Icons.warning_amber_rounded, size: 18), label: Text(I18n.t('Warning'))),
+              ]),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          LayoutBuilder(builder: (c, box) {
+            final cols = box.maxWidth > 900 ? 4 : box.maxWidth > 560 ? 2 : 1;
+            final w = (box.maxWidth - (cols - 1) * 12) / cols;
+            Widget tile(String l, String v, IconData i, Color col, String s) => SizedBox(width: w, child: StatTile(label: l, value: v, icon: i, color: col, sub: s));
+            return Wrap(spacing: 12, runSpacing: 12, children: [
+              tile(I18n.t('Attendance'), '${k['pct'] ?? 0}%', Icons.event_available_rounded, T.green, '${k['present'] ?? 0}/${k['working_days'] ?? 0} ${I18n.t('days')}'),
+              tile(I18n.t('Late marks'), '${k['late_marks'] ?? 0}', Icons.schedule_rounded, T.amber, I18n.t('this month')),
+              tile(I18n.t('Overtime'), '${k['overtime_h'] ?? 0}h', Icons.timer_outlined, T.violet, I18n.t('this month')),
+              tile(I18n.t('Open warnings'), '${k['open_warnings'] ?? 0}', Icons.flag_outlined, T.red, I18n.t('needs a look')),
+            ]);
+          }),
+          const SizedBox(height: 14),
+          LayoutBuilder(builder: (c, box) {
+            final wide = box.maxWidth > 860;
+            final att = Surface(
+              title: I18n.t('Attendance, last 6 months'),
+              sub: I18n.t('Days present each month'),
+              child: BarsMini(values: [for (final t in trend) ((t['present'] ?? 0) as num).toDouble()], labels: [for (final t in trend) '${t['month']}'.substring(5)], height: 150),
+            );
+            final pun = Surface(
+              title: I18n.t('Punctuality'),
+              sub: I18n.t('This month'),
+              child: Pie(slices: [for (final s in List.from(charts['punctuality'] ?? [])) PieSlice('${s['label']}', ((s['value'] ?? 0) as num).toDouble(), '${s['label']}' == 'Late' ? T.amber : T.green)], centre: '${k['late_marks'] ?? 0}', sub: I18n.t('late'), format: (v) => '${v.round()} d'),
+            );
+            return wide ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: att), const SizedBox(width: 14), Expanded(child: pun)]) : Column(children: [att, const SizedBox(height: 12), pun]);
+          }),
+          const SizedBox(height: 14),
+          LayoutBuilder(builder: (c, box) {
+            final wide = box.maxWidth > 860;
+            final pay = Surface(
+              title: I18n.t('Salary, last 6 months'),
+              sub: I18n.t('Net paid'),
+              child: BarsMini(values: [for (final t in trend) ((t['net'] ?? 0) as num).toDouble()], labels: [for (final t in trend) '${t['month']}'.substring(5)], color: T.violet, height: 150),
+            );
+            final leave = Surface(
+              title: I18n.t('Leave taken'),
+              sub: I18n.t('By type this year'),
+              child: Pie(slices: [for (var i = 0; i < List.from(charts['leave'] ?? []).length; i++) PieSlice('${List.from(charts['leave'])[i]['label']}', ((List.from(charts['leave'])[i]['value'] ?? 0) as num).toDouble(), [T.brand, T.green, T.amber, T.violet, T.cyan][i % 5])], centre: '${k['leave_used'] ?? 0}', sub: I18n.t('days'), format: (v) => '${v.round()}'),
+            );
+            return wide ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: pay), const SizedBox(width: 14), Expanded(child: leave)]) : Column(children: [pay, const SizedBox(height: 12), leave]);
+          }),
+          const SizedBox(height: 14),
+          Surface(
+            title: I18n.t('Life journey'),
+            sub: I18n.t('Everything that happened, newest first'),
+            child: timeline.isEmpty
+                ? Blank(title: I18n.t('Nothing recorded yet'), body: I18n.t('Add the joining date and the story builds itself.'), icon: Icons.timeline_rounded)
+                : Column(children: [
+                    for (final e in timeline.take(40))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Container(width: 9, height: 9, margin: const EdgeInsets.only(top: 5), decoration: BoxDecoration(color: '${e['kind']}'.startsWith('warning') ? T.amber : '${e['source']}' == 'payroll' ? T.brand : T.green, shape: BoxShape.circle)),
+                          const SizedBox(width: 10),
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${e['title']}', style: Tx.small.copyWith(fontWeight: FontWeight.w700, color: T.ink)),
+                            if ('${e['detail'] ?? ''}'.isNotEmpty) Text('${e['detail']}', style: Tx.tiny.copyWith(color: T.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
+                          ])),
+                          Text('${e['date']}', style: Tx.tiny.copyWith(color: T.muted)),
+                        ]),
+                      ),
+                  ]),
+          ),
+          const SizedBox(height: 14),
+          LayoutBuilder(builder: (c, box) {
+            final wide = box.maxWidth > 860;
+            final ap = Surface(
+              title: I18n.t('Appraisals'),
+              child: List.from(j['appraisals'] ?? []).isEmpty
+                  ? Text(I18n.t('No appraisal yet.'), style: Tx.small.copyWith(color: T.muted))
+                  : Column(children: [
+                      for (final a in List.from(j['appraisals'] ?? []))
+                        Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
+                          Tag('${a['rating'] ?? ''}', color: T.green, dot: true), const SizedBox(width: 8),
+                          Expanded(child: Text('${a['period'] ?? ''}${a['goals'] != null ? ' · ${a['goals']}' : ''}', style: Tx.small.copyWith(color: T.ink2))),
+                          Text('${a['score'] ?? ''}', style: Tx.small.copyWith(fontWeight: FontWeight.w800)),
+                        ])),
+                    ]),
+            );
+            final tr = Surface(
+              title: I18n.t('Training'),
+              child: List.from(j['trainings'] ?? []).isEmpty
+                  ? Text(I18n.t('No training logged.'), style: Tx.small.copyWith(color: T.muted))
+                  : Column(children: [
+                      for (final t in List.from(j['trainings'] ?? []))
+                        Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
+                          const Icon(Icons.school_outlined, size: 16, color: T.brand), const SizedBox(width: 8),
+                          Expanded(child: Text('${t['title']}', style: Tx.small.copyWith(color: T.ink2))),
+                          Text('${t['completed_on'] ?? ''}', style: Tx.tiny.copyWith(color: T.muted)),
+                        ])),
+                    ]),
+            );
+            return wide ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: ap), const SizedBox(width: 14), Expanded(child: tr)]) : Column(children: [ap, const SizedBox(height: 12), tr]);
+          }),
+          const SizedBox(height: 14),
+          Surface(
+            title: I18n.t('Warnings and notes'),
+            child: List.from(j['warnings'] ?? []).isEmpty
+                ? Text(I18n.t('Clean record.'), style: Tx.small.copyWith(color: T.muted))
+                : Column(children: [
+                    for (final w in List.from(j['warnings'] ?? []))
+                      Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: Row(children: [
+                        Tag('${w['severity']}', color: '${w['severity']}' == 'critical' ? T.red : '${w['severity']}' == 'warning' ? T.amber : T.brand, dot: true),
+                        const SizedBox(width: 8),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${w['title']}', style: Tx.small.copyWith(fontWeight: FontWeight.w700, color: T.ink)),
+                          if ('${w['detail'] ?? ''}'.isNotEmpty) Text('${w['detail']}', style: Tx.tiny.copyWith(color: T.muted)),
+                        ])),
+                        Text('${w['raised_on']}', style: Tx.tiny.copyWith(color: T.muted)),
+                        if ('${w['status']}' == 'open')
+                          IconButton(icon: const Icon(Icons.check_circle_outline_rounded, size: 18, color: T.green), onPressed: () async { await Api.post('/api/hr/warnings/${w['id']}/ack'); onChanged(); }),
+                      ])),
+                  ]),
+          ),
+        ]);
+      });
 }
