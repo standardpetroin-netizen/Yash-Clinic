@@ -932,7 +932,10 @@ class _DeviceConsoleScreenState extends State<DeviceConsoleScreen> {
     if (p['bpm'] != null) bits.add('${p['bpm']} bpm');
     if (p['glucose'] != null) bits.add('Glucose ${p['glucose']}');
     if (bits.isEmpty) {
-      final f = p.entries.where((x) => x.value is num || x.value is String).take(2);
+      final skip = RegExp(r'patient|device|linked|_id$|waveform|samples', caseSensitive: false);
+      final f = p.entries
+          .where((x) => (x.value is num || x.value is String) && !skip.hasMatch('${x.key}'))
+          .take(2);
       bits.addAll(f.map((x) => '${x.key} ${x.value}'));
     }
     return bits.isEmpty ? null : bits.join(' · ');
@@ -1062,6 +1065,7 @@ class _DeviceConsoleScreenState extends State<DeviceConsoleScreen> {
                   );
                   final right = _ConsoleTrace(
                     wave: wave,
+                    payload: latest?['payload'] is Map ? Map.from(latest!['payload'] as Map) : null,
                     bpm: latest?['payload'] is Map ? (latest!['payload'] as Map)['bpm'] : null,
                     bp: bpSeries,
                     pulse: pulseSeries,
@@ -1212,15 +1216,16 @@ class _ConsoleHead extends StatelessWidget {
 class _ConsoleTrace extends StatelessWidget {
   final List<double> wave, bp, pulse;
   final dynamic bpm;
+  final Map? payload;
   final bool live;
-  const _ConsoleTrace({required this.wave, required this.bp, required this.pulse, this.bpm, required this.live});
+  const _ConsoleTrace({required this.wave, required this.bp, required this.pulse, this.bpm, this.payload, required this.live});
   @override
   Widget build(BuildContext context) => Surface(
         title: wave.isNotEmpty ? I18n.t('ECG trace') : I18n.t('Trend'),
         sub: wave.isNotEmpty ? '${wave.length} ${I18n.t('samples')} • ${bpm ?? '--'} bpm' : I18n.t('Last readings from this machine'),
         child: Column(children: [
           SizedBox(
-            height: 168,
+            height: 208,
             child: wave.isNotEmpty
                 ? CustomPaint(painter: _WavePainter(wave, live), size: Size.infinite)
                 : (bp.length > 1 || pulse.length > 1)
@@ -1239,6 +1244,16 @@ class _ConsoleTrace extends StatelessWidget {
                       ])
                     : Blank(title: I18n.t('Nothing to plot yet'), body: I18n.t('Two readings are enough to draw the trend.'), icon: Icons.insights_rounded),
           ),
+          if (payload != null && (payload!['rhythm'] != null || payload!['leads'] != null)) ...[
+            const SizedBox(height: 12),
+            Row(children: [
+              if (payload!['rhythm'] != null) Tag('${I18n.t('Rhythm')}: ${payload!['rhythm']}', color: T.green),
+              if (payload!['leads'] != null) ...[
+                const SizedBox(width: 8),
+                Tag('${payload!['leads']} ${I18n.t('leads')}', color: T.brand),
+              ],
+            ]),
+          ],
         ]),
       );
 }
