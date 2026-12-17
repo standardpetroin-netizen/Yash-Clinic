@@ -19,6 +19,7 @@ try {
   db = { prepare: fail, exec: fail, pragma: fail, transaction: fail };
 }
 const P = require('./protocols');
+const HW = require('./hardware');
 
 const SECRET = process.env.JWT_SECRET || 'yashclinic-dev-secret-change-me';
 const app = express();
@@ -694,15 +695,39 @@ app.get('/api/doctor-payouts', auth(['admin']), (req, res) => {
   }));
 });
 
+// ---------------- hardware catalog (what to buy, and how to connect it) ----------------
+app.get('/api/hardware/catalog', auth(['admin', 'nurse', 'doctor', 'lab']), (req, res) => res.json({ margin_pct: HW.MARGIN_PCT, gst_pct: HW.GST_PCT, categories: HW.catalog() }));
+app.get('/api/hardware/quote', auth(['admin']), (req, res) => {
+  const m = HW.findModel(req.query.model_id);
+  if (!m) return res.status(404).json({ error: 'Model not found' });
+  res.json({ category: m.category.id, brand: m.brand, model: m.model.model, price: m.price, protocol: m.protocol });
+});
+
 // ---------------- devices / IoMT ----------------
 app.get('/api/devices', auth(['admin', 'nurse', 'lab', 'doctor']), (req, res) => {
   const rows = db.prepare('SELECT * FROM devices ORDER BY category,id').all();
   res.json(rows.map((d) => ({ ...d, last_payload: parse(d.last_payload, null), stale: d.last_seen ? Date.now() - new Date(d.last_seen).getTime() > 15 * 60000 : true })));
 });
 app.post('/api/devices', auth(['admin']), (req, res) => {
-  const b = req.body; const token = 'dev_' + Math.random().toString(36).slice(2, 12);
-  const r = db.prepare('INSERT INTO devices(name,category,model,protocol,host,port,location,token) VALUES(?,?,?,?,?,?,?,?)').run(b.name, b.category, b.model, b.protocol, b.host, b.port, b.location, token);
-  res.json({ id: r.lastInsertRowid, token });
+  const b = req.body || {};
+  const pick = b.model_id ? HW.findModel(b.model_id) : null;
+  if (b.model_id && !pick) return res.status(400).json({ error: 'Model catalog mein nahi mila' });
+  const category = pick ? pick.category.id : b.category;
+  const model = pick ? `${pick.brand} ${pick.model.model}` : b.model;
+  const protocol = pick ? pick.protocol : b.protocol;
+  const name = b.name || (pick ? pick.category.label : 'Device');
+  if (!name || !category) return res.status(400).json({ error: 'Naam aur category chahiye' });
+  const token = 'dev_' + Math.random().toString(36).slice(2, 12);
+  const r = db.prepare('INSERT INTO devices(name,category,model,protocol,host,port,location,token) VALUES(?,?,?,?,?,?,?,?)').run(name, category, model, protocol, b.host || null, b.port || null, b.location || null, token);
+  const base = `${req.protocol}://${req.get('host')}`;
+  const push = category === 'biometric'
+    ? { kind: 'push', url: `${base}/iclock/cdata`, token: null, note: 'Terminal ke ADMS/Cloud Server setting mein yahi URL daalein (port 80).' }
+    : category === 'lab'
+      ? { kind: 'push', url: `${base}/api/ingest/lab/hl7`, token, note: 'Analyzer ke HL7 host/port setting mein server ka IP aur yahi token daalein.' }
+      : category === 'cctv'
+        ? { kind: 'rtsp', url: b.rtsp || `${base}/api/cameras`, token: null, note: 'Camera ka RTSP URL CCTV tab mein add karein.' }
+        : { kind: 'agent', url: `${base}/api/ingest/vitals`, token, note: 'Clinic PC par Edge Agent chalein; woh is token se reading bhejta hai.' };
+  res.json({ id: r.lastInsertRowid, token, category, model, protocol, push_url: push.url, push, price: pick ? pick.price : null });
 });
 app.get('/api/devices/:id/events', auth(['admin', 'nurse', 'lab', 'doctor']), (req, res) => res.json(db.prepare('SELECT * FROM device_events WHERE device_id=? ORDER BY id DESC LIMIT 50').all(req.params.id).map((e) => ({ ...e, payload: parse(e.payload, e.payload) }))));
 // TCP connectivity probe for LAN devices
