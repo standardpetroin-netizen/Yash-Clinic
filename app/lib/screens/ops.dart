@@ -29,16 +29,60 @@ Future<void> openDoc(BuildContext c, String path, {String? label}) async {
   }
 }
 
+/// One section of the Ops centre, with the roles the server actually allows.
+/// A role that has no business here never sees the chip, so nobody taps a tab
+/// only to be told "Is role ko ye access nahi hai".
+class OpsTabSpec {
+  final String name;
+  final List<String> roles;
+  final Widget Function() build;
+  const OpsTabSpec(this.name, this.roles, this.build);
+}
+
+/// The role map mirrors the auth([...]) list on every route behind each tab.
+List<OpsTabSpec> opsTabsFor(String role) {
+  final all = <OpsTabSpec>[
+    const OpsTabSpec('Overview', ['admin'], _Overview.new),
+    const OpsTabSpec('Messages', ['admin'], _Messages.new),
+    const OpsTabSpec('Money', ['admin'], _Money.new),
+    const OpsTabSpec('Pharmacy', ['admin', 'pharmacy'], _Pharmacy.new),
+    const OpsTabSpec('Follow-ups', ['admin', 'doctor', 'nurse', 'reception'], _FollowUps.new),
+    const OpsTabSpec('Claims', ['admin', 'reception'], _Claims.new),
+    const OpsTabSpec('Equipment', ['admin', 'doctor', 'nurse', 'lab', 'pharmacy'], _Equipment.new),
+    const OpsTabSpec('Backups', ['admin'], _Backups.new),
+    const OpsTabSpec('Exports', ['admin'], _Exports.new),
+    const OpsTabSpec('Security', ['admin'], _Security.new),
+    const OpsTabSpec('Compliance', ['admin'], ComplianceTab.new),
+    const OpsTabSpec('Quality', ['admin', 'doctor', 'lab'], QualityTab.new),
+    const OpsTabSpec('Accounts', ['admin'], MoneyTruthTab.new),
+    const OpsTabSpec('Growth', ['admin'], GrowthTab.new),
+    const OpsTabSpec('Reliability', ['admin'], ReliabilityTab.new),
+  ];
+  final r = role.isEmpty ? 'admin' : role;
+  return all.where((t) => t.roles.contains(r)).toList();
+}
+
 class OpsCenter extends StatefulWidget {
-  const OpsCenter({super.key, this.initial = 0});
+  const OpsCenter({super.key, this.initial = 0, this.initialTab});
   final int initial;
+  /// Open a section by name, so filtering by role never shifts the wrong chip.
+  final String? initialTab;
   @override
   State<OpsCenter> createState() => _OpsCenterState();
 }
 
 class _OpsCenterState extends State<OpsCenter> {
-  late int tab = widget.initial;
-  static const tabs = ['Overview', 'Messages', 'Money', 'Pharmacy', 'Follow-ups', 'Claims', 'Equipment', 'Backups', 'Exports', 'Security', 'Compliance', 'Quality', 'Accounts', 'Growth', 'Reliability'];
+  late List<OpsTabSpec> tabs;
+  late int tab;
+
+  @override
+  void initState() {
+    super.initState();
+    tabs = opsTabsFor(Api.role);
+    if (tabs.isEmpty) tabs = opsTabsFor('admin');
+    final wanted = widget.initialTab == null ? -1 : tabs.indexWhere((t) => t.name == widget.initialTab);
+    tab = wanted >= 0 ? wanted : widget.initial.clamp(0, tabs.length - 1);
+  }
 
   @override
   Widget build(BuildContext context) => PageScroll(children: [
@@ -48,25 +92,13 @@ class _OpsCenterState extends State<OpsCenter> {
           sub: I18n.t('messages, money out, stock in, follow-ups, claims, backups and the CA exports'),
         ),
         const SizedBox(height: 14),
-        SegTabs(items: [for (final t in tabs) I18n.t(t)], index: tab, onChanged: (i) => setState(() => tab = i)),
+        SegTabs(
+          items: [for (final t in tabs) I18n.t(t.name)],
+          index: tab.clamp(0, tabs.length - 1),
+          onChanged: (i) => setState(() => tab = i),
+        ),
         const SizedBox(height: 16),
-        switch (tab) {
-          0 => const _Overview(),
-          1 => const _Messages(),
-          2 => const _Money(),
-          3 => const _Pharmacy(),
-          4 => const _FollowUps(),
-          5 => const _Claims(),
-          6 => const _Equipment(),
-          7 => const _Backups(),
-          8 => const _Exports(),
-          9 => const _Security(),
-          10 => const ComplianceTab(),
-          11 => const QualityTab(),
-          12 => const MoneyTruthTab(),
-          13 => const GrowthTab(),
-          _ => const ReliabilityTab(),
-        },
+        tabs[tab.clamp(0, tabs.length - 1)].build(),
       ]);
 }
 
@@ -81,7 +113,7 @@ Widget _row(String label, String value, {Color? color, IconData? icon}) => Paddi
 
 // --------------------------------------------------------------- overview ---
 class _Overview extends StatelessWidget {
-  const _Overview();
+  const _Overview({super.key});
   @override
   Widget build(BuildContext context) => Loader<Map>(load: () async => Map.from(await Api.get('/api/ops/summary')), builder: (c, m, reload) {
         final msg = Map.from(m['messages'] ?? {});
@@ -152,7 +184,7 @@ class _Overview extends StatelessWidget {
 
 // --------------------------------------------------------------- messages ---
 class _Messages extends StatelessWidget {
-  const _Messages();
+  const _Messages({super.key});
   @override
   Widget build(BuildContext context) => Loader<Map>(load: () async => {
         'stats': await Api.get('/api/messages/stats'),
@@ -321,7 +353,7 @@ void _keysSheet(BuildContext c, Future<void> Function() reload) async {
 
 // ------------------------------------------------------------------ money ---
 class _Money extends StatelessWidget {
-  const _Money();
+  const _Money({super.key});
   @override
   Widget build(BuildContext context) => Loader<Map>(load: () async => {
         'ov': await Api.get('/api/finance/overview'),
@@ -427,7 +459,7 @@ class _Money extends StatelessWidget {
 
 // --------------------------------------------------------------- pharmacy ---
 class _Pharmacy extends StatelessWidget {
-  const _Pharmacy();
+  const _Pharmacy({super.key});
   @override
   Widget build(BuildContext context) => Loader<Map>(load: () async => {
         'pay': await Api.get('/api/pharmacy/payables'),
@@ -553,7 +585,7 @@ class _Pharmacy extends StatelessWidget {
 
 // -------------------------------------------------------------- follow-ups ---
 class _FollowUps extends StatelessWidget {
-  const _FollowUps();
+  const _FollowUps({super.key});
   @override
   Widget build(BuildContext context) => Loader<Map>(load: () async => Map.from(await Api.get('/api/recalls', {'days': '14'})), builder: (c, m, reload) {
         final rows = List.from(m['rows'] ?? []);
@@ -595,7 +627,7 @@ class _FollowUps extends StatelessWidget {
 
 // ------------------------------------------------------------------ claims ---
 class _Claims extends StatelessWidget {
-  const _Claims();
+  const _Claims({super.key});
   @override
   Widget build(BuildContext context) => Loader<Map>(load: () async => {
         'c': await Api.get('/api/claims'),
@@ -690,7 +722,7 @@ class _Claims extends StatelessWidget {
 
 // --------------------------------------------------------------- equipment ---
 class _Equipment extends StatelessWidget {
-  const _Equipment();
+  const _Equipment({super.key});
   @override
   Widget build(BuildContext context) => Loader<Map>(load: () async => Map.from(await Api.get('/api/equipment')), builder: (c, m, reload) {
         final rows = List.from(m['rows'] ?? []);
@@ -741,7 +773,7 @@ class _Equipment extends StatelessWidget {
 
 // ----------------------------------------------------------------- backups ---
 class _Backups extends StatelessWidget {
-  const _Backups();
+  const _Backups({super.key});
   @override
   Widget build(BuildContext context) => Loader<Map>(load: () async => Map.from(await Api.get('/api/admin/backups')), builder: (c, m, reload) {
         final rows = List.from(m['rows'] ?? []);
@@ -801,7 +833,7 @@ class _Backups extends StatelessWidget {
 
 // ----------------------------------------------------------------- exports ---
 class _Exports extends StatelessWidget {
-  const _Exports();
+  const _Exports({super.key});
   @override
   Widget build(BuildContext context) {
     final month = todayStr().substring(0, 7);
@@ -835,7 +867,7 @@ class _Exports extends StatelessWidget {
 
 // ---------------------------------------------------------------- security ---
 class _Security extends StatelessWidget {
-  const _Security();
+  const _Security({super.key});
   @override
   Widget build(BuildContext context) => Loader<Map>(load: () async => {
         's': await Api.get('/api/security/status'),

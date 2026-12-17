@@ -726,38 +726,137 @@ class SectionHead extends StatelessWidget {
 }
 
 /// Segmented control (tabs that look like a pill switch).
-class SegTabs extends StatelessWidget {
+class SegTabs extends StatefulWidget {
   final List<String> items;
   final int index;
   final ValueChanged<int> onChanged;
   final bool scroll;
   const SegTabs({super.key, required this.items, required this.index, required this.onChanged, this.scroll = true});
   @override
+  State<SegTabs> createState() => _SegTabsState();
+}
+
+/// A pill strip that says out loud that it continues: edge arrows when there is
+/// more to the left or right, a soft fade over the cut chip, and the active chip
+/// scrolled into view whenever it changes. Fifteen sections no longer hide.
+class _SegTabsState extends State<SegTabs> {
+  final ScrollController _c = ScrollController();
+  List<GlobalKey> _keys = const [];
+  bool _left = false, _right = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _keys = List.generate(widget.items.length, (_) => GlobalKey());
+    _c.addListener(_sync);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _sync();
+      _reveal(animate: false);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant SegTabs old) {
+    super.didUpdateWidget(old);
+    if (_keys.length != widget.items.length) _keys = List.generate(widget.items.length, (_) => GlobalKey());
+    if (old.index != widget.index) WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+  }
+
+  @override
+  void dispose() {
+    _c.removeListener(_sync);
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _sync() {
+    if (!mounted || !_c.hasClients) return;
+    final l = _c.offset > 2;
+    final r = _c.offset < _c.position.maxScrollExtent - 2;
+    if (l != _left || r != _right) setState(() { _left = l; _right = r; });
+  }
+
+  void _reveal({bool animate = true}) {
+    if (widget.index < 0 || widget.index >= _keys.length) return;
+    final ctx = _keys[widget.index].currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(ctx, alignment: .5, duration: animate ? const Duration(milliseconds: 260) : Duration.zero, curve: Curves.easeOutCubic);
+  }
+
+  void _nudge(double d) {
+    if (!_c.hasClients) return;
+    final to = (_c.offset + d).clamp(0.0, _c.position.maxScrollExtent);
+    _c.animateTo(to, duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final row = Row(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 0; i < items.length; i++)
+      for (var i = 0; i < widget.items.length; i++)
         Padding(
+          key: _keys.length > i ? _keys[i] : null,
           padding: const EdgeInsets.only(right: 6),
           child: GestureDetector(
-            onTap: () => onChanged(i),
+            onTap: () => widget.onChanged(i),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               decoration: BoxDecoration(
-                color: i == index ? T.brand : Colors.transparent,
+                color: i == widget.index ? T.brand : Colors.transparent,
                 borderRadius: BorderRadius.circular(30),
-                border: Border.all(color: i == index ? T.brand : T.line),
-                boxShadow: i == index ? [BoxShadow(color: T.brand.withValues(alpha: .25), blurRadius: 12, offset: const Offset(0, 4))] : null,
+                border: Border.all(color: i == widget.index ? T.brand : T.line),
+                boxShadow: i == widget.index ? [BoxShadow(color: T.brand.withValues(alpha: .25), blurRadius: 12, offset: const Offset(0, 4))] : null,
               ),
-              child: Text(items[i], style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: i == index ? Colors.white : T.ink2)),
+              child: Text(widget.items[i], style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: i == widget.index ? Colors.white : T.ink2)),
             ),
           ),
         ),
     ]);
-    return scroll
-        ? SingleChildScrollView(scrollDirection: Axis.horizontal, child: row)
-        : row;
+    if (!widget.scroll) return row;
+
+    const fade = 34.0;
+    return LayoutBuilder(builder: (c, box) {
+      final wide = box.maxWidth > 520;
+      return Stack(children: [
+        ScrollConfiguration(
+          behavior: ScrollConfiguration.of(c).copyWith(scrollbars: false),
+          child: SingleChildScrollView(
+            controller: _c,
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            padding: EdgeInsets.only(left: _left ? fade - 8 : 0, right: _right ? fade - 8 : 0),
+            child: row,
+          ),
+        ),
+        if (_left)
+          Positioned(left: 0, top: 0, bottom: 0, child: _edge(c, left: true, wide: wide)),
+        if (_right)
+          Positioned(right: 0, top: 0, bottom: 0, child: _edge(c, left: false, wide: wide)),
+      ]);
+    });
   }
+
+  /// Fade plus a tappable chevron, so it reads as "there is more this way".
+  Widget _edge(BuildContext c, {required bool left, required bool wide}) => Container(
+        width: wide ? 58 : 40,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: left ? Alignment.centerLeft : Alignment.centerRight,
+            end: left ? Alignment.centerRight : Alignment.centerLeft,
+            colors: [T.page, T.page.withValues(alpha: 0)],
+          ),
+        ),
+        alignment: left ? Alignment.centerLeft : Alignment.centerRight,
+        child: GestureDetector(
+          onTap: () => _nudge(left ? -180 : 180),
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            width: 28, height: 28, margin: const EdgeInsets.symmetric(horizontal: 2),
+            decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: T.line), boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))]),
+            child: Icon(left ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, size: 18, color: T.brand),
+          ),
+        ),
+      );
 }
 
 /// Tinted banner for warnings, alerts and hints.
