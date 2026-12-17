@@ -186,16 +186,12 @@ tbody tr:hover{background:#FAFCFF}
       </div>
     </div>
     <div class="field">
-      <label for="lphone">Mobile number</label>
-      <input id="lphone" inputmode="numeric" autocomplete="username" placeholder="9000000001">
+      <label for="lcode">Your clinic code</label>
+      <input id="lcode" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="ADM-XXXXX">
     </div>
-    <div class="field">
-      <label for="lpass">Password</label>
-      <input id="lpass" type="password" autocomplete="current-password" placeholder="••••••••">
-    </div>
-    <button class="btn block" id="loginBtn">Sign in as admin</button>
+    <button class="btn block" id="loginBtn">Open the console</button>
     <div class="msg" id="loginMsg"></div>
-    <div class="hint">Staff accounts open the clinic app. This console is for the clinic owner and admin only.</div>
+    <div class="hint">One code opens the clinic, here and in the app. The admin code is on <b>justdeal24x7.com/setup</b> the first time; after that the admin issues a code to every staff member. The console shows only the desks your code is allowed.</div>
   </div>
 </div>
 
@@ -505,29 +501,32 @@ tbody tr:hover{background:#FAFCFF}
   }
   function showLoginMsg(t, kind){ var m=$('loginMsg'); m.className='msg '+(kind||'err'); m.textContent=t; }
 
+  // One code, the same one the app uses. No phone, no password, no second format.
   $('loginBtn').addEventListener('click', function(){
-    var phone=$('lphone').value.trim(), pass=$('lpass').value;
-    if(!phone || !pass){ showLoginMsg('Enter your mobile number and password.'); return; }
-    $('loginBtn').disabled = true; showLoginMsg('Signing in…','info');
-    fetch('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({phone:phone,password:pass}) })
-      .then(function(r){ return r.text().then(function(t){ var d=null; try{ d=JSON.parse(t);}catch(e){} if(!r.ok) throw new Error((d&&d.error)||'Login failed'); return d; }); })
+    var code=($('lcode').value||'').trim().toUpperCase();
+    if(!code){ showLoginMsg('Enter your clinic code.'); return; }
+    $('loginBtn').disabled = true; showLoginMsg('Opening…','info');
+    fetch('/api/auth/code', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code:code}) })
+      .then(function(r){ return r.text().then(function(t){ var d=null; try{ d=JSON.parse(t);}catch(e){} if(!r.ok) throw new Error((d&&d.error)||'That code did not open anything'); return d; }); })
       .then(function(d){
         var okRoles = ['admin','doctor','nurse','reception','pharmacy','lab'];
-        if (!d.user || okRoles.indexOf(d.user.role) < 0) throw new Error('This account cannot use the clinic console. Ask the admin for a staff code.');
+        if (d.kind === 'patient') throw new Error('That is a patient code. Patients use the patient app, not this console.');
+        if (!d.user || okRoles.indexOf(d.user.role) < 0) throw new Error('This code cannot open the console.');
         token = d.token; me = d.user; clinic = d.clinic || null;
         sessionStorage.setItem('yc_admin_token', token);
         boot();
       })
-      .catch(function(e){ showLoginMsg(e.message || 'Login failed'); })
+      .catch(function(e){ showLoginMsg(e.message || 'That code did not open anything'); })
       .then(function(){ $('loginBtn').disabled = false; });
   });
-  $('lpass').addEventListener('keydown', function(e){ if(e.key==='Enter') $('loginBtn').click(); });
+  $('lcode').addEventListener('keydown', function(e){ if(e.key==='Enter') $('loginBtn').click(); });
 
   /* ---------------- boot ---------------- */
   function boot(){
     $('login').classList.add('hide'); $('app').classList.remove('hide');
     $('whoName').textContent = me.name || 'Admin';
-    $('whoRole').textContent = 'Administrator';
+    var roleNames = {admin:'Administrator', doctor:'Doctor', nurse:'Nurse', reception:'Reception', pharmacy:'Pharmacy', lab:'Lab'};
+    $('whoRole').textContent = roleNames[me.role] || me.role;
     $('whoAvatar').textContent = (me.name||'A').trim().charAt(0).toUpperCase();
     if (clinic) {
       $('clinicLine').textContent = (clinic.name||'Yash Clinic') + (clinic.city ? ' · ' + clinic.city : '');
