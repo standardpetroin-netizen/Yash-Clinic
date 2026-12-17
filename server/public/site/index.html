@@ -625,7 +625,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
           <source src="assets/opd-film.mp4" type="video/mp4">
         </video>
         <div class="story-top">
-          <span class="live"><i></i>CONSULTATION ROOM</span>
+          <span class="live"><i></i><span id="opdRoom">CONSULTATION ROOM</span></span>
           <span class="live">Clinic film</span>
         </div>
         <div class="story-bottom">
@@ -634,17 +634,17 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
         </div>
       </div>
       <div class="story-cards">
-        <button class="story-card on" type="button" data-at="0" data-cap="Doctor stethoscope se chest check kar rahe hain">
+        <button class="story-card on" type="button" data-at="0" data-room="CONSULTATION ROOM" data-cap="Doctor stethoscope se chest check kar rahe hain">
           <img src="assets/opd-1.jpg" alt="Doctor examining a patient with a stethoscope">
           <span class="sc-go"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
           <span class="sc-label">Doctor check-up <i>0:00</i></span>
         </button>
-        <button class="story-card" type="button" data-at="7.3" data-cap="Nurse BP aur pulse oximeter laga rahi hain">
+        <button class="story-card" type="button" data-at="7.3" data-room="VITALS CORNER" data-cap="Nurse BP aur pulse oximeter laga rahi hain">
           <img src="assets/opd-2.jpg" alt="Nurse checking blood pressure">
           <span class="sc-go"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
           <span class="sc-label">Vitals &amp; BP <i>0:07</i></span>
         </button>
-        <button class="story-card" type="button" data-at="14.6" data-cap="Doctor prescription samjha rahe hain">
+        <button class="story-card" type="button" data-at="14.6" data-room="PRESCRIPTION DESK" data-cap="Doctor prescription samjha rahe hain">
           <img src="assets/opd-3.jpg" alt="Doctor explaining a prescription">
           <span class="sc-go"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
           <span class="sc-label">Prescription <i>0:15</i></span>
@@ -722,7 +722,8 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
     if (!film) return;
     var cards = [].slice.call(document.querySelectorAll('.story-card[data-at]'));
     var marks = cards.map(function (c) { return parseFloat(c.getAttribute('data-at')); });
-    function mark(i) { cards.forEach(function (c, j) { c.classList.toggle('on', j === i); }); }
+    var room = document.getElementById('opdRoom');
+    function mark(i) { cards.forEach(function (c, j) { c.classList.toggle('on', j === i); }); if (room && cards[i].getAttribute('data-room')) room.textContent = cards[i].getAttribute('data-room'); }
     cards.forEach(function (c, i) {
       c.addEventListener('click', function () {
         film.currentTime = parseFloat(c.getAttribute('data-at')) + 0.05;
@@ -734,7 +735,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
     film.addEventListener('timeupdate', function () {
       var t = film.currentTime, i = 0;
       for (var j = 0; j < marks.length; j++) if (t >= marks[j]) i = j;
-      if (!cards[i].classList.contains('on')) { mark(i); cap.textContent = cards[i].getAttribute('data-cap'); }
+      if (!cards[i].classList.contains('on')) { mark(i); cap.textContent = cards[i].getAttribute('data-cap'); if (room) room.textContent = cards[i].getAttribute('data-room'); }
     });
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (es) {
