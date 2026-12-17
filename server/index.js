@@ -93,11 +93,25 @@ function auth(roles) {
 const publicUser = (u) => ({ id: u.id, name: u.name, phone: u.phone, role: u.role, specialty: u.specialty, fee: u.fee, reg_no: u.reg_no });
 
 app.post('/api/auth/login', (req, res) => {
-  const { phone, password, device_id, device_label } = req.body || {};
+  const { phone, password, totp, device_id, device_label } = req.body || {};
   const u = db.prepare('SELECT * FROM users WHERE phone=? AND active=1').get(String(phone || '').trim());
   if (!u || !bcrypt.compareSync(String(password || ''), u.password)) return res.status(401).json({ error: 'Phone ya password galat hai' });
-  // No second factor: the owner keeps the stack free of anything that costs
-  // money or a phone call. Login is phone + password, or the staff code.
+  // Second factor, but only when the owner has switched it on. It is TOTP, so it
+  // costs nothing: no SMS, no paid service, works offline.
+  if (u.totp_enabled) {
+    const REL2 = require('./modules/reliability');
+    const code = String(req.body && req.body.totp ? req.body.totp : '').replace(/\s/g, '');
+    if (!code) return res.status(401).json({ needs_2fa: true, error: 'Authenticator code daalein' });
+    const recovery = String(u.totp_recovery || '').split(',').filter(Boolean);
+    const ok = REL2.totpVerify(u.totp_secret, code) || recovery.includes(code);
+    if (!ok) {
+      try { REL2.logError('2fa', 'wrong code', req); } catch (_) {}
+      return res.status(401).json({ needs_2fa: true, error: 'Code galat hai' });
+    }
+    if (recovery.includes(code)) {
+      db.prepare('UPDATE users SET totp_recovery=? WHERE id=?').run(recovery.filter((c) => c !== code).join(','), u.id);
+    }
+  }
   const token = jwt.sign({ id: u.id, role: u.role, name: u.name, tv: Number(u.token_version || 0) }, SECRET, { expiresIn: '12h' });
   // Remember the device so a new one shows up in Security.
   try {

@@ -4,6 +4,19 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const { spawn } = require('node:child_process');
+const crypto = require('node:crypto');
+
+// Same maths as an authenticator app: RFC 6238, 30 second step, 6 digits.
+function totpNow(secret, at = Date.now()) {
+  const key = Buffer.from(secret.toUpperCase().replace(/=+$/, '').replace(/[^A-Z2-7]/g, '')
+    .split('').map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('')
+    .match(/.{8}/g).map((b) => parseInt(b, 2)).join(',').split(',').map(Number));
+  const counter = Buffer.alloc(8);
+  counter.writeUInt32BE(Math.floor(at / 1000 / 30), 4);
+  const h = crypto.createHmac('sha1', key).update(counter).digest();
+  const o = h[h.length - 1] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1000000).padStart(6, '0');
+}
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -299,14 +312,33 @@ test('expenses and profit and loss stay in step', async () => {
   assert.equal(ov.pnl.net, ov.pnl.revenue.collected - ov.pnl.expenses.total);
 });
 
-test('there is deliberately no second factor, so login stays one step', async () => {
-  // The owner keeps the stack free of anything that costs money or a phone call.
-  const two = await call('GET', '/api/security/2fa', undefined, T);
-  assert.equal(two.status, 200);
-  assert.equal(two.body.enabled, false);
-  const login = await call('POST', '/api/auth/login', { phone: '9905846149', password: 'Manish@2026' });
-  assert.equal(login.status, 200);
-  assert.ok(login.body.token, 'one step login must hand back a token straight away');
+test('the second factor is free TOTP and is only asked once it is switched on', async () => {
+  const before = await call('GET', '/api/security/2fa', undefined, T);
+  assert.equal(before.body.enabled, false);
+  assert.equal(before.body.cost, 'free');
+  const setup = await call('POST', '/api/security/2fa/setup', {}, T);
+  assert.equal(setup.status, 200);
+  assert.ok(setup.body.secret && setup.body.otpauth, 'setup must hand back a secret and an otpauth url');
+  const code = totpNow(setup.body.secret);
+  const enabled = await call('POST', '/api/security/2fa/enable', { code }, T);
+  assert.equal(enabled.status, 200);
+  assert.equal((enabled.body.recovery_codes || []).length, 6);
+  // now the password alone is not enough
+  const noCode = await call('POST', '/api/auth/login', { phone: '9905846149', password: 'Manish@2026' });
+  assert.equal(noCode.status, 401);
+  assert.equal(noCode.body.needs_2fa, true);
+  const wrong = await call('POST', '/api/auth/login', { phone: '9905846149', password: 'Manish@2026', totp: '000000' });
+  assert.equal(wrong.status, 401);
+  const good = await call('POST', '/api/auth/login', { phone: '9905846149', password: 'Manish@2026', totp: totpNow(setup.body.secret) });
+  assert.equal(good.status, 200);
+  assert.ok(good.body.token);
+  // a recovery code works once
+  const rec = await call('POST', '/api/auth/login', { phone: '9905846149', password: 'Manish@2026', totp: enabled.body.recovery_codes[0] });
+  assert.equal(rec.status, 200);
+  // and it can be turned off again with a live code
+  const off = await call('POST', '/api/security/2fa/disable', { code: totpNow(setup.body.secret) }, good.body.token);
+  assert.equal(off.status, 200);
+  T = (await call('POST', '/api/auth/login', { phone: '9905846149', password: 'Manish@2026' })).body.token;
 });
 
 test('logging out everywhere retires existing tokens', async () => {

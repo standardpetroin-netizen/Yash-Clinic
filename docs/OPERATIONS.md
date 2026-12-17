@@ -193,7 +193,8 @@ otherwise.
 | Hosting (existing Hostinger plan) | already paid |
 | Database, PDFs, backups, ops centre | Rs 0, everything is in this repo |
 | Firebase Cloud Messaging | free, unlimited for a clinic's volume. The only notification channel |
-| Second factor, SMS OTP, paid plugins | deliberately not used |
+| Second factor (TOTP) | Rs 0: no SMS, no paid service, works offline |
+| SMS OTP, paid plugins | deliberately not used |
 
 There is no per-seat licence, no per-invoice fee and no paid dependency inside the code.
 Notifications go out over Firebase Cloud Messaging only, which is free: no per-message SMS

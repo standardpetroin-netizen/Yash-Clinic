@@ -394,6 +394,7 @@ class _ReliabilityTabState extends State<ReliabilityTab> {
         'st': await Api.get('/api/admin/storage/stats'),
         'err': await Api.get('/api/security/errors'),
         'dev': await Api.get('/api/security/devices'),
+        '2fa': await Api.get('/api/security/2fa'),
       };
 
   @override
@@ -404,6 +405,7 @@ class _ReliabilityTabState extends State<ReliabilityTab> {
         final st = Map.from(m['st'] ?? {});
         final errs = List.from(m['err'] ?? []);
         final devs = List.from(m['dev'] ?? []);
+        final two = Map.from(m['2fa'] ?? {});
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Surface(
             title: I18n.t('Health right now'),
@@ -440,6 +442,66 @@ class _ReliabilityTabState extends State<ReliabilityTab> {
               _row(I18n.t('Database size'), '${(((st['db_bytes'] ?? 0) as num) / 1048576).toStringAsFixed(1)} MB'),
               _row(I18n.t('Old blobs in database'), '${st['legacy_blobs'] ?? 0}'),
             ]),
+          ),
+          const SizedBox(height: 14),
+          Surface(
+            title: I18n.t('Second factor for the owner'),
+            sub: two['enabled'] == true
+                ? I18n.t('On: an authenticator code is asked after the password. Free, works offline.')
+                : I18n.t('Off. It is free: a TOTP code from any authenticator app, no SMS, no paid service.'),
+            action: OutlinedButton.icon(
+              onPressed: () async {
+                if (two['enabled'] == true) {
+                  final code = TextEditingController();
+                  final ok = await showDialog<bool>(context: c, builder: (x) => AlertDialog(
+                    title: Text(I18n.t('Turn off 2FA')),
+                    content: TextField(controller: code, decoration: const InputDecoration(labelText: 'Code')),
+                    actions: [TextButton(onPressed: () => Navigator.pop(x, false), child: Text(I18n.t('Cancel'))), FilledButton(onPressed: () => Navigator.pop(x, true), child: Text(I18n.t('Turn off')))],
+                  ));
+                  if (ok == true) {
+                    try { await Api.post('/api/security/2fa/disable', {'code': code.text.trim()}); await reload(); if (c.mounted) toast(c, I18n.t('Turned off')); } catch (e) { if (c.mounted) toast(c, '$e', error: true); }
+                  }
+                  return;
+                }
+                try {
+                  final setup = Map.from(await Api.post('/api/security/2fa/setup', {}));
+                  if (!c.mounted) return;
+                  final code = TextEditingController();
+                  final ok = await showDialog<bool>(context: c, builder: (x) => AlertDialog(
+                    title: Text(I18n.t('Add to your authenticator app')),
+                    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(I18n.t('Open Google Authenticator, Authy or any TOTP app and add this key:')),
+                      const SizedBox(height: 8),
+                      SelectableText('${setup['secret']}', style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                      const SizedBox(height: 10),
+                      Text(I18n.t('Then type the 6 digit code it shows:')),
+                      const SizedBox(height: 6),
+                      TextField(controller: code, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '123456')),
+                    ])),
+                    actions: [TextButton(onPressed: () => Navigator.pop(x, false), child: Text(I18n.t('Cancel'))), FilledButton(onPressed: () => Navigator.pop(x, true), child: Text(I18n.t('Switch on')))],
+                  ));
+                  if (ok != true) return;
+                  final r = Map.from(await Api.post('/api/security/2fa/enable', {'code': code.text.trim()}));
+                  await reload();
+                  if (!c.mounted) return;
+                  final codes = List.from(r['recovery_codes'] ?? []);
+                  showDialog(context: c, builder: (x) => AlertDialog(
+                    title: Text(I18n.t('Save these recovery codes')),
+                    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(I18n.t('Each works once if the phone is lost:')),
+                      const SizedBox(height: 8),
+                      SelectableText(codes.join('\n'), style: const TextStyle(fontWeight: FontWeight.w700, height: 1.5)),
+                    ])),
+                    actions: [FilledButton(onPressed: () => Navigator.pop(x), child: Text(I18n.t('Done')))],
+                  ));
+                } catch (e) {
+                  if (c.mounted) toast(c, '$e', error: true);
+                }
+              },
+              icon: Icon(two['enabled'] == true ? Icons.lock_rounded : Icons.lock_open_rounded, size: 16),
+              label: Text(two['enabled'] == true ? I18n.t('Turn off') : I18n.t('Switch on')),
+            ),
+            child: _row(I18n.t('Cost'), I18n.t('Rs 0: TOTP is computed on the phone, nothing is sent')),
           ),
           const SizedBox(height: 14),
           Surface(
