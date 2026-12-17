@@ -630,7 +630,7 @@ app.post('/api/certificates', auth(['doctor']), (req, res) => {
 });
 
 // ---------------- pharmacy ----------------
-app.get('/api/pharmacy/orders', auth(['pharmacy']), (req, res) => {
+app.get('/api/pharmacy/orders', auth(['pharmacy', 'admin', 'doctor']), (req, res) => {
   const rows = db.prepare(`SELECT o.*, p.name patient_name, p.uhid, p.phone, r.items FROM pharmacy_orders o JOIN patients p ON p.id=o.patient_id JOIN prescriptions r ON r.id=o.prescription_id WHERE o.status=? ORDER BY o.id DESC`).all(req.query.status || 'pending');
   res.json(rows.map((r) => ({ ...r, items: parse(r.items, []) })));
 });
@@ -666,7 +666,7 @@ app.post('/api/pharmacy/orders/:id/dispense', auth(['pharmacy']), (req, res) => 
   audit(req.user.id, 'dispense', 'pharmacy_order', o.id);
   res.json({ invoice_id: inv, total, shortages, warnings });
 });
-app.get('/api/pharmacy/inventory', auth(['pharmacy']), (req, res) => {
+app.get('/api/pharmacy/inventory', auth(['pharmacy', 'admin', 'doctor']), (req, res) => {
   const rows = db.prepare(`SELECT b.*, d.name, d.generic, d.barcode, d.price FROM drug_batches b JOIN drugs d ON d.id=b.drug_id ORDER BY b.expiry`).all();
   const soon = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
   const totals = db.prepare('SELECT drug_id, SUM(qty) q, MIN(reorder_level) r FROM drug_batches GROUP BY drug_id').all();

@@ -2007,9 +2007,10 @@ tbody tr:hover{background:#FAFCFF}
 
   function loadPharm(body){ body = body || $('pharmBody');
     Promise.all([api('/api/pharmacy/inventory'), api('/api/pharmacy/orders')]).then(function(a){
-      var inv = a[0]||[], orders = a[1]||[];
+      var inv = (a[0] && a[0].batches) || [], orders = a[1]||[];
       var pending = orders.filter(function(o){ return o.status==='pending'; });
-      var c = deskCard(body,'Pharmacy counter', pending.length + ' prescriptions to dispense · ' + inv.length + ' items in stock.');
+      var low = (a[0] && a[0].low_stock) || [], soon = (a[0] && a[0].near_expiry) || [];
+      var c = deskCard(body,'Pharmacy counter', pending.length + ' prescriptions to dispense · ' + inv.length + ' batches in stock · ' + low.length + ' below reorder · ' + soon.length + ' expiring in 90 days');
       c.appendChild(tbl(['Order','Patient','Status',''], pending.slice(0,30).map(function(o){
         return trow(['#'+o.id, o.patient_name||'—', o.status, btn('Dispense','primary',function(){
           api('/api/pharmacy/orders/'+o.id+'/dispense',{method:'POST',body:{}}).then(function(res){
