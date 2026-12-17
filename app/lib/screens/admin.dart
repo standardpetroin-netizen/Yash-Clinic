@@ -12,13 +12,13 @@ class AdminDashboard extends StatelessWidget {
         final d = m['d'] as Map; final branches = m['b'] as List; final week = (d['week_revenue'] as List); final alerts = d['license_alerts'] as List; final cam = m['cam'] as Map;
         return ListView(padding: const EdgeInsets.all(14), children: [
           GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.6, children: [
-            StatCard('Aaj ka revenue', inr(d['revenue_today']), Icons.currency_rupee, color: const Color(0xFF1E8E3E)), StatCard('Outstanding', inr(d['outstanding']), Icons.pending_actions, color: kAccent),
-            StatCard('Aaj ke patients', '${d['patients_today']}', Icons.groups), StatCard('Queue mein', '${d['waiting']}', Icons.hourglass_bottom, color: const Color(0xFF1A73E8)),
+            StatCard(I18n.t('Revenue today'), inr(d['revenue_today']), Icons.currency_rupee, color: const Color(0xFF1E8E3E)), StatCard('Outstanding', inr(d['outstanding']), Icons.pending_actions, color: kAccent),
+            StatCard(I18n.t('Patients today'), '${d['patients_today']}', Icons.groups), StatCard('Queue mein', '${d['waiting']}', Icons.hourglass_bottom, color: const Color(0xFF1A73E8)),
             StatCard('Lab pending', '${d['pending_lab']}', Icons.biotech, color: const Color(0xFF7B1FA2)), StatCard('Pharmacy pending', '${d['pending_pharmacy']}', Icons.medication, color: const Color(0xFF00897B)),
           ]),
           if ((d['devices_offline'] as int) > 0 || (cam['offline'] as List).isNotEmpty) Card(color: const Color(0xFFFDECEA), child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [const Icon(Icons.error_outline, color: Color(0xFFB3261E)), const SizedBox(width: 10), Expanded(child: Text('${d['devices_offline']} device aur ${(cam['offline'] as List).length} camera offline hai', style: const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w700)))]))),
           if (alerts.isNotEmpty) Card(color: const Color(0xFFFFF4E5), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('License renewal alerts', style: TextStyle(fontWeight: FontWeight.w800)), for (final a in alerts) Text('• ${a['name']}: ${a['license_expiry']}')]))),
-          Section('Pichle 7 din ki collection', [Card(child: Padding(padding: const EdgeInsets.fromLTRB(10, 18, 18, 10), child: SizedBox(height: 170, child: week.isEmpty ? const Empty('Abhi data nahi') : BarChart(BarChartData(
+          Section(I18n.t('Collection over the last 7 days'), [Card(child: Padding(padding: const EdgeInsets.fromLTRB(10, 18, 18, 10), child: SizedBox(height: 170, child: week.isEmpty ? Empty(I18n.t('No data yet')) : BarChart(BarChartData(
             gridData: const FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: FlTitlesData(topTitles: const AxisTitles(), rightTitles: const AxisTitles(), leftTitles: const AxisTitles(), bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, getTitlesWidget: (v, _) => Text(week[v.toInt()]['d'].toString().substring(8), style: const TextStyle(fontSize: 10, color: kMuted))))),
             barGroups: [for (var i = 0; i < week.length; i++) BarChartGroupData(x: i, barRods: [BarChartRodData(toY: (week[i]['s'] as num).toDouble(), color: kBrand, width: 22, borderRadius: BorderRadius.circular(6))])],
           )))))]),
@@ -65,7 +65,7 @@ class _StaffTab extends StatelessWidget {
       const Text('Naya staff member', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), const SizedBox(height: 12),
       TextField(controller: name, decoration: const InputDecoration(labelText: 'Naam')), const SizedBox(height: 10), TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile (login ID)')), const SizedBox(height: 10),
       DropdownButtonFormField<String>(initialValue: role, decoration: const InputDecoration(labelText: 'Role'), items: [for (final r in const ['doctor', 'nurse', 'reception', 'pharmacy', 'lab', 'support']) DropdownMenuItem(value: r, child: Text(r))], onChanged: (v) => set(() => role = v!)), const SizedBox(height: 10),
-      TextField(controller: reg, decoration: const InputDecoration(labelText: 'Council / license no.')), const SizedBox(height: 10), TextField(controller: lic, decoration: const InputDecoration(labelText: 'License expiry (YYYY-MM-DD)')), const SizedBox(height: 10), TextField(controller: salary, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Monthly salary ₹')), const SizedBox(height: 10), TextField(controller: pin, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Biometric terminal PIN', helperText: 'Wahi number jo fingerprint/face terminal par enrol hai')), const SizedBox(height: 14),
+      TextField(controller: reg, decoration: const InputDecoration(labelText: 'Council / license no.')), const SizedBox(height: 10), TextField(controller: lic, decoration: const InputDecoration(labelText: 'License expiry (YYYY-MM-DD)')), const SizedBox(height: 10), TextField(controller: salary, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Monthly salary ₹')), const SizedBox(height: 10), TextField(controller: pin, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Biometric terminal PIN', helperText: I18n.t('The same number enrolled on the fingerprint or face terminal'))), const SizedBox(height: 14),
       FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Add karein (default password: welcome123)')),
     ])))));
     if (ok == true) { try { await Api.post('/api/staff', {'name': name.text, 'phone': phone.text, 'role': role, 'reg_no': reg.text, 'license_expiry': lic.text.isEmpty ? null : lic.text, 'salary': int.tryParse(salary.text) ?? 0, 'biometric_pin': pin.text.isEmpty ? null : pin.text}); reload(); } on ApiError catch (e) { if (context.mounted) toast(context, e.message, error: true); } }
@@ -85,8 +85,8 @@ class _AttendanceTab extends StatelessWidget {
   const _AttendanceTab();
   @override
   Widget build(BuildContext context) => Loader<List>(load: () async => List.from(await Api.get('/api/attendance', {'date': todayStr()})), builder: (c, l, r) => ListView(padding: const EdgeInsets.all(14), children: [
-        const Text('Aaj ki attendance (biometric + geo-fenced app)', style: TextStyle(fontWeight: FontWeight.w800)),
-        if (l.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Empty('Aaj abhi kisi ne punch nahi kiya', icon: Icons.fingerprint)),
+        Text(I18n.t('Attendance today (biometric + geo-fenced app)'), style: TextStyle(fontWeight: FontWeight.w800)),
+        if (l.isEmpty) Padding(padding: EdgeInsets.all(40), child: Empty(I18n.t('Nobody has punched in yet today'), icon: Icons.fingerprint)),
         for (final a in l) Card(child: ListTile(leading: Icon(a['source'] == 'biometric' ? Icons.fingerprint : Icons.location_on, color: kBrand), title: Text(a['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${a['role']} • via ${a['source']}'), trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [Text('In ${a['check_in']}'), Text(a['check_out'] != null ? 'Out ${a['check_out']}' : 'on duty', style: const TextStyle(color: kMuted, fontSize: 12))]))),
       ]));
 }
@@ -181,7 +181,7 @@ class _CctvScreenState extends State<CctvScreen> {
       showDialog(context: context, builder: (ctx) => Dialog(child: Padding(padding: const EdgeInsets.all(16), child: Column(mainAxisSize: MainAxisSize.min, children: [
         Container(height: 190, decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(12)), alignment: Alignment.center, child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.videocam, color: Colors.white54, size: 44), const SizedBox(height: 6), Text(c['name'], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), const Text('● LIVE (WebRTC relay)', style: TextStyle(color: Color(0xFF43E0A0), fontSize: 12))])),
         const SizedBox(height: 10), Text(r['note'] ?? '', style: const TextStyle(fontSize: 12, color: kMuted)), Text('Relay: ${r['webrtc_whep']}', style: const TextStyle(fontSize: 11, fontFamily: 'monospace')),
-        const SizedBox(height: 6), const Text('Ye view audit log mein record ho gaya.', style: TextStyle(fontSize: 12)),
+        const SizedBox(height: 6), Text(I18n.t('This view is recorded in the audit log.'), style: TextStyle(fontSize: 12)),
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
       ]))));
       key.currentState?.reload();
@@ -193,7 +193,7 @@ class _CctvScreenState extends State<CctvScreen> {
         return ListView(padding: const EdgeInsets.all(14), children: [
           if (health != null) Row(children: [Expanded(child: StatCard('Cameras online', '${health['online']} / ${health['total']}', Icons.videocam, color: const Color(0xFF1E8E3E))), const SizedBox(width: 10), Expanded(child: StatCard('NVR disk', '${(health['nvr'] as List).first['disk_used_pct']}%', Icons.storage, color: kAccent))]),
           GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.25, children: [
-            for (final cam in cams) InkWell(onTap: cam['masked'] == true || cam['status'] == 'offline' ? () => toast(context, cam['masked'] == true ? 'Privacy zone: is camera ka feed masked hai' : 'Camera offline hai', error: true) : () => _open(Map.from(cam)), borderRadius: BorderRadius.circular(16), child: Container(
+            for (final cam in cams) InkWell(onTap: cam['masked'] == true || cam['status'] == 'offline' ? () => toast(context, cam['masked'] == true ? I18n.t('Privacy zone: this camera feed is masked') : 'Camera offline hai', error: true) : () => _open(Map.from(cam)), borderRadius: BorderRadius.circular(16), child: Container(
               decoration: BoxDecoration(color: const Color(0xFF0A2350), borderRadius: BorderRadius.circular(16)), padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [Icon(cam['masked'] == true ? Icons.visibility_off : Icons.videocam, color: Colors.white54, size: 18), const Spacer(), Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: cam['status'] == 'offline' ? const Color(0xFFB3261E) : cam['masked'] == true ? kAccent : const Color(0xFF43E0A0)))]),

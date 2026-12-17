@@ -49,7 +49,7 @@ class _PatientHomeState extends State<PatientHome> {
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = 1; i <= 5; i++) IconButton(onPressed: () => set(() => rating = i), icon: Icon(i <= rating ? Icons.star : Icons.star_border, color: kAccent, size: 32))]),
       TextField(controller: comment, decoration: const InputDecoration(labelText: 'Comment (optional)')),
     ]), actions: [FilledButton(onPressed: () async {
-      try { final r = await Api.post('/api/reviews', {'rating': rating, 'comment': comment.text, 'patient_id': a['patient_id']}); if (ctx.mounted) Navigator.pop(ctx); if (r['google_url'] != null) { await launchUrl(Uri.parse(r['google_url']), mode: LaunchMode.externalApplication); } else if (c.mounted) { toast(c, 'Feedback ke liye shukriya: hum sudhar karenge'); } } on ApiError catch (e) { if (ctx.mounted) toast(ctx, e.message, error: true); }
+      try { final r = await Api.post('/api/reviews', {'rating': rating, 'comment': comment.text, 'patient_id': a['patient_id']}); if (ctx.mounted) Navigator.pop(ctx); if (r['google_url'] != null) { await launchUrl(Uri.parse(r['google_url']), mode: LaunchMode.externalApplication); } else if (c.mounted) { toast(c, I18n.t('Thank you for the feedback: we will improve')); } } on ApiError catch (e) { if (ctx.mounted) toast(ctx, e.message, error: true); }
     }, child: const Text('Submit'))])));
   }
 }
@@ -86,7 +86,7 @@ class BookScreen extends StatelessWidget {
   Widget build(BuildContext context) => Loader<List>(load: _family, builder: (c, fam, r) => ListView(padding: const EdgeInsets.all(14), children: [
         const Text('Kiske liye appointment?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const Text('Aapke number par jude saare family members', style: TextStyle(color: kMuted)), const SizedBox(height: 8),
-        if (fam.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Empty('Pehle clinic reception par ek baar registration karwayein, phir yahan se book kar sakte hain.', icon: Icons.person_add_alt)),
+        if (fam.isEmpty) Padding(padding: EdgeInsets.all(30), child: Empty(I18n.t('Register once at the clinic reception, then you can book from here.'), icon: Icons.person_add_alt)),
         for (final p in fam) Card(child: ListTile(leading: CircleAvatar(backgroundColor: kBrand.withValues(alpha: .12), child: Text(p['name'][0], style: const TextStyle(color: kBrand, fontWeight: FontWeight.w800))), title: Text(p['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${p['uhid']} • ${p['age'] ?? '-'}y'), trailing: const Icon(Icons.arrow_forward_ios, size: 16), onTap: () => sheet(c, (x) => BookingSheet(patient: Map.from(p), selfService: true), full: true))),
       ]));
 }
@@ -118,7 +118,7 @@ class PatientBills extends StatelessWidget {
         content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (!launched) ...[QrImageView(data: q['upi_uri'], size: 190), const SizedBox(height: 6), Text(I18n.t('Scan with any UPI app.'), style: TextStyle(fontSize: 12, color: kMuted))],
           const SizedBox(height: 10),
-          const Text('Payment ke baad UPI app mein dikhne wala reference (UTR) yahan daalein. Reception verify karke bill paid kar degi.', style: TextStyle(fontSize: 12.5)),
+          Text(I18n.t('Enter the reference (UTR) shown in your UPI app after payment. Reception will verify it and mark the bill paid.'), style: TextStyle(fontSize: 12.5)),
           const SizedBox(height: 8),
           TextField(controller: utr, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'UPI reference / UTR')),
         ])),
@@ -143,7 +143,7 @@ class PatientBills extends StatelessWidget {
             Expanded(child: StatCard('Ab tak diya', inr(b['paid']), Icons.check_circle_outline, color: const Color(0xFF1E8E3E))),
           ]),
           const Section('Aapke bills', []),
-          if (bills.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Empty('Abhi koi bill nahi', icon: Icons.receipt_long)),
+          if (bills.isEmpty) Padding(padding: EdgeInsets.all(30), child: Empty(I18n.t('No bills yet'), icon: Icons.receipt_long)),
           for (final i in bills) Card(child: Theme(data: Theme.of(c).copyWith(dividerColor: Colors.transparent), child: ExpansionTile(
             leading: Icon(i['status'] == 'paid' ? Icons.check_circle : Icons.receipt_long, color: i['status'] == 'paid' ? const Color(0xFF1E8E3E) : kBrand),
             title: Text('${i['kind'] == 'opd' ? 'Consultation' : i['kind'] == 'lab' ? 'Lab tests' : i['kind'] == 'pharmacy' ? 'Pharmacy' : '${i['kind']}'} • ${inr(i['total'])}', style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -158,7 +158,7 @@ class PatientBills extends StatelessWidget {
               if (i['status'] != 'paid') ...[
                 Row(children: [const Expanded(child: Text('Baaki')), Text(inr((i['total'] as num) - (i['paid'] as num)), style: const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w800))]),
                 const SizedBox(height: 10),
-                SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: () => _pay(c, i, r), icon: const Icon(Icons.qr_code_2), label: const Text('UPI se pay karein'))),
+                SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: () => _pay(c, i, r), icon: const Icon(Icons.qr_code_2), label: Text(I18n.t('Pay with UPI')))),
               ],
             ],
           ))),

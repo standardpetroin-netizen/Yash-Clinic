@@ -46,7 +46,7 @@ class _DoctorHomeState extends State<DoctorHome> {
             if (waiting.isNotEmpty) Text('Agla: #${waiting.first['token']} ${waiting.first['patient_name']}', style: const TextStyle(color: Colors.white70)),
             SizedBox(height: 14), FilledButton.icon(onPressed: busy || waiting.isEmpty ? null : _callNext, style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: kBrand, minimumSize: Size(double.infinity, 54)), icon: Icon(Icons.campaign), label: Text(I18n.t('Call next patient'))),
           ]))),
-          Section('Queue (priority ke hisaab se)', [
+          Section(I18n.t('Queue (by priority)'), [
             if (waiting.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Empty('Koi waiting patient nahi', icon: Icons.event_available))),
             for (final a in waiting) Card(child: ListTile(
               leading: CircleAvatar(backgroundColor: kBrand.withValues(alpha: .1), child: Text('${a['position']}', style: const TextStyle(color: kBrand, fontWeight: FontWeight.w900))),
@@ -112,7 +112,7 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
         final go = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
           icon: const Icon(Icons.warning_amber_rounded, color: Color(0xFFB3261E), size: 40), title: const Text('Clinical alert'),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [for (final a in alerts) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('• ${a['message']}', style: const TextStyle(fontWeight: FontWeight.w600)))]),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(I18n.t('Change medicine'))), TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Phir bhi likhein', style: TextStyle(color: Color(0xFFB3261E))))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(I18n.t('Change medicine'))), TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(I18n.t('Write anyway'), style: TextStyle(color: Color(0xFFB3261E))))],
         ));
         if (go == true) { await _complete(override: true); return; }
         tab.animateTo(2);
@@ -153,7 +153,7 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
         const SizedBox(height: 10),
         if (template == 'pediatric') Card(color: const Color(0xFFFFF8E1), child: Padding(padding: const EdgeInsets.all(12), child: Text(_pedHint(), style: const TextStyle(fontSize: 13)))),
         if (template == 'dental') const OdontogramCard(),
-        for (final f in templates[template]!) Padding(padding: const EdgeInsets.only(bottom: 10), child: TextFormField(initialValue: exam['$template.$f'] ?? '', onChanged: (v) => exam['$template.$f'] = v, maxLines: 2, decoration: InputDecoration(labelText: f, suffixIcon: IconButton(icon: const Icon(Icons.mic_none), tooltip: 'Voice-to-text: keyboard ka mic use karein', onPressed: () => toast(context, 'Keyboard ke mic button se bolkar likhein')) ))),
+        for (final f in templates[template]!) Padding(padding: const EdgeInsets.only(bottom: 10), child: TextFormField(initialValue: exam['$template.$f'] ?? '', onChanged: (v) => exam['$template.$f'] = v, maxLines: 2, decoration: InputDecoration(labelText: f, suffixIcon: IconButton(icon: const Icon(Icons.mic_none), tooltip: I18n.t('Voice to text: use the keyboard mic'), onPressed: () => toast(context, I18n.t('Use the keyboard mic button and speak'))) ))),
         TextField(controller: notes, maxLines: 4, decoration: InputDecoration(labelText: I18n.t('Clinical notes'), alignLabelWithHint: true)),
       ]);
   String _pedHint() {
@@ -167,7 +167,7 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
         if (alerts.isNotEmpty) for (final a in alerts) Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: a['severity'] == 'critical' ? const Color(0xFFFDECEA) : const Color(0xFFFFF4E5), borderRadius: BorderRadius.circular(10), border: Border.all(color: a['severity'] == 'critical' ? const Color(0xFFB3261E) : kAccent)), child: Row(children: [Icon(Icons.warning_amber_rounded, color: a['severity'] == 'critical' ? const Color(0xFFB3261E) : kAccent), const SizedBox(width: 8), Expanded(child: Text(a['message'], style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)))])),
         FilledButton.tonalIcon(onPressed: () async { final d = await sheet<Map>(context, (c) => const DrugPicker(), full: true); if (d != null) { setState(() => rx.add({'drug_id': d['id'], 'name': d['name'], 'generic': d['generic'], 'strength': d['strength'], 'dosage': '1-0-1', 'days': 5, 'timing': 'after food'})); _checkCdss(); } }, icon: const Icon(Icons.add), label: Text(I18n.t('Add medicine'))),
         const SizedBox(height: 8),
-        if (rx.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Empty('Abhi koi dawai nahi', icon: Icons.medication_outlined)),
+        if (rx.isEmpty) Padding(padding: EdgeInsets.all(30), child: Empty(I18n.t('No medicines yet'), icon: Icons.medication_outlined)),
         for (var i = 0; i < rx.length; i++) Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [Expanded(child: Text('${rx[i]['name']} ${rx[i]['strength'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))), IconButton(icon: const Icon(Icons.close), onPressed: () { setState(() => rx.removeAt(i)); _checkCdss(); })]),
           Text(rx[i]['generic'] ?? '', style: const TextStyle(color: kMuted, fontSize: 12)), const SizedBox(height: 8),
@@ -214,7 +214,7 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
           if (((timeline?['documents'] as List?) ?? []).isEmpty) const Text('ECG / imaging / external reports yahan dikhenge', style: TextStyle(color: kMuted)),
         ]),
         const SizedBox(height: 8),
-        OutlinedButton.icon(onPressed: () async { try { await Api.post('/api/devices/simulate', {'kind': 'ecg', 'uhid': (timeline!['patient'] as Map)['uhid']}); await _init(); if (mounted) toast(context, 'ECG machine se capture hua aur visit se link ho gaya'); } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); } }, icon: const Icon(Icons.monitor_heart), label: const Text('ECG capture (device test)')),
+        OutlinedButton.icon(onPressed: () async { try { await Api.post('/api/devices/simulate', {'kind': 'ecg', 'uhid': (timeline!['patient'] as Map)['uhid']}); await _init(); if (mounted) toast(context, I18n.t('Captured from the ECG machine and linked to this visit')); } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); } }, icon: const Icon(Icons.monitor_heart), label: const Text('ECG capture (device test)')),
       ]);
 }
 

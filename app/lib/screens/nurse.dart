@@ -25,9 +25,9 @@ class _NurseHomeState extends State<NurseHome> {
         final todo = all.where((a) => a['status'] == 'waiting' || a['status'] == 'booked').toList();
         final done = all.where((a) => a['status'] == 'triaged').toList();
         return ListView(padding: const EdgeInsets.all(14), children: [
-          Row(children: [Expanded(child: StatCard('Triage baaki', '${todo.length}', Icons.pending_actions, color: kAccent)), const SizedBox(width: 10), Expanded(child: StatCard('Triage ho gayi', '${done.length}', Icons.fact_check, color: const Color(0xFF1E8E3E)))]),
-          Section('Triage ke liye patients', [
-            if (todo.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Empty('Koi patient triage ke liye nahi.', icon: Icons.verified))),
+          Row(children: [Expanded(child: StatCard('Triage baaki', '${todo.length}', Icons.pending_actions, color: kAccent)), const SizedBox(width: 10), Expanded(child: StatCard(I18n.t('Triaged'), '${done.length}', Icons.fact_check, color: const Color(0xFF1E8E3E)))]),
+          Section(I18n.t('Patients for triage'), [
+            if (todo.isEmpty) Card(child: Padding(padding: EdgeInsets.all(20), child: Empty(I18n.t('No patients waiting for triage.'), icon: Icons.verified))),
             for (final a in todo) Card(child: ListTile(
               leading: CircleAvatar(backgroundColor: kBrand.withValues(alpha: .1), child: Text('#${a['token']}', style: const TextStyle(color: kBrand, fontWeight: FontWeight.w900, fontSize: 13))),
               title: Row(children: [Flexible(child: Text(a['patient_name'], style: const TextStyle(fontWeight: FontWeight.w800))), const SizedBox(width: 6), Priority(a['priority'])]),
@@ -109,7 +109,7 @@ class _TriageFormState extends State<TriageForm> {
         if ((patient?['allergies_list'] as List?)?.isNotEmpty == true) Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: const Color(0xFFFDECEA), borderRadius: BorderRadius.circular(10)), child: Row(children: [const Icon(Icons.warning_amber_rounded, color: Color(0xFFB3261E)), const SizedBox(width: 8), Expanded(child: Text('Known allergy: ${(patient!['allergies_list'] as List).join(', ')}', style: const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w700)))])),
         Card(color: const Color(0xFFEAF2FF), child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
           Icon(Icons.bluetooth_searching, color: deviceHits > 0 ? const Color(0xFF1E8E3E) : kBrand), const SizedBox(width: 10),
-          Expanded(child: Text(deviceHits > 0 ? 'Devices se live reading aa rahi hai: fields auto-fill ho gaye' : 'BP cuff / SpO2 / thermometer / scale se measure karein: reading apne aap bhar jayegi', style: const TextStyle(fontSize: 13))),
+          Expanded(child: Text(deviceHits > 0 ? I18n.t('Live reading arriving from the devices: the fields filled automatically') : I18n.t('Measure with the BP cuff, SpO2, thermometer or scale: the reading fills in by itself'), style: const TextStyle(fontSize: 13))),
           TextButton(onPressed: _simulate, child: const Text('Test')),
         ]))),
         const Text('Vitals', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)), const SizedBox(height: 8),

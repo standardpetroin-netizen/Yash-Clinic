@@ -31,7 +31,7 @@ class _PatientSearchScreenState extends State<PatientSearchScreen> {
         child: Column(children: [
           TextField(controller: q, onChanged: _search, autofocus: widget.onPick != null, decoration: InputDecoration(hintText: I18n.t('Search by mobile / UHID / name'), prefixIcon: const Icon(Icons.search), suffixIcon: busy ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))) : null)),
           const SizedBox(height: 8),
-          Expanded(child: results.isEmpty ? Empty(q.text.length < 3 ? 'Kam se kam 3 akshar type karein' : 'Koi patient nahi mila', icon: Icons.person_search) : ListView.builder(
+          Expanded(child: results.isEmpty ? Empty(q.text.length < 3 ? I18n.t('Type at least 3 letters') : 'Koi patient nahi mila', icon: Icons.person_search) : ListView.builder(
             itemCount: results.length,
             itemBuilder: (_, i) {
               final p = results[i];
@@ -128,7 +128,7 @@ class _VitalsChartState extends State<VitalsChart> {
     return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
       Wrap(spacing: 6, children: [for (final m in const {'bp_sys': 'BP', 'pulse': 'Pulse', 'spo2': 'SpO2', 'weight': 'Weight', 'temp': 'Temp'}.entries) ChoiceChip(label: Text(m.value), selected: metric == m.key, onSelected: (_) => setState(() => metric = m.key))]),
       const SizedBox(height: 14),
-      SizedBox(height: 160, child: data.length < 2 ? const Empty('Trend ke liye 2+ readings chahiye') : LineChart(LineChartData(
+      SizedBox(height: 160, child: data.length < 2 ? Empty(I18n.t('Two or more readings are needed for a trend')) : LineChart(LineChartData(
         gridData: FlGridData(show: true, drawVerticalLine: false, getDrawingHorizontalLine: (_) => FlLine(color: const Color(0xFFE2E9F7), strokeWidth: 1)),
         borderData: FlBorderData(show: false), titlesData: const FlTitlesData(topTitles: AxisTitles(), rightTitles: AxisTitles(), bottomTitles: AxisTitles()),
         lineBarsData: [
@@ -185,7 +185,7 @@ class LabCard extends StatelessWidget {
     final res = (o['results'] as List?) ?? [];
     return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [Expanded(child: Text(o['test_name'], style: const TextStyle(fontWeight: FontWeight.w800))), Pill(o['status'])]),
-      if (res.isEmpty) const Padding(padding: EdgeInsets.only(top: 6), child: Text('Result ka intezaar hai', style: TextStyle(color: kMuted))),
+      if (res.isEmpty) Padding(padding: EdgeInsets.only(top: 6), child: Text(I18n.t('Waiting for the result'), style: TextStyle(color: kMuted))),
       for (final r in res) Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [
         Expanded(child: Text(r['name'])),
         Text('${r['value']} ${r['unit'] ?? ''}', style: TextStyle(fontWeight: FontWeight.w800, color: r['flag'] == 'H' || r['flag'] == 'L' ? const Color(0xFFB3261E) : kInk)),
@@ -264,7 +264,7 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
     try {
       var perm = await Geolocator.checkPermission();
       if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
-      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) { throw ApiError('Location permission chahiye geo-fenced attendance ke liye'); }
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) { throw ApiError(I18n.t('Location permission is needed for geo-fenced attendance')); }
       final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));
       final r = await Api.post('/api/attendance/punch', {'lat': pos.latitude, 'lng': pos.longitude});
       if (mounted) toast(context, r['action'] == 'check_in' ? 'Check-in ho gaya ${r['time']}' : 'Check-out ho gaya ${r['time']}');
@@ -292,9 +292,9 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
             Row(children: [const Icon(Icons.location_on, color: kBrand), const SizedBox(width: 8), const Expanded(child: Text('Geo-fenced attendance', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)))]),
             const SizedBox(height: 10),
-            Text(a == null ? 'Aaj abhi tak check-in nahi' : 'In: ${a['check_in']}${a['check_out'] != null ? '   Out: ${a['check_out']}' : ''}  (${a['source']})', style: const TextStyle(color: kMuted)),
+            Text(a == null ? I18n.t('No check-ins yet today') : 'In: ${a['check_in']}${a['check_out'] != null ? '   Out: ${a['check_out']}' : ''}  (${a['source']})', style: const TextStyle(color: kMuted)),
             const SizedBox(height: 12),
-            FilledButton.icon(onPressed: busy || (a != null && a['check_out'] != null) ? null : _punch, icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.fingerprint), label: Text(a == null ? I18n.t('Check-in') : a['check_out'] != null ? 'Aaj ka kaam poora' : 'Check-out'), style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 52))),
+            FilledButton.icon(onPressed: busy || (a != null && a['check_out'] != null) ? null : _punch, icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.fingerprint), label: Text(a == null ? I18n.t('Check-in') : a['check_out'] != null ? I18n.t('Work for today is done') : 'Check-out'), style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 52))),
           ]))),
           Section('Meri duty roster', [if (myShifts.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('Is hafte koi shift assign nahi', style: TextStyle(color: kMuted)))), for (final s in myShifts) Card(child: ListTile(dense: true, leading: Icon(s['shift'] == 'morning' ? Icons.wb_sunny_outlined : Icons.nights_stay_outlined, color: kAccent), title: Text(s['date']), trailing: Pill(s['shift'], color: kBrand)))]),
           Section('Tasks & checklists', [

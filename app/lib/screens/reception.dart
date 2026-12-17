@@ -42,7 +42,7 @@ class _ReceptionHomeState extends State<ReceptionHome> {
           final appts = (d['appts'] as List).where((a) => a['status'] != 'cancelled').toList(); final dash = d['dash'] as Map;
           return ListView(padding: const EdgeInsets.fromLTRB(14, 10, 14, 90), children: [
             GridView.count(crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.05, children: [
-              StatCard('Aaj ke patients', '${dash['patients_today']}', Icons.groups), StatCard('Queue mein', '${dash['waiting']}', Icons.hourglass_bottom, color: kAccent), StatCard('Ho chuke', '${dash['completed']}', Icons.check_circle, color: const Color(0xFF1E8E3E)),
+              StatCard(I18n.t('Patients today'), '${dash['patients_today']}', Icons.groups), StatCard('Queue mein', '${dash['waiting']}', Icons.hourglass_bottom, color: kAccent), StatCard('Ho chuke', '${dash['completed']}', Icons.check_circle, color: const Color(0xFF1E8E3E)),
             ]),
             const SizedBox(height: 10),
             Row(children: [
@@ -50,7 +50,7 @@ class _ReceptionHomeState extends State<ReceptionHome> {
               const SizedBox(width: 10),
               Expanded(child: OutlinedButton.icon(onPressed: () => sheet(context, (c) => const WalletSheet(), full: true), icon: const Icon(Icons.account_balance_wallet_outlined), label: const Text('Wallet'))),
             ]),
-            Section('Aaj ki queue', [
+            Section(I18n.t('Queue today'), [
               if (appts.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Empty('Aaj abhi koi appointment nahi.\nt("New patient") se shuru karein.', icon: Icons.event_busy))),
               for (final a in appts) ApptTile(a: a, onChanged: reload),
             ]),
@@ -118,9 +118,9 @@ class _RegisterPatientSheetState extends State<RegisterPatientSheet> {
         body: ListView(padding: const EdgeInsets.all(18), children: [
           TextField(controller: phone, keyboardType: TextInputType.phone, maxLength: 10, autofocus: true, onChanged: _lookup, decoration: const InputDecoration(labelText: 'Mobile number *', prefixIcon: Icon(Icons.phone), counterText: '', helperText: '10 digit dalte hi purane patient dikh jayenge')),
           if (existing.isNotEmpty) Card(color: const Color(0xFFE8F6EE), child: Padding(padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Is number par pehle se registered:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+            Text(I18n.t('Already registered on this number:'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
             for (final p in existing) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: const Icon(Icons.person, color: Color(0xFF1E8E3E)), title: Text('${p['name']} (${p['uhid']})'), subtitle: Text('${p['age'] ?? '-'}y ${p['gender'] ?? ''}'), trailing: TextButton(onPressed: () => Navigator.pop(context, p), child: const Text('Yahi hai'))),
-            const Text('Ye naya family member hai to neeche details bharein.', style: TextStyle(fontSize: 12, color: kMuted)),
+            Text(I18n.t('If this is a new family member, fill the details below.'), style: TextStyle(fontSize: 12, color: kMuted)),
           ]))),
           const SizedBox(height: 12),
           TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Poora naam *', prefixIcon: Icon(Icons.person))),
@@ -210,7 +210,7 @@ class PatientToolsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.all(18), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(patient['name'], style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), Text('${patient['uhid']} • ${patient['phone']}', style: const TextStyle(color: kMuted)), const SizedBox(height: 14),
-        ListTile(leading: const Icon(Icons.verified_user, color: kBrand), title: const Text('ABHA link / verify'), subtitle: Text(patient['abha_id'] ?? 'Abhi link nahi'), onTap: () => sheet(context, (c) => AbhaSheet(patient: patient))),
+        ListTile(leading: const Icon(Icons.verified_user, color: kBrand), title: const Text('ABHA link / verify'), subtitle: Text(patient['abha_id'] ?? I18n.t('Not linked yet')), onTap: () => sheet(context, (c) => AbhaSheet(patient: patient))),
         ListTile(leading: const Icon(Icons.draw, color: kBrand), title: const Text('Digital consent signature'), subtitle: Text(patient['consent_signed'] == 1 ? 'Signed' : 'Pending'), onTap: () => sheet(context, (c) => ConsentSheet(patient: patient), full: true)),
         ListTile(leading: const Icon(Icons.family_restroom, color: kBrand), title: Text(I18n.t('Family members')), onTap: () => sheet(context, (c) => FamilySheet(patient: patient))),
         ListTile(leading: const Icon(Icons.timeline, color: kBrand), title: const Text('Patient 360° timeline'), onTap: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => PatientTimeline(patientId: patient['id']))); }),
@@ -274,7 +274,7 @@ class FamilySheet extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(height: 360, child: Loader<List>(load: () async => List.from(await Api.get('/api/patients/${patient['id']}/family')), builder: (c, l, r) => ListView(padding: const EdgeInsets.all(16), children: [
         Text(I18n.t('Same mobile, family members'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)), const SizedBox(height: 8),
         for (final m in l) Card(child: ListTile(leading: const Icon(Icons.person), title: Text(m['name']), subtitle: Text('${m['uhid']} • ${m['age'] ?? '-'}y ${m['gender'] ?? ''}'))),
-        const Text('Naya member add karne ke liye isi mobile number se registration karein.', style: TextStyle(color: kMuted, fontSize: 12)),
+        Text(I18n.t('To add a new member, register with this same mobile number.'), style: TextStyle(color: kMuted, fontSize: 12)),
       ])));
 }
 
@@ -294,7 +294,7 @@ class _WalletSheetState extends State<WalletSheet> {
           Text(p!['name'], style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)), Text(p!['uhid'], style: const TextStyle(color: kMuted)),
           const SizedBox(height: 16), Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: kBrand, borderRadius: BorderRadius.circular(18)), child: Column(children: [const Text('Balance', style: TextStyle(color: Colors.white70)), Text(inr(bal), style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900))])),
           const SizedBox(height: 16), TextField(controller: amt, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Top-up amount (₹)')),
-          const SizedBox(height: 12), FilledButton(onPressed: () async { final v = double.tryParse(amt.text); if (v == null || v <= 0) { toast(context, 'Sahi amount dalein', error: true); return; } await Api.post('/api/wallet/${p!['id']}/topup', {'amount': v}); amt.clear(); await _pick(p!); if (context.mounted) toast(context, 'Wallet top-up ho gaya'); }, child: const Text('Add money')),
+          const SizedBox(height: 12), FilledButton(onPressed: () async { final v = double.tryParse(amt.text); if (v == null || v <= 0) { toast(context, 'Sahi amount dalein', error: true); return; } await Api.post('/api/wallet/${p!['id']}/topup', {'amount': v}); amt.clear(); await _pick(p!); if (context.mounted) toast(context, I18n.t('Wallet topped up')); }, child: const Text('Add money')),
         ])),
       );
 }
@@ -315,7 +315,7 @@ class _BillingScreenState extends State<BillingScreen> {
         return ListView(padding: const EdgeInsets.all(14), children: [
           if (claims.isNotEmpty) Card(color: const Color(0xFFFFF4E5), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [const Icon(Icons.qr_code_scanner, color: Color(0xFFE37400)), const SizedBox(width: 8), Text('${claims.length} UPI payment verify karni hai', style: const TextStyle(fontWeight: FontWeight.w800))]),
-            const Text('Patient ne bataya ki usne pay kiya. Bank app mein UTR match karke confirm karein.', style: TextStyle(fontSize: 12, color: kMuted)),
+            Text(I18n.t('The patient says they paid. Match the UTR in the bank app before confirming.'), style: TextStyle(fontSize: 12, color: kMuted)),
             for (final cl in claims) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${cl['patient_name']} • ${inr(cl['amount'])}', style: const TextStyle(fontWeight: FontWeight.w700)), Text('Bill #${cl['invoice_id']} • UTR ${cl['utr']}', style: const TextStyle(fontSize: 12, color: kMuted))])),
               IconButton(tooltip: 'Reject', onPressed: () async { await Api.post('/api/upi-claims/${cl['id']}/decide', {'approve': false}); reload(); }, icon: const Icon(Icons.close, color: Color(0xFFB3261E))),
@@ -323,17 +323,17 @@ class _BillingScreenState extends State<BillingScreen> {
             ])),
           ]))),
           Card(color: kBrand, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Aaj ka collection', style: TextStyle(color: Colors.white70)), Text(inr(rec['collected']), style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900)),
+            Text(I18n.t('Collected today'), style: TextStyle(color: Colors.white70)), Text(inr(rec['collected']), style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900)),
             Text('Billed ${inr(rec['billed'])} • Baaki ${inr(rec['outstanding'])} • ${rec['invoices']} bills', style: const TextStyle(color: Colors.white70, fontSize: 12)),
             if (modes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(spacing: 8, children: [for (final e in modes.entries) Chip(label: Text('${e.key}: ${inr(e.value)}'), backgroundColor: Colors.white, visualDensity: VisualDensity.compact)])),
           ]))),
           Row(children: [
-            Expanded(child: OutlinedButton.icon(onPressed: () async { try { await Api.post('/api/billing/close-shift', {}); if (c.mounted) toast(c, 'Shift close ho gayi'); reload(); } on ApiError catch (e) { if (c.mounted) toast(c, e.message, error: true); } }, icon: const Icon(Icons.lock_clock), label: Text(rec['closed'] == true ? 'Shift closed' : 'Close shift'))),
+            Expanded(child: OutlinedButton.icon(onPressed: () async { try { await Api.post('/api/billing/close-shift', {}); if (c.mounted) toast(c, I18n.t('Shift closed')); reload(); } on ApiError catch (e) { if (c.mounted) toast(c, e.message, error: true); } }, icon: const Icon(Icons.lock_clock), label: Text(rec['closed'] == true ? 'Shift closed' : 'Close shift'))),
             const SizedBox(width: 10),
             Expanded(child: OutlinedButton.icon(onPressed: () => sheet(c, (x) => const ExportSheet()), icon: const Icon(Icons.file_download_outlined), label: const Text('Tally / Excel'))),
           ]),
-          Section('Aaj ke bills', [
-            if (inv.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Empty('Abhi koi bill nahi', icon: Icons.receipt_long))),
+          Section(I18n.t('Bills today'), [
+            if (inv.isEmpty) Card(child: Padding(padding: EdgeInsets.all(20), child: Empty(I18n.t('No bills yet'), icon: Icons.receipt_long))),
             for (final i in inv) Card(child: ListTile(
               onTap: () async { await sheet(c, (x) => InvoiceSheet(id: i['id']), full: true); reload(); },
               leading: CircleAvatar(backgroundColor: kBrand.withValues(alpha: .1), child: Icon(i['kind'] == 'pharmacy' ? Icons.medication : Icons.receipt, color: kBrand, size: 20)),
@@ -395,9 +395,9 @@ class _InvoiceSheetState extends State<InvoiceSheet> {
             if (due > 0.5) ...[
               const SizedBox(height: 14),
               Wrap(spacing: 8, children: [for (final m in const ['cash', 'upi', 'card', 'wallet']) ChoiceChip(label: Text(m.toUpperCase()), selected: mode == m, onSelected: (_) => setState(() { mode = m; if (amt.text.isEmpty) amt.text = due.toStringAsFixed(2); }))]),
-              if (mode == 'upi') FutureBuilder(future: Api.get('/api/upi-qr/${i['id']}'), builder: (c, s) => s.hasData ? Center(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [QrImageView(data: (s.data as Map)['upi_uri'], size: 170), const Text('Scan karke UPI se pay karein', style: TextStyle(fontSize: 12, color: kMuted))]))) : const SizedBox()),
+              if (mode == 'upi') FutureBuilder(future: Api.get('/api/upi-qr/${i['id']}'), builder: (c, s) => s.hasData ? Center(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [QrImageView(data: (s.data as Map)['upi_uri'], size: 170), Text(I18n.t('Scan and pay with UPI'), style: TextStyle(fontSize: 12, color: kMuted))]))) : const SizedBox()),
               const SizedBox(height: 8),
-              Row(children: [Expanded(child: TextField(controller: amt, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Amount (split ke liye kam dalein)', hintText: due.toStringAsFixed(2)))), if (mode != 'cash') ...[const SizedBox(width: 10), Expanded(child: TextField(controller: ref, decoration: const InputDecoration(labelText: 'Ref / UTR')))]]),
+              Row(children: [Expanded(child: TextField(controller: amt, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: I18n.t('Amount (enter less to split)'), hintText: due.toStringAsFixed(2)))), if (mode != 'cash') ...[const SizedBox(width: 10), Expanded(child: TextField(controller: ref, decoration: const InputDecoration(labelText: 'Ref / UTR')))]]),
               const SizedBox(height: 12), FilledButton(onPressed: busy ? null : () => _pay(i), child: Text(I18n.t('Take payment'))),
               if (Api.role == 'reception') TextButton(onPressed: () => _discount(i), child: const Text('Discount (OTP)')),
             ],

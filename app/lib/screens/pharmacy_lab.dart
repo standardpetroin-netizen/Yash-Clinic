@@ -127,7 +127,7 @@ class _LabScreenState extends State<LabScreen> {
             if ((o['results'] as List?)?.isNotEmpty == true) ...[const Divider(), for (final r in (o['results'] as List)) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(children: [Expanded(child: Text(r['name'])), Text('${r['value']} ${r['unit']}', style: TextStyle(fontWeight: FontWeight.w800, color: r['flag'] == 'N' ? kInk : const Color(0xFFB3261E))), const SizedBox(width: 6), Pill(r['flag'] == 'H' ? 'HIGH' : r['flag'] == 'L' ? 'LOW' : 'OK', color: r['flag'] == 'N' ? const Color(0xFF1E8E3E) : const Color(0xFFB3261E))]))],
             if (!widget.readOnly && o['status'] == 'ordered') Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(onPressed: () async { await Api.post('/api/lab/orders/${o['id']}/collect'); reload(); }, icon: const Icon(Icons.bloodtype), label: const Text('Sample collected'))),
             if (!widget.readOnly && o['status'] != 'reported') Padding(padding: EdgeInsets.only(top: 8), child: FilledButton.icon(onPressed: () async { final ok = await sheet<bool>(context, (x) => ResultEntry(order: Map.from(o)), full: true); if (ok == true) reload(); }, icon: Icon(Icons.edit_note), label: Text(I18n.t('Fill the result manually')))),
-            if (o['status'] == 'reported') const Padding(padding: EdgeInsets.only(top: 6), child: Text('PDF report WhatsApp par patient ko bhej di gayi', style: TextStyle(fontSize: 11.5, color: kMuted))),
+            if (o['status'] == 'reported') Padding(padding: EdgeInsets.only(top: 6), child: Text(I18n.t('PDF report sent to the patient on WhatsApp'), style: TextStyle(fontSize: 11.5, color: kMuted))),
           ]))),
         ]);
       });
@@ -152,7 +152,7 @@ class _ResultEntryState extends State<ResultEntry> {
         }, child: Text(I18n.t('Finalize report'))))),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           Text('${widget.order['patient_name']} • ${widget.order['barcode']}', style: const TextStyle(color: kMuted)), const SizedBox(height: 12),
-          for (final p in widget.order['params']) Padding(padding: const EdgeInsets.only(bottom: 12), child: TextField(controller: ctl[p['code']], keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: '${p['name']} (${p['low']} - ${p['high']})', suffixText: p['unit'], helperText: 'Range ke bahar hone par H/L flag lagega'))),
+          for (final p in widget.order['params']) Padding(padding: const EdgeInsets.only(bottom: 12), child: TextField(controller: ctl[p['code']], keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: '${p['name']} (${p['low']} - ${p['high']})', suffixText: p['unit'], helperText: I18n.t('Out-of-range values get an H/L flag')))),
         ]),
       );
 }

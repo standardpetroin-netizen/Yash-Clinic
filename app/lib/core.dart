@@ -122,21 +122,21 @@ class Api {
     try {
       final r = await http.get(Uri.parse('$base$path').replace(queryParameters: q), headers: _h).timeout(const Duration(seconds: 20));
       return await _handle(r);
-    } on ApiError { rethrow; } catch (e) { throw ApiError('Server se connect nahi ho paa raha. Internet check karein.'); }
+    } on ApiError { rethrow; } catch (e) { throw ApiError(I18n.t('Cannot reach the server. Check the internet.')); }
   }
 
   static Future<dynamic> post(String path, [Object? body]) async {
     try {
       final r = await http.post(Uri.parse('$base$path'), headers: _h, body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 25));
       return await _handle(r);
-    } on ApiError { rethrow; } catch (e) { throw ApiError('Server se connect nahi ho paa raha. Internet check karein.'); }
+    } on ApiError { rethrow; } catch (e) { throw ApiError(I18n.t('Cannot reach the server. Check the internet.')); }
   }
 
   static Future<dynamic> put(String path, [Object? body]) async {
     try {
       final r = await http.put(Uri.parse('$base$path'), headers: _h, body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 25));
       return await _handle(r);
-    } on ApiError { rethrow; } catch (e) { throw ApiError('Server se connect nahi ho paa raha. Internet check karein.'); }
+    } on ApiError { rethrow; } catch (e) { throw ApiError(I18n.t('Cannot reach the server. Check the internet.')); }
   }
 
   static Future<bool> login(String phone, String password) async {

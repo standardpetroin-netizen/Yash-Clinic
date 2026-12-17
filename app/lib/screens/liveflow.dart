@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../i18n.dart';
 import '../core.dart';
 
 // ======================= Live flow =======================
@@ -33,11 +34,11 @@ class _LiveFlowScreenState extends State<LiveFlowScreen> {
         return ListView(padding: const EdgeInsets.all(14), children: [
           Card(color: stuck.isEmpty ? const Color(0xFFE6F4EA) : const Color(0xFFFDECEA), child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
             Icon(stuck.isEmpty ? Icons.check_circle : Icons.warning_amber_rounded, color: stuck.isEmpty ? const Color(0xFF1E8E3E) : const Color(0xFFB3261E)), const SizedBox(width: 10),
-            Expanded(child: Text(stuck.isEmpty ? 'Sab kuch chal raha hai. Koi patient ya device atka nahi.' : '${stuck.length} cheez dhyaan maangti hai', style: TextStyle(fontWeight: FontWeight.w800, color: stuck.isEmpty ? const Color(0xFF1E8E3E) : const Color(0xFFB3261E)))),
+            Expanded(child: Text(stuck.isEmpty ? I18n.t('Everything is moving. No patient or device is stuck.') : '${stuck.length} cheez dhyaan maangti hai', style: TextStyle(fontWeight: FontWeight.w800, color: stuck.isEmpty ? const Color(0xFF1E8E3E) : const Color(0xFFB3261E)))),
             Text('$live/${devs.length} devices live', style: const TextStyle(fontSize: 12, color: kMuted, fontWeight: FontWeight.w700)),
           ]))),
           const SizedBox(height: 6),
-          const Section('Patient ka safar, abhi', []),
+          Section(I18n.t('The patient journey, right now'), []),
           SizedBox(height: 104, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: stages.length, separatorBuilder: (_, i) => const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Icon(Icons.chevron_right, size: 18, color: kMuted)), itemBuilder: (_, i) {
             final s = stages[i]; final n = (s['n'] as num).toInt(); final hot = n > 0 && s['key'] != 'completed';
             return Container(width: 98, padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: hot ? kBrand.withValues(alpha: .08) : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: hot ? kBrand.withValues(alpha: .45) : const Color(0xFFE3EAF8))),
@@ -51,7 +52,7 @@ class _LiveFlowScreenState extends State<LiveFlowScreen> {
             ])),
           ]),
           if (cams.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('CCTV: ${cams.entries.map((e) => '${e.value} ${e.key}').join(' • ')}', style: const TextStyle(fontSize: 12, color: kMuted, fontWeight: FontWeight.w700)))]),
-          Section('Device feed (jo abhi aaya)', [if (feed.isEmpty) const Empty('Abhi koi device data nahi aaya', icon: Icons.sensors) else for (final f in feed) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(_cat[f['kind']] ?? Icons.bolt, size: 18, color: kBrand), title: Text('${f['device']}${f['patient'] != null ? ' → ${f['patient']}' : ''}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)), subtitle: Text('${f['kind']} • ${f['linked_to'] ?? ''}', style: const TextStyle(fontSize: 11)), trailing: Text('${f['created_at']}'.length >= 16 ? '${f['created_at']}'.substring(11, 16) : '', style: const TextStyle(fontSize: 11, color: kMuted)))]),
+          Section('Device feed (jo abhi aaya)', [if (feed.isEmpty) Empty(I18n.t('No device data yet'), icon: Icons.sensors) else for (final f in feed) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(_cat[f['kind']] ?? Icons.bolt, size: 18, color: kBrand), title: Text('${f['device']}${f['patient'] != null ? ' → ${f['patient']}' : ''}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)), subtitle: Text('${f['kind']} • ${f['linked_to'] ?? ''}', style: const TextStyle(fontSize: 11)), trailing: Text('${f['created_at']}'.length >= 16 ? '${f['created_at']}'.substring(11, 16) : '', style: const TextStyle(fontSize: 11, color: kMuted)))]),
           const SizedBox(height: 40),
         ]);
       });
