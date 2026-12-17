@@ -30,32 +30,133 @@ class _DoctorHomeState extends State<DoctorHome> {
     if (mounted) setState(() => busy = false);
   }
 
+  Future<void> _continue(Map cur) async {
+    try {
+      final qv = await Api.get('/api/patients/${cur['patient_id']}/timeline');
+      final visits = (qv['visits'] as List);
+      final open = visits.firstWhere((v) => v['appointment_id'] == cur['id'], orElse: () => null);
+      if (open != null && mounted) {
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => ConsultScreen(visitId: open['id'], appt: Map.from(cur))));
+        key.currentState?.reload();
+      } else if (mounted) {
+        toast(context, I18n.t('No open visit for this patient'), error: true);
+      }
+    } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
+  }
+
   @override
   Widget build(BuildContext context) => Loader<Map>(key: key, load: _load, builder: (c, q, reload) {
-        final cur = q['current'] as Map?; final waiting = q['waiting'] as List;
-        return ListView(padding: const EdgeInsets.all(14), children: [
-          if (cur != null) Card(color: const Color(0xFFEAF2FF), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(I18n.t('Consultation in progress'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1A73E8), letterSpacing: 1)),
-            const SizedBox(height: 4), Text('#${cur['token']} ${cur['patient_name']}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)), Text('${cur['age'] ?? '-'}y ${cur['gender'] ?? ''} • ${cur['reason'] ?? ''}'),
-            const SizedBox(height: 12), FilledButton.icon(onPressed: () async {
-              final qv = await Api.get('/api/patients/${cur['patient_id']}/timeline'); // ensure reachable
-              final visits = (qv['visits'] as List); final open = visits.firstWhere((v) => v['appointment_id'] == cur['id'], orElse: () => null);
-              if (open != null && c.mounted) { await Navigator.push(c, MaterialPageRoute(builder: (_) => ConsultScreen(visitId: open['id'], appt: Map.from(cur)))); reload(); }
-            }, icon: Icon(Icons.play_arrow), label: Text(I18n.t('Continue consultation'))),
-          ]))) else Card(color: kBrand, child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [
-            Text(waiting.isEmpty ? I18n.t('The queue is empty') : '${waiting.length} patient intezaar mein', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-            if (waiting.isNotEmpty) Text('Agla: #${waiting.first['token']} ${waiting.first['patient_name']}', style: const TextStyle(color: Colors.white70)),
-            SizedBox(height: 14), FilledButton.icon(onPressed: busy || waiting.isEmpty ? null : _callNext, style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: kBrand, minimumSize: Size(double.infinity, 54)), icon: Icon(Icons.campaign), label: Text(I18n.t('Call next patient'))),
-          ]))),
-          Section(I18n.t('Queue (by priority)'), [
-            if (waiting.isEmpty) Card(child: Padding(padding: EdgeInsets.all(20), child: Empty(I18n.t('No patient waiting'), icon: Icons.event_available))),
-            for (final a in waiting) Card(child: ListTile(
-              leading: CircleAvatar(backgroundColor: kBrand.withValues(alpha: .1), child: Text('${a['position']}', style: const TextStyle(color: kBrand, fontWeight: FontWeight.w900))),
-              title: Row(children: [Flexible(child: Text('#${a['token']} ${a['patient_name']}', style: const TextStyle(fontWeight: FontWeight.w800))), const SizedBox(width: 6), Priority(a['priority'])]),
-              subtitle: Text('${a['reason'] ?? ''}\n${a['status'] == 'triaged' ? 'Vitals ready' : 'Triage baaki'} • ~${a['eta_min']} min'), isThreeLine: true,
-              trailing: IconButton(icon: const Icon(Icons.history), onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => PatientTimeline(patientId: a['patient_id'])))),
-            )),
-          ]),
+        final cur = q['current'] as Map?;
+        final waiting = List.from(q['waiting'] ?? []);
+        final seen = (q['done'] as List?)?.length ?? 0;
+        return PageScroll(maxWidth: 1120, children: [
+          PageHead(
+            crumb: I18n.t('Consultation room'),
+            title: '${I18n.t('Good day')}, ${(Api.user!['name'] ?? '').toString().split(' ').first}',
+            sub: '${waiting.length} ${I18n.t('waiting')} • ${seen} ${I18n.t('seen today')}',
+            actions: [
+              OutlinedButton.icon(onPressed: () => key.currentState?.reload(), icon: const Icon(Icons.refresh_rounded, size: 18), label: Text(I18n.t('Refresh'))),
+              FilledButton.icon(
+                onPressed: busy || (waiting.isEmpty && cur == null) ? null : _callNext,
+                icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.campaign_rounded, size: 18),
+                label: Text(I18n.t('Call next patient')),
+              ),
+            ],
+          ),
+
+          // Now serving / empty state
+          Container(
+            decoration: BoxDecoration(gradient: T.gradDeep, borderRadius: BorderRadius.circular(T.rXl), boxShadow: T.lift),
+            padding: const EdgeInsets.all(22),
+            child: cur == null
+                ? Row(children: [
+                    Container(width: 62, height: 62, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.check_circle_outline_rounded, color: Colors.white, size: 30)),
+                    const SizedBox(width: 16),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(waiting.isEmpty ? I18n.t('The queue is clear') : '${waiting.length} ${I18n.t('patients waiting')}', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 3),
+                      Text(waiting.isEmpty ? I18n.t('Nobody is waiting right now.') : '${I18n.t('Next')}: #${waiting.first['token']} ${waiting.first['patient_name']}', style: TextStyle(color: Colors.white.withValues(alpha: .76), fontSize: 12.5)),
+                    ])),
+                    if (waiting.isNotEmpty)
+                      FilledButton.icon(
+                        onPressed: busy ? null : _callNext,
+                        style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: T.brandDark, minimumSize: const Size(0, 48)),
+                        icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                        label: Text(I18n.t('Start consultation')),
+                      ),
+                  ])
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: const Color(0xFF7CE3B6).withValues(alpha: .22), borderRadius: BorderRadius.circular(30)), child: Row(children: [
+                        Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF7CE3B6), shape: BoxShape.circle)),
+                        const SizedBox(width: 6),
+                        Text(I18n.t('IN CONSULTATION').toUpperCase(), style: const TextStyle(color: Color(0xFFB9F5DA), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                      ])),
+                      const Spacer(),
+                      Text('#${cur['token']}', style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -.8)),
+                    ]),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Avatar('${cur['patient_name']}', size: 54, ring: false),
+                      const SizedBox(width: 14),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${cur['patient_name']}', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.5)),
+                        Text('${cur['age'] ?? '-'} ${I18n.t('yrs')} • ${cur['gender'] ?? ''} • ${cur['reason'] ?? ''}', style: TextStyle(color: Colors.white.withValues(alpha: .76), fontSize: 12.5)),
+                      ])),
+                      FilledButton.icon(
+                        onPressed: () => _continue(cur),
+                        style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: T.brandDark, minimumSize: const Size(0, 48)),
+                        icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                        label: Text(I18n.t('Continue')),
+                      ),
+                    ]),
+                  ]),
+          ),
+
+          SectionHead(I18n.t('Queue'), sub: I18n.t('Ordered by priority, then token')),
+          if (waiting.isEmpty)
+            Surface(child: Blank(title: I18n.t('No patient waiting'), body: I18n.t('Reception adds walk-ins and online bookings here.'), icon: Icons.event_available_outlined))
+          else
+            for (final a in waiting)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Surface(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(children: [
+                    Container(
+                      width: 54, height: 54,
+                      decoration: BoxDecoration(color: T.brandSoft, borderRadius: BorderRadius.circular(15), border: Border.all(color: T.brand.withValues(alpha: .2))),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Text('${a['position']}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: T.brand, height: 1.05)),
+                        Text(I18n.t('IN LINE').toUpperCase(), style: Tx.label.copyWith(fontSize: 7.5, color: T.brand)),
+                      ]),
+                    ),
+                    const SizedBox(width: 13),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Flexible(child: Text('#${a['token']} ${a['patient_name']}', style: Tx.h2, overflow: TextOverflow.ellipsis)),
+                        const SizedBox(width: 8),
+                        if (a['priority'] != null) Priority(a['priority']),
+                      ]),
+                      const SizedBox(height: 3),
+                      Text('${a['reason'] ?? ''}', style: Tx.small.copyWith(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 5),
+                      Row(children: [
+                        Tag(a['status'] == 'triaged' ? I18n.t('Vitals ready') : I18n.t('Triage pending'), color: a['status'] == 'triaged' ? T.green : T.amber, dot: true),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.schedule_rounded, size: 13, color: T.faint),
+                        const SizedBox(width: 3),
+                        Text('~${a['eta_min']} ${I18n.t('min')}', style: Tx.tiny),
+                      ]),
+                    ])),
+                    IconButton(
+                      tooltip: I18n.t('Patient 360'),
+                      onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => PatientTimeline(patientId: a['patient_id'] as int))),
+                      icon: const Icon(Icons.person_search_outlined, color: T.muted),
+                    ),
+                  ]),
+                ),
+              ),
         ]);
       });
 }

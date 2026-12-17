@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../i18n.dart';
 import '../core.dart';
+import '../design.dart';
 import 'common.dart';
 import 'reception.dart' show BookingSheet;
 
@@ -29,28 +30,78 @@ class _PatientHomeState extends State<PatientHome> {
   @override
   void dispose() { t?.cancel(); super.dispose(); }
   Future<List> _load() async => List.from(await Api.get('/api/appointments'));
+
   @override
   Widget build(BuildContext context) => Loader<List>(key: key, load: _load, builder: (c, l, reload) {
-        final upcoming = l.where((a) => !['completed', 'cancelled'].contains(a['status'])).toList(); final past = l.where((a) => a['status'] == 'completed').toList();
-        return ListView(padding: const EdgeInsets.all(14), children: [
-          Text('Namaste, ${Api.user!['name'].toString().split(' ').first} 👋', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-          Text(I18n.t('Your health, our responsibility'), style: TextStyle(color: kMuted)), const SizedBox(height: 14),
-          if (upcoming.isEmpty) Card(color: kBrand, child: Padding(padding: EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(I18n.t('Nothing here yet'), style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)), SizedBox(height: 4), Text(I18n.t('Choose a time slot with the doctor from the Book tab'), style: TextStyle(color: Colors.white70))]))),
-          for (final a in upcoming) _LiveToken(a: Map.from(a), onChanged: reload),
-          Section('Pichli visits', [
-            if (past.isEmpty) Card(child: Padding(padding: EdgeInsets.all(16), child: Text(I18n.t('No records yet'), style: TextStyle(color: kMuted)))),
-            for (final a in past) Card(child: ListTile(leading: const Icon(Icons.check_circle, color: Color(0xFF1E8E3E)), title: Text(a['doctor_name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${a['date']} • ${a['reason'] ?? ''}'), trailing: TextButton(onPressed: () => _review(c, a), child: const Text('Rate')))),
-          ]),
+        final upcoming = l.where((a) => !['completed', 'cancelled'].contains(a['status'])).toList();
+        final past = l.where((a) => a['status'] == 'completed').toList();
+        final name = Api.user!['name'].toString().split(' ').first;
+        return PageScroll(maxWidth: 900, children: [
+          Container(
+            decoration: BoxDecoration(gradient: T.gradDeep, borderRadius: BorderRadius.circular(T.rXl), boxShadow: T.lift),
+            padding: const EdgeInsets.all(22),
+            child: Row(children: [
+              Avatar(Api.user!['name'].toString(), size: 56, ring: false),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${I18n.t('Namaste')}, $name', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.5)),
+                const SizedBox(height: 3),
+                Text(I18n.t('Your visits, prescriptions and reports in one place'), style: TextStyle(color: Colors.white.withValues(alpha: .78), fontSize: 12.5)),
+              ])),
+              if (upcoming.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .16), borderRadius: BorderRadius.circular(14)),
+                  child: Column(children: [
+                    Text(I18n.t('TOKEN').toUpperCase(), style: TextStyle(color: Colors.white.withValues(alpha: .7), fontSize: 8.5, fontWeight: FontWeight.w800, letterSpacing: .8)),
+                    Text('#${upcoming.first['token']}', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+                  ]),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 16),
+          if (upcoming.isEmpty)
+            Surface(child: Blank(title: I18n.t('No appointment yet'), body: I18n.t('Pick a slot from the Book tab and your live token shows here.'), icon: Icons.event_available_outlined))
+          else ...[
+            SectionHead(I18n.t('Your appointments'), sub: I18n.t('Live token and queue position')),
+            for (final a in upcoming) _LiveToken(a: Map.from(a), onChanged: reload),
+          ],
+          SectionHead(I18n.t('Past visits')),
+          if (past.isEmpty)
+            Surface(child: Blank(title: I18n.t('No records yet'), body: I18n.t('Your visit history appears here after the first consultation.'), icon: Icons.folder_open_rounded))
+          else
+            for (final a in past)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Surface(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(children: [
+                    const IconChip(Icons.check_circle_outline_rounded, color: T.green, size: 38),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${a['doctor_name']}', style: Tx.h3),
+                      Text('${a['date']} • ${a['reason'] ?? ''}', style: Tx.tiny),
+                    ])),
+                    TextButton.icon(onPressed: () => _review(c, a), icon: const Icon(Icons.star_border_rounded, size: 18), label: Text(I18n.t('Rate'))),
+                  ]),
+                ),
+              ),
         ]);
       });
+
   Future<void> _review(BuildContext c, Map a) async {
     int rating = 5; final comment = TextEditingController();
     await showDialog(context: c, builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(title: Text(I18n.t('Rate your visit')), content: Column(mainAxisSize: MainAxisSize.min, children: [
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = 1; i <= 5; i++) IconButton(onPressed: () => set(() => rating = i), icon: Icon(i <= rating ? Icons.star : Icons.star_border, color: kAccent, size: 32))]),
-      TextField(controller: comment, decoration: const InputDecoration(labelText: 'Comment (optional)')),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = 1; i <= 5; i++) IconButton(onPressed: () => set(() => rating = i), icon: Icon(i <= rating ? Icons.star_rounded : Icons.star_border_rounded, color: T.amber, size: 32))]),
+      TextField(controller: comment, decoration: InputDecoration(labelText: I18n.t('Comment (optional)'))),
     ]), actions: [FilledButton(onPressed: () async {
-      try { final r = await Api.post('/api/reviews', {'rating': rating, 'comment': comment.text, 'patient_id': a['patient_id']}); if (ctx.mounted) Navigator.pop(ctx); if (r['google_url'] != null) { await launchUrl(Uri.parse(r['google_url']), mode: LaunchMode.externalApplication); } else if (c.mounted) { toast(c, I18n.t('Thank you for the feedback: we will improve')); } } on ApiError catch (e) { if (ctx.mounted) toast(ctx, e.message, error: true); }
-    }, child: const Text('Submit'))])));
+      try {
+        final r = await Api.post('/api/reviews', {'rating': rating, 'comment': comment.text, 'patient_id': a['patient_id']});
+        if (ctx.mounted) Navigator.pop(ctx);
+        if (r['google_url'] != null) { await launchUrl(Uri.parse(r['google_url']), mode: LaunchMode.externalApplication); }
+        else if (c.mounted) { toast(c, I18n.t('Thank you for the feedback')); }
+      } on ApiError catch (e) { if (ctx.mounted) toast(ctx, e.message, error: true); }
+    }, child: Text(I18n.t('Submit')))])));
   }
 }
 

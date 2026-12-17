@@ -35,7 +35,18 @@ class _AdminDashboardState extends State<AdminDashboard> {
         final appts = m['appts'] as List;
         final branches = m['b'] as List;
 
-        final revenue = (week.map((w) => (w['s'] as num).toDouble()).toList());
+        // The API only returns days that had money; pad to a full week so the chart reads as a week.
+        final byDay = {for (final w in week) w['d'].toString(): (w['s'] as num).toDouble()};
+        final days = <String>[];
+        final rev = <double>[];
+        final now = DateTime.now();
+        for (var back = 6; back >= 0; back--) {
+          final d = now.subtract(Duration(days: back));
+          final key = '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+          days.add(key);
+          rev.add(byDay[key] ?? 0);
+        }
+        final revenue = rev;
         final totalToday = (d['revenue_today'] as num).toDouble();
         final waiting = d['waiting'] as int;
         final seen = d['completed'] as int;
@@ -95,10 +106,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
             final chart = Surface(
               title: I18n.t('Collection, last 7 days'),
               sub: '${I18n.t('Total')} ${inr(revenue.fold<double>(0, (a, b) => a + b))}',
-              action: Tag('${week.length} ${I18n.t('days')}', color: T.brand, icon: Icons.calendar_today_rounded),
+              action: Tag('${I18n.t('7 days')}', color: T.brand, icon: Icons.calendar_today_rounded),
               child: BarsMini(
                 values: revenue,
-                labels: [for (final w in week) w['d'].toString().substring(8)],
+                labels: [for (final d in days) d.substring(8)],
                 height: 190,
               ),
             );
@@ -114,7 +125,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 const SizedBox(height: 12),
                 Meter(label: I18n.t('Pharmacy queue'), value: '${d['pending_pharmacy']}', pct: d['pending_pharmacy'] == 0 ? 1 : .45, color: T.amber),
                 const SizedBox(height: 12),
-                Meter(label: I18n.t('Machine uptime'), value: '${11 - d['devices_offline']}/11', pct: (11 - (d['devices_offline'] as int)) / 11, color: T.brand),
+                Meter(label: I18n.t('Machine uptime'), value: '${(11 - (d['devices_offline'] as int)).clamp(0, 11)}/11', pct: ((11 - (d['devices_offline'] as int)).clamp(0, 11)) / 11, color: T.brand),
               ]),
             );
             if (!wide) return Column(children: [chart, const SizedBox(height: 14), side]);

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import '../i18n.dart';
 import '../core.dart';
-import '../design.dart';
 import 'patient360.dart';
 
 // ======== Patient search (used by doctor/reception/nurse) ========

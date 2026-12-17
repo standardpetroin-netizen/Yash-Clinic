@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../i18n.dart';
 import '../core.dart';
+import '../design.dart';
 
 const kComplaints = ['Fever', 'Cough', 'Cold', 'Headache', 'Body pain', 'Stomach pain', 'Vomiting', 'Loose motion', 'Chest pain', 'Breathlessness', 'Weakness', 'Skin rash', 'Toothache', 'Joint pain', 'Burning urination', 'Dizziness'];
 const kAllergyTags = ['Penicillin', 'Sulfa', 'Aspirin', 'Peanuts', 'Dust', 'Latex', 'Egg'];
@@ -24,19 +25,72 @@ class _NurseHomeState extends State<NurseHome> {
   Widget build(BuildContext context) => Loader<List>(key: key, load: () async => List.from(await Api.get('/api/appointments', {'date': todayStr()})), builder: (c, all, reload) {
         final todo = all.where((a) => a['status'] == 'waiting' || a['status'] == 'booked').toList();
         final done = all.where((a) => a['status'] == 'triaged').toList();
-        return ListView(padding: const EdgeInsets.all(14), children: [
-          Row(children: [Expanded(child: StatCard('Triage baaki', '${todo.length}', Icons.pending_actions, color: kAccent)), const SizedBox(width: 10), Expanded(child: StatCard(I18n.t('Triaged'), '${done.length}', Icons.fact_check, color: const Color(0xFF1E8E3E)))]),
-          Section(I18n.t('Patients for triage'), [
-            if (todo.isEmpty) Card(child: Padding(padding: EdgeInsets.all(20), child: Empty(I18n.t('No patients waiting for triage.'), icon: Icons.verified))),
-            for (final a in todo) Card(child: ListTile(
-              leading: CircleAvatar(backgroundColor: kBrand.withValues(alpha: .1), child: Text('#${a['token']}', style: const TextStyle(color: kBrand, fontWeight: FontWeight.w900, fontSize: 13))),
-              title: Row(children: [Flexible(child: Text(a['patient_name'], style: const TextStyle(fontWeight: FontWeight.w800))), const SizedBox(width: 6), Priority(a['priority'])]),
-              subtitle: Text('${a['age'] ?? '-'}y ${a['gender'] ?? ''} • ${a['doctor_name']}${a['status'] == 'booked' ? ' • (check-in baaki)' : ''}'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => TriageForm(appt: a))); reload(); },
-            )),
+        return PageScroll(maxWidth: 1060, children: [
+          PageHead(
+            crumb: I18n.t('Vitals corner'),
+            title: I18n.t('Triage'),
+            sub: '${todo.length} ${I18n.t('to capture')} • ${done.length} ${I18n.t('ready for the doctor')}',
+            actions: [OutlinedButton.icon(onPressed: () => key.currentState?.reload(), icon: const Icon(Icons.refresh_rounded, size: 18), label: Text(I18n.t('Refresh')))],
+          ),
+          Row(children: [
+            Expanded(child: StatTile(label: I18n.t('Triage pending'), value: '${todo.length}', icon: Icons.pending_actions_rounded, color: T.amber, sub: I18n.t('waiting for vitals'))),
+            const SizedBox(width: 12),
+            Expanded(child: StatTile(label: I18n.t('Ready for doctor'), value: '${done.length}', icon: Icons.fact_check_outlined, color: T.green, sub: I18n.t('vitals captured'))),
           ]),
-          if (done.isNotEmpty) Section('Doctor ko bheji ja chuki', [for (final a in done) Card(child: ListTile(dense: true, leading: const Icon(Icons.check_circle, color: Color(0xFF1E8E3E)), title: Text(a['patient_name']), subtitle: Text('Token #${a['token']} • ${a['doctor_name']}')))]),
+          SectionHead(I18n.t('Patients for triage'), sub: I18n.t('Open a card to capture vitals, complaints and history')),
+          if (todo.isEmpty)
+            Surface(child: Blank(title: I18n.t('Nobody waiting for triage'), body: I18n.t('Check-ins from reception appear here.'), icon: Icons.verified_outlined))
+          else
+            for (final a in todo)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Surface(
+                  padding: const EdgeInsets.all(14),
+                  child: InkWell(
+                    onTap: () async {
+                      await Navigator.push(context, MaterialPageRoute(builder: (_) => TriageForm(appt: a)));
+                      reload();
+                    },
+                    child: Row(children: [
+                      Container(
+                        width: 54, height: 54,
+                        decoration: BoxDecoration(color: T.cyanSoft, borderRadius: BorderRadius.circular(15), border: Border.all(color: T.cyan.withValues(alpha: .2))),
+                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Text('#${a['token']}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: T.cyan)),
+                          Text('TOKEN', style: Tx.label.copyWith(fontSize: 7.5, color: T.cyan)),
+                        ]),
+                      ),
+                      const SizedBox(width: 13),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Flexible(child: Text('${a['patient_name']}', style: Tx.h2, overflow: TextOverflow.ellipsis)),
+                          const SizedBox(width: 8),
+                          if (a['priority'] != null) Priority(a['priority']),
+                        ]),
+                        Text('${a['age'] ?? '-'} ${I18n.t('yrs')} • ${a['gender'] ?? ''} • ${a['doctor_name'] ?? ''}', style: Tx.tiny),
+                        const SizedBox(height: 5),
+                        Tag(a['status'] == 'booked' ? I18n.t('Check-in pending') : I18n.t('Vitals pending'), color: a['status'] == 'booked' ? T.amber : T.brand, dot: true),
+                      ])),
+                      const Icon(Icons.chevron_right_rounded, color: T.faint),
+                    ]),
+                  ),
+                ),
+              ),
+          if (done.isNotEmpty) ...[
+            SectionHead(I18n.t('Sent to the doctor')),
+            Surface(
+              padding: const EdgeInsets.all(8),
+              child: Column(children: [
+                for (final a in done)
+                  RowTile(
+                    leading: const IconChip(Icons.check_circle_outline_rounded, color: T.green, size: 34),
+                    title: '${a['patient_name']}',
+                    sub: '#${a['token']} • ${a['doctor_name'] ?? ''}',
+                    trailing: Tag(I18n.t('Vitals ready'), color: T.green),
+                  ),
+              ]),
+            ),
+          ],
         ]);
       });
 }

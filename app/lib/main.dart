@@ -381,15 +381,11 @@ List<NavItem> navFor(String role) {
   }
 }
 
-const _roleBlurb = {
-  'admin': 'Clinic overview, money, staff, machines and audit',
-  'reception': 'Registration, queue, appointments and billing',
-  'doctor': 'Today\'s queue, consultation and prescriptions',
-  'nurse': 'Triage, vitals and device capture',
-  'pharmacy': 'Prescriptions, stock and expiry',
-  'lab': 'Sample worklist and reports',
-  'patient': 'Your visits, reports and bills',
-};
+String _today() {
+  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final n = DateTime.now();
+  return '${n.day} ${m[n.month - 1]} ${n.year}';
+}
 
 class HomeShell extends StatefulWidget {
   final VoidCallback onLogout;
@@ -487,7 +483,7 @@ class _HomeShellState extends State<HomeShell> {
                 child: Row(children: [
                   Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                     Text(items[i].label, style: Tx.h2),
-                    Text(_roleBlurb[Api.role] ?? '', style: Tx.tiny),
+                    Text('Yash Clinic • Indore • ${_today()}', style: Tx.tiny),
                   ]),
                   const Spacer(),
                   InkWell(
