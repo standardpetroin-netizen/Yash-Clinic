@@ -815,7 +815,14 @@ class _SegTabsState extends State<SegTabs> {
     if (!widget.scroll) return row;
 
     const fade = 34.0;
-    return LayoutBuilder(builder: (c, box) {
+    // ScrollMetricsNotification fires as soon as the row is measured, so the
+    // arrows appear on the very first paint instead of waiting for a scroll.
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+        return false;
+      },
+      child: LayoutBuilder(builder: (c, box) {
       final wide = box.maxWidth > 520;
       return Stack(children: [
         ScrollConfiguration(
@@ -833,7 +840,8 @@ class _SegTabsState extends State<SegTabs> {
         if (_right)
           Positioned(right: 0, top: 0, bottom: 0, child: _edge(c, left: false, wide: wide)),
       ]);
-    });
+      }),
+    );
   }
 
   /// Fade plus a tappable chevron, so it reads as "there is more this way".
