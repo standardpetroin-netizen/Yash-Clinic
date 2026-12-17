@@ -85,6 +85,17 @@ class _VaccinationCardState extends State<VaccinationCard> {
   Widget build(BuildContext context) {
     if (loading) return const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()));
     if (err != null) return Surface(child: Blank(title: I18n.t('Vaccination register'), body: err, icon: Icons.error_outline_rounded));
+    if (s!['not_applicable'] == true) {
+      return Surface(
+        title: I18n.t('Vaccination register'),
+        sub: I18n.t('Childhood immunisation schedule'),
+        child: Blank(
+          title: I18n.t('Not applicable at this age'),
+          body: I18n.t('The routine childhood schedule covers 0 to 16 years. For adults, record Td, HPV, influenza or other doses in the visit notes.'),
+          icon: Icons.vaccines_outlined,
+        ),
+      );
+    }
     if (s!['needs_dob'] == true) {
       return Surface(
         title: I18n.t('Vaccination register'),
