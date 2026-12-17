@@ -164,7 +164,7 @@ class _Messages extends StatelessWidget {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Surface(
             title: I18n.t('Delivery channels'),
-            sub: I18n.t('WhatsApp Cloud API or MSG91 SMS. Add the keys and the queue drains itself.'),
+            sub: I18n.t('WhatsApp Cloud API or MSG91 SMS. Add the keys and the queue drains itself. WhatsApp Cloud is free for the first 1,000 service conversations a month; SMS is paid per message, so leave it blank to keep the bill at zero.'),
             action: Row(mainAxisSize: MainAxisSize.min, children: [
               OutlinedButton.icon(
                 onPressed: () => _keysSheet(c, reload),

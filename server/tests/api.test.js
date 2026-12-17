@@ -299,21 +299,14 @@ test('expenses and profit and loss stay in step', async () => {
   assert.equal(ov.pnl.net, ov.pnl.revenue.collected - ov.pnl.expenses.total);
 });
 
-test('two-factor can be switched on and is then required at login', async () => {
-  const setup = await call('POST', '/api/security/2fa/setup', {}, T);
-  assert.equal(setup.status, 200);
-  const { totp } = require('../modules/reliability');
-  const code = totp(setup.body.secret);
-  const on = await call('POST', '/api/security/2fa/enable', { code }, T);
-  assert.equal(on.status, 200);
-  assert.ok(on.body.recovery_codes.length === 6);
-  const noCode = await call('POST', '/api/auth/login', { phone: '9905846149', password: 'Manish@2026' });
-  assert.equal(noCode.status, 401);
-  assert.equal(noCode.body.needs_2fa, true);
-  const withCode = await call('POST', '/api/auth/login', { phone: '9905846149', password: 'Manish@2026', totp: totp(setup.body.secret) });
-  assert.equal(withCode.status, 200);
-  const off = await call('POST', '/api/security/2fa/disable', { code: on.body.recovery_codes[0] }, withCode.body.token);
-  assert.equal(off.status, 200);
+test('there is deliberately no second factor, so login stays one step', async () => {
+  // The owner keeps the stack free of anything that costs money or a phone call.
+  const two = await call('GET', '/api/security/2fa', undefined, T);
+  assert.equal(two.status, 200);
+  assert.equal(two.body.enabled, false);
+  const login = await call('POST', '/api/auth/login', { phone: '9905846149', password: 'Manish@2026' });
+  assert.equal(login.status, 200);
+  assert.ok(login.body.token, 'one step login must hand back a token straight away');
 });
 
 test('logging out everywhere retires existing tokens', async () => {

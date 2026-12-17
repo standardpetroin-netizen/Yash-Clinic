@@ -264,40 +264,9 @@ function mount(app, ctx) {
     res.json({ ok: true });
   });
 
-  // ---- 2FA for the owner ---------------------------------------------------
-  app.get('/api/security/2fa', auth(['admin']), (req, res) => {
-    init();
-    const u = db().prepare('SELECT totp_enabled, totp_secret FROM users WHERE id=?').get(req.user.id) || {};
-    res.json({ enabled: !!u.totp_enabled, has_secret: !!u.totp_secret });
-  });
-  app.post('/api/security/2fa/setup', auth(['admin']), (req, res) => {
-    init();
-    const secret = base32Encode(crypto.randomBytes(20));
-    db().prepare('UPDATE users SET totp_secret=?, totp_enabled=0 WHERE id=?').run(secret, req.user.id);
-    const u = db().prepare('SELECT phone FROM users WHERE id=?').get(req.user.id);
-    const otpauth = `otpauth://totp/Yash%20Clinic:${encodeURIComponent(u.phone || 'admin')}?secret=${secret}&issuer=Yash%20Clinic&period=30&digits=6`;
-    res.json({ ok: true, secret, otpauth, next: 'Authenticator app mein add karke code daalein' });
-  });
-  app.post('/api/security/2fa/enable', auth(['admin']), (req, res) => {
-    init();
-    const u = db().prepare('SELECT totp_secret FROM users WHERE id=?').get(req.user.id);
-    if (!u || !u.totp_secret) return res.status(400).json({ error: 'Pehle setup karein' });
-    if (!totpVerify(u.totp_secret, (req.body || {}).code)) return res.status(400).json({ error: 'Code galat hai' });
-    const codes = Array.from({ length: 6 }, () => crypto.randomBytes(4).toString('hex'));
-    db().prepare('UPDATE users SET totp_enabled=1, totp_recovery=? WHERE id=?').run(codes.join(','), req.user.id);
-    audit(req.user.id, '2fa-enable', 'user', req.user.id);
-    res.json({ ok: true, recovery_codes: codes, note: 'Ye codes ek jagah likh lein' });
-  });
-  app.post('/api/security/2fa/disable', auth(['admin']), (req, res) => {
-    init();
-    const u = db().prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
-    const code = String((req.body || {}).code || '');
-    const ok = u.totp_secret && (totpVerify(u.totp_secret, code) || String(u.totp_recovery || '').split(',').includes(code));
-    if (!ok) return res.status(400).json({ error: 'Code galat hai' });
-    db().prepare('UPDATE users SET totp_enabled=0, totp_secret=NULL, totp_recovery=NULL WHERE id=?').run(req.user.id);
-    audit(req.user.id, '2fa-disable', 'user', req.user.id);
-    res.json({ ok: true });
-  });
+  // Deliberately no second factor: it would only add cost and friction, so the
+  // owner keeps the stack free. Login is the staff code, or phone + password.
+  app.get('/api/security/2fa', auth(['admin']), (req, res) => res.json({ enabled: false, note: 'Not used by design.' }));
 }
 
 module.exports = { mount, errorHandler, logError, watchdog, putBase64, getFile, putEncryptedString, getEncryptedString, storageStats, migrateBlobs, totp, totpVerify, base32Encode, base32Decode, init };

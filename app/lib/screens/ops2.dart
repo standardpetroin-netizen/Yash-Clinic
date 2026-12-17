@@ -394,7 +394,6 @@ class _ReliabilityTabState extends State<ReliabilityTab> {
         'st': await Api.get('/api/admin/storage/stats'),
         'err': await Api.get('/api/security/errors'),
         'dev': await Api.get('/api/security/devices'),
-        '2fa': await Api.get('/api/security/2fa'),
       };
 
   @override
@@ -405,7 +404,6 @@ class _ReliabilityTabState extends State<ReliabilityTab> {
         final st = Map.from(m['st'] ?? {});
         final errs = List.from(m['err'] ?? []);
         final devs = List.from(m['dev'] ?? []);
-        final two = Map.from(m['2fa'] ?? {});
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Surface(
             title: I18n.t('Health right now'),
@@ -445,48 +443,8 @@ class _ReliabilityTabState extends State<ReliabilityTab> {
           ),
           const SizedBox(height: 14),
           Surface(
-            title: I18n.t('Two-factor for the owner'),
-            sub: two['enabled'] == true ? I18n.t('Switched on') : I18n.t('Off: anyone with the password can log in'),
-            action: OutlinedButton.icon(
-              onPressed: () async {
-                if (two['enabled'] == true) {
-                  final code = TextEditingController();
-                  final ok = await showDialog<bool>(context: c, builder: (x) => AlertDialog(
-                    title: Text(I18n.t('Turn off 2FA')),
-                    content: TextField(controller: code, decoration: const InputDecoration(labelText: 'Code')),
-                    actions: [TextButton(onPressed: () => Navigator.pop(x, false), child: Text(I18n.t('Cancel'))), FilledButton(onPressed: () => Navigator.pop(x, true), child: Text(I18n.t('Turn off')))],
-                  ));
-                  if (ok == true) {
-                    try { await Api.post('/api/security/2fa/disable', {'code': code.text.trim()}); await reload(); } catch (e) { if (c.mounted) toast(c, '$e', error: true); }
-                  }
-                  return;
-                }
-                try {
-                  final setup = Map.from(await Api.post('/api/security/2fa/setup'));
-                  final code = TextEditingController();
-                  if (!c.mounted) return;
-                  final ok = await showDialog<bool>(context: c, builder: (x) => AlertDialog(
-                    title: Text(I18n.t('Add to your authenticator')),
-                    content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(I18n.t('Secret'), style: Tx.tiny),
-                      SelectableText('${setup['secret']}', style: const TextStyle(fontFamily: 'monospace', fontSize: 13, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 12),
-                      TextField(controller: code, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '6 digit code')),
-                    ]),
-                    actions: [TextButton(onPressed: () => Navigator.pop(x, false), child: Text(I18n.t('Cancel'))), FilledButton(onPressed: () => Navigator.pop(x, true), child: Text(I18n.t('Turn on')))],
-                  ));
-                  if (ok == true) {
-                    final r = await Api.post('/api/security/2fa/enable', {'code': code.text.trim()});
-                    await reload();
-                    if (c.mounted) toast(c, '${I18n.t('Recovery codes')}: ${List.from(r['recovery_codes']).join(', ')}');
-                  }
-                } catch (e) {
-                  if (c.mounted) toast(c, '$e', error: true);
-                }
-              },
-              icon: Icon(two['enabled'] == true ? Icons.lock_rounded : Icons.lock_open_rounded, size: 16),
-              label: Text(two['enabled'] == true ? I18n.t('Turn off') : I18n.t('Turn on')),
-            ),
+            title: I18n.t('Signed-in devices'),
+            sub: I18n.t('Every phone and computer that has logged in. Sign out everywhere if one is lost.'),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final d in devs.take(6))
                 Row(children: [

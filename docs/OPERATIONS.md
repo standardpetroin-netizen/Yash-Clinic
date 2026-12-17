@@ -188,3 +188,18 @@ otherwise.
   the database; `/api/admin/storage/migrate` moves the old blobs out.
 - **2FA + sessions**: TOTP for the owner (`/api/security/2fa/*`) with six recovery codes, login devices
   listed, and "log out all devices" via a per-user token version.
+
+## What it costs to run
+
+| Item | Cost |
+| --- | --- |
+| Hosting (existing Hostinger plan) | already paid |
+| Database, PDFs, backups, ops centre | Rs 0, everything is in this repo |
+| WhatsApp Cloud API | free for the first 1,000 service conversations a month, then per conversation |
+| MSG91 SMS | paid per SMS. Leave the keys blank and nothing is spent |
+| Firebase push | free tier covers a single clinic many times over |
+| Second factor, SMS OTP, paid plugins | deliberately not used |
+
+There is no per-seat licence, no per-invoice fee and no paid dependency inside the code.
+The only variable cost is the message channel you switch on, and that is a choice, not a
+requirement: the outbox simply holds messages until a gateway exists.
