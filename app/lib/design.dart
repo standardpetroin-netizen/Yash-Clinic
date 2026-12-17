@@ -847,7 +847,7 @@ class _SegTabsState extends State<SegTabs> {
 
   /// Fade plus a tappable chevron, so it reads as "there is more this way".
   Widget _edge(BuildContext c, {required bool left, required bool wide}) => Container(
-        width: wide ? 58 : 40,
+        width: wide ? 62 : 46,
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: left ? Alignment.centerLeft : Alignment.centerRight,
@@ -859,15 +859,15 @@ class _SegTabsState extends State<SegTabs> {
         // A real button, so a tap, a keyboard and a screen reader all work.
         child: IconButton(
           onPressed: () => _nudge(left ? -180 : 180),
-          iconSize: 18,
+          iconSize: 20,
           padding: EdgeInsets.zero,
           visualDensity: VisualDensity.compact,
           tooltip: I18n.t(left ? 'Scroll sections left' : 'Scroll sections right'),
           style: IconButton.styleFrom(
             backgroundColor: Colors.white,
             side: BorderSide(color: T.line),
-            minimumSize: const Size(28, 28),
-            maximumSize: const Size(28, 28),
+            minimumSize: const Size(34, 34),
+            maximumSize: const Size(34, 34),
             shape: const CircleBorder(),
             shadowColor: const Color(0x22000000),
             elevation: 1,
