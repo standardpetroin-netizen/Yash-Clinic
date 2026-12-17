@@ -64,11 +64,56 @@ class LogoMark extends StatelessWidget {
   final double size; final bool light;
   const LogoMark({super.key, this.size = 56, this.light = false});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => SizedBox(
         width: size, height: size,
-        decoration: BoxDecoration(color: light ? Colors.white : kBrand, borderRadius: BorderRadius.circular(size * 0.28)),
-        child: Icon(Icons.add_rounded, size: size * 0.78, color: light ? kBrand : Colors.white),
+        child: CustomPaint(painter: _LogoPainter(light: light)),
       );
+}
+
+/// Brand mark: a stethoscope cradling a medical plus, on a rounded blue badge.
+class _LogoPainter extends CustomPainter {
+  final bool light;
+  _LogoPainter({required this.light});
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 100.0;
+    final rect = Offset.zero & size;
+    final badge = Paint();
+    if (light) {
+      badge.color = Colors.white;
+    } else {
+      badge.shader = kGradient.createShader(rect);
+    }
+    canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(27 * s)), badge);
+
+    final mark = light ? kBrand : Colors.white;
+    Paint stroke(double w) => Paint()
+      ..color = mark
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * s
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // stethoscope earpieces
+    canvas.drawLine(Offset(15 * s, 16 * s), Offset(21 * s, 26 * s), stroke(5.5));
+    canvas.drawLine(Offset(27 * s, 16 * s), Offset(23 * s, 26 * s), stroke(5.5));
+    // tubing
+    canvas.drawPath(
+        Path()
+          ..moveTo(21 * s, 25 * s)
+          ..lineTo(21 * s, 31 * s)
+          ..cubicTo(21 * s, 52 * s, 24 * s, 64 * s, 37 * s, 71 * s)
+          ..cubicTo(49 * s, 77 * s, 62 * s, 74 * s, 69 * s, 66 * s),
+        stroke(6.5));
+    // chest piece
+    canvas.drawCircle(Offset(78 * s, 57 * s), 9 * s, stroke(6.5));
+    // medical plus
+    final fill = Paint()..color = mark;
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(34 * s, 37 * s, 32 * s, 12 * s), Radius.circular(3.5 * s)), fill);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(44 * s, 27 * s, 12 * s, 32 * s), Radius.circular(3.5 * s)), fill);
+  }
+  @override
+  bool shouldRepaint(_LogoPainter old) => old.light != light;
 }
 
 // ---------- Login ----------

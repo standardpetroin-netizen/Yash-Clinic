@@ -105,3 +105,10 @@ JWT auth, bcrypt password hashes, role guards per endpoint, clinic-scoped record
 ## Disclaimer
 
 This software supports clinical work; it is not a substitute for medical judgement. Drug interaction and allergy alerts are decision support only and must be verified by the treating doctor.
+
+## Brand assets
+
+`brand/` holds the logo: `logo.svg` (badge), `logo-light.svg` (white badge for blue surfaces),
+`mark.svg` (mark only, for maskable icons) and `icon-1024.png`. The mark is a stethoscope cradling
+a medical plus on a blue rounded badge; the same geometry is drawn in the app by `LogoMark`
+(`app/lib/main.dart`) and inlined in the website nav and footer.
