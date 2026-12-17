@@ -1312,6 +1312,13 @@ function deviceWatch() {
 }
 if (!process.env.NO_DEVICE_WATCH) setInterval(deviceWatch, 60000).unref();
 
+// The phone's own clock can be years off (a reception handset set to 2020 booked
+// every token into 2020). The app reads this once and uses the clinic's date.
+app.get('/api/public/time', (req, res) => {
+  const n = new Date();
+  res.json({ now: n.toISOString(), date: today(), timezone: 'Asia/Kolkata', epoch: n.getTime() });
+});
+
 app.get('/api/health', (req, res) => res.json({
   ok: !dbError,
   app: 'Yash Clinic',

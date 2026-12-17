@@ -281,15 +281,17 @@ class _BookingSheetState extends State<BookingSheet> {
         if (mounted) Navigator.pop(context);
         return;
       }
-      final a = await Api.get('/api/appointments', {'patient_id': '${widget.patient['id']}', 'date': date});
-      final booked = (a is List && a.isNotEmpty) ? Map.from(a.first) : <String, dynamic>{'token': '—'};
+      final rows = await Api.get('/api/appointments', {'patient_id': '${widget.patient['id']}', 'date': date});
+      // the list endpoint returns a LIST; indexing it with a name threw and left
+      // the sheet hanging, so reception never saw the token it had just made.
+      final booked = (rows is List && rows.isNotEmpty) ? Map<String, dynamic>.from(rows.first as Map) : <String, dynamic>{'token': '—'};
       if (!mounted) return;
       await showDialog(context: context, builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.check_circle, color: Color(0xFF1E8E3E), size: 54), const SizedBox(height: 8),
-          const Text('Token mil gaya', style: TextStyle(fontSize: 14, color: kMuted)), Text('#${booked['token']}', style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w900, color: kBrand, height: 1.1)),
-          Text('${a['doctor_name']}\n${a['date']} • ${a['time']} • ${a['room']}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
+          const Text('Token mil gaya', style: TextStyle(fontSize: 14, color: kMuted)), Text('#${booked['token'] ?? '—'}', style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w900, color: kBrand, height: 1.1)),
+          Text('${booked['doctor_name'] ?? ''}\n${booked['date'] ?? date} • ${booked['time'] ?? ''} • ${booked['room'] ?? ''}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Text(video ? 'Video consult: the doctor opens the room at this time, the patient joins from the app.' : 'Confirmation patient ke app par chala jayega.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: kMuted)),
           if (video) const SizedBox(height: 4),
@@ -299,6 +301,7 @@ class _BookingSheetState extends State<BookingSheet> {
       ));
       if (mounted) Navigator.pop(context, true);
     } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
+    catch (e) { if (mounted) toast(context, '${I18n.t('Could not finish the booking')}: $e', error: true); }
     if (mounted) setState(() => busy = false);
   }
   @override

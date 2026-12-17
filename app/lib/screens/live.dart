@@ -102,15 +102,7 @@ class _DeviceFleetScreenState extends State<DeviceFleetScreen> {
                     label: Text(I18n.t('Add hardware'))),
               ],
             ),
-            Row(children: [
-              Expanded(child: StatTile(label: I18n.t('Machines'), value: '${counts['devices'] ?? 0}', icon: Icons.sensors, color: T.brand, sub: '${counts['idle'] ?? 0} ${I18n.t('idle')}')),
-              const SizedBox(width: 12),
-              Expanded(child: StatTile(label: I18n.t('Streaming now'), value: '${counts['live'] ?? 0}', icon: Icons.sensors, color: T.green, sub: I18n.t('reading in the last 5 min'))),
-              const SizedBox(width: 12),
-              Expanded(child: StatTile(label: I18n.t('On a patient'), value: '${counts['reading_now'] ?? 0}', icon: Icons.person_search_outlined, color: T.violet, sub: I18n.t('tagged to a case'))),
-              const SizedBox(width: 12),
-              Expanded(child: StatTile(label: I18n.t('Readings today'), value: '${counts['events_today'] ?? 0}', icon: Icons.show_chart_rounded, color: T.cyan, sub: I18n.t('all machines'))),
-            ]),
+            StatRow([StatTile(label: I18n.t('Machines'), value: '${counts['devices'] ?? 0}', icon: Icons.sensors, color: T.brand, sub: '${counts['idle'] ?? 0} ${I18n.t('idle')}'), StatTile(label: I18n.t('Streaming now'), value: '${counts['live'] ?? 0}', icon: Icons.sensors, color: T.green, sub: I18n.t('reading in the last 5 min')), StatTile(label: I18n.t('On a patient'), value: '${counts['reading_now'] ?? 0}', icon: Icons.person_search_outlined, color: T.violet, sub: I18n.t('tagged to a case')), StatTile(label: I18n.t('Readings today'), value: '${counts['events_today'] ?? 0}', icon: Icons.show_chart_rounded, color: T.cyan, sub: I18n.t('all machines'))]),
             const SizedBox(height: 14),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -600,23 +592,33 @@ class _LiveWallState extends State<LiveWall> {
     return Surface(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Container(width: 9, height: 9, decoration: BoxDecoration(color: (counts['live'] ?? 0) > 0 ? T.green : T.muted, shape: BoxShape.circle)),
-          const SizedBox(width: 8),
-          Expanded(child: Text(I18n.t('Live from every machine'), style: Tx.h2)),
-          Tag('${counts['live'] ?? 0} ${I18n.t('streaming')}', color: T.green),
-          const SizedBox(width: 6),
-          Tag('${counts['devices'] ?? devices.length} ${I18n.t('connected')}', color: T.brand),
-          if (widget.compact) ...[
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: I18n.t('Open the full wall'),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeviceFleetScreen())),
-              icon: const Icon(Icons.open_in_full_rounded, size: 17),
-              visualDensity: VisualDensity.compact,
-            ),
-          ],
-        ]),
+        // Phone: the title gets its own line and the pills sit under it, so
+        // "Live from every machine" is not broken into a ragged stack.
+        LayoutBuilder(builder: (c0, head) {
+          final title = Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 9, height: 9, decoration: BoxDecoration(color: (counts['live'] ?? 0) > 0 ? T.green : T.muted, shape: BoxShape.circle)),
+            const SizedBox(width: 8),
+            Flexible(child: Text(I18n.t('Live from every machine'), style: Tx.h2, maxLines: 2, overflow: TextOverflow.ellipsis)),
+          ]);
+          final pills = Row(mainAxisSize: MainAxisSize.min, children: [
+            Tag('${counts['live'] ?? 0} ${I18n.t('streaming')}', color: T.green),
+            const SizedBox(width: 6),
+            Tag('${counts['devices'] ?? devices.length} ${I18n.t('connected')}', color: T.brand),
+            if (widget.compact) ...[
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: I18n.t('Open the full wall'),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeviceFleetScreen())),
+                icon: const Icon(Icons.open_in_full_rounded, size: 17),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ]);
+          if (head.maxWidth < 460) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: 8), pills]);
+          }
+          return Row(children: [Expanded(child: title), pills]);
+        }),
         if (!widget.compact) ...[
           const SizedBox(height: 10),
           Wrap(spacing: 6, runSpacing: 6, children: [

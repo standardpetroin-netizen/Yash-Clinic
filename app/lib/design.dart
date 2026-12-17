@@ -168,6 +168,28 @@ class Surface extends StatelessWidget {
       );
 }
 
+/// A row of KPI tiles that becomes a 2-up grid on a phone. Four tiles in one row
+/// on a 390px screen leave each label about 70px, so "waiting for vitals" turned
+/// into a tall, unreadable stack.
+class StatRow extends StatelessWidget {
+  final List<Widget> children;
+  final double gap;
+  const StatRow(this.children, {super.key, this.gap = 12});
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (c, box) {
+        if (box.maxWidth >= 560 || children.length < 3) {
+          return Row(children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) SizedBox(width: gap),
+              Expanded(child: children[i]),
+            ],
+          ]);
+        }
+        final w = (box.maxWidth - gap) / 2;
+        return Wrap(spacing: gap, runSpacing: gap, children: [for (final w0 in children) SizedBox(width: w, child: w0)]);
+      });
+}
+
 /// KPI tile: label, big value, optional delta, icon chip and a sparkline.
 class StatTile extends StatelessWidget {
   final String label;

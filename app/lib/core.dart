@@ -123,6 +123,19 @@ class Api {
     throw ApiError(msg, status: r.statusCode, body: body);
   }
 
+  /// Reads the clinic clock once and remembers the offset, so a phone whose own
+  /// date is wrong still books into the real day. Silent on any failure.
+  static Future<void> syncClinicClock() async {
+    try {
+      final r = await get('/api/public/time');
+      final epoch = (r is Map ? r['epoch'] : null);
+      if (epoch is num) {
+        final skew = Duration(milliseconds: epoch.toInt() - DateTime.now().millisecondsSinceEpoch);
+        if (skew.abs() > const Duration(minutes: 2)) clinicClockSkew = skew;
+      }
+    } catch (_) {}
+  }
+
   static Future<dynamic> get(String path, [Map<String, String>? q]) async {
     try {
       final r = await http.get(Uri.parse('$base$path').replace(queryParameters: q), headers: _h).timeout(const Duration(seconds: 20));
@@ -198,7 +211,11 @@ String inr(num? v) {
   }
   return '${neg ? '-' : ''}₹$d${parts.length > 1 ? '.${parts[1]}' : ''}';
 }
-String todayStr() => DateTime.now().toIso8601String().substring(0, 10);
+/// How far the clinic server is ahead of this phone. A wrong handset clock used to
+/// book tokens into 2020 and they never showed in today's queue.
+Duration clinicClockSkew = Duration.zero;
+DateTime clinicNow() => DateTime.now().add(clinicClockSkew);
+String todayStr() => clinicNow().toIso8601String().substring(0, 10);
 
 Color statusColor(String s) {
   switch (s) {

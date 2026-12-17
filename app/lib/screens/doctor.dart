@@ -90,15 +90,7 @@ class _DoctorHomeState extends State<DoctorHome> {
             ],
           ),
 
-          Row(children: [
-            Expanded(child: StatTile(label: I18n.t('In the queue'), value: '${waiting.length}', icon: Icons.groups_2_outlined, color: T.brand, sub: I18n.t('waiting to be seen'), onTap: () {})),
-            const SizedBox(width: 12),
-            Expanded(child: StatTile(label: I18n.t('Seen today'), value: '$seen', icon: Icons.task_alt_rounded, color: T.green, sub: I18n.t('consultations closed'))),
-            const SizedBox(width: 12),
-            Expanded(child: StatTile(label: I18n.t('With me now'), value: cur == null ? '0' : '1', icon: Icons.medical_services_outlined, color: cur == null ? T.muted : T.violet, sub: cur == null ? I18n.t('room is free') : '#${cur['token'] ?? ''} ${cur['patient_name'] ?? ''}')),
-            const SizedBox(width: 12),
-            Expanded(child: StatTile(label: I18n.t('Total today'), value: '${waiting.length + seen + (cur == null ? 0 : 1)}', icon: Icons.event_available_outlined, color: T.cyan, sub: I18n.t('booked and walk-in'))),
-          ]),
+          StatRow([StatTile(label: I18n.t('In the queue'), value: '${waiting.length}', icon: Icons.groups_2_outlined, color: T.brand, sub: I18n.t('waiting to be seen'), onTap: () {}), StatTile(label: I18n.t('Seen today'), value: '$seen', icon: Icons.task_alt_rounded, color: T.green, sub: I18n.t('consultations closed')), StatTile(label: I18n.t('With me now'), value: cur == null ? '0' : '1', icon: Icons.medical_services_outlined, color: cur == null ? T.muted : T.violet, sub: cur == null ? I18n.t('room is free') : '#${cur['token'] ?? ''} ${cur['patient_name'] ?? ''}'), StatTile(label: I18n.t('Total today'), value: '${waiting.length + seen + (cur == null ? 0 : 1)}', icon: Icons.event_available_outlined, color: T.cyan, sub: I18n.t('booked and walk-in'))]),
           const SizedBox(height: 16),
 
           LiveWall(compact: true, maxTiles: 4),

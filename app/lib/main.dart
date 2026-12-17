@@ -25,6 +25,9 @@ void main() async {
   await Api.load();
   await I18n.load();
   runApp(const YashClinicApp());
+  // Trust the clinic server's date over this phone's clock: a handset set to 2020
+  // used to book every token into 2020, so nothing appeared in today's queue.
+  Api.syncClinicClock();
   // Firebase push is the only channel; it quietly no-ops until the owner pastes
   // the config in Ops centre -> Messages.
   if (Api.token != null) PushService.start();

@@ -202,13 +202,7 @@ class HealthLocker extends StatelessWidget {
           sub: I18n.t('Prescriptions, lab reports, ECG and every past visit, kept safely'),
           actions: [OutlinedButton.icon(onPressed: r, icon: const Icon(Icons.refresh_rounded, size: 18), label: Text(I18n.t('Refresh')))],
         ),
-        Row(children: [
-          Expanded(child: StatTile(label: I18n.t('Family members'), value: '${fam.length}', icon: Icons.family_restroom_rounded, color: T.brand, sub: I18n.t('linked to your number'))),
-          const SizedBox(width: 12),
-          Expanded(child: StatTile(label: I18n.t('Records'), value: I18n.t('Always on'), icon: Icons.folder_special_outlined, color: T.violet, sub: I18n.t('nothing is ever lost'))),
-          const SizedBox(width: 12),
-          Expanded(child: StatTile(label: I18n.t('Shared with'), value: I18n.t('Your doctor'), icon: Icons.lock_outline_rounded, color: T.green, sub: I18n.t('private to you'))),
-        ]),
+        StatRow([StatTile(label: I18n.t('Family members'), value: '${fam.length}', icon: Icons.family_restroom_rounded, color: T.brand, sub: I18n.t('linked to your number')), StatTile(label: I18n.t('Records'), value: I18n.t('Always on'), icon: Icons.folder_special_outlined, color: T.violet, sub: I18n.t('nothing is ever lost')), StatTile(label: I18n.t('Shared with'), value: I18n.t('Your doctor'), icon: Icons.lock_outline_rounded, color: T.green, sub: I18n.t('private to you'))]),
         SecBar(I18n.t('Pick a person')),
         if (fam.isEmpty)
           Surface(child: Blank(title: I18n.t('No records yet'), body: I18n.t('Register once at the clinic reception, then your reports appear here.'), icon: Icons.folder_open))
@@ -300,13 +294,7 @@ class PatientBills extends StatelessWidget {
             actions: [OutlinedButton.icon(onPressed: r, icon: const Icon(Icons.refresh_rounded, size: 18), label: Text(I18n.t('Refresh')))],
           ),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(flex: 3, child: Row(children: [
-              Expanded(child: StatTile(label: I18n.t('Due now'), value: inr(due), icon: Icons.pending_actions_rounded, color: due > 0 ? T.red : T.green, sub: due > 0 ? I18n.t('pay by UPI in a tap') : I18n.t('nothing pending'))),
-              const SizedBox(width: 12),
-              Expanded(child: StatTile(label: I18n.t('Paid so far'), value: inr(paid), icon: Icons.check_circle_outline_rounded, color: T.green, sub: '${bills.where((i) => i['status'] == 'paid').length} ${I18n.t('bills settled')}')),
-              const SizedBox(width: 12),
-              Expanded(child: StatTile(label: I18n.t('Total billed'), value: inr(total), icon: Icons.receipt_long_outlined, color: T.brand, sub: '${bills.length} ${I18n.t('bills')}')),
-            ])),
+            Expanded(flex: 3, child: StatRow([StatTile(label: I18n.t('Due now'), value: inr(due), icon: Icons.pending_actions_rounded, color: due > 0 ? T.red : T.green, sub: due > 0 ? I18n.t('pay by UPI in a tap') : I18n.t('nothing pending')), StatTile(label: I18n.t('Paid so far'), value: inr(paid), icon: Icons.check_circle_outline_rounded, color: T.green, sub: '${bills.where((i) => i['status'] == 'paid').length} ${I18n.t('bills settled')}'), StatTile(label: I18n.t('Total billed'), value: inr(total), icon: Icons.receipt_long_outlined, color: T.brand, sub: '${bills.length} ${I18n.t('bills')}')])),
             if (total > 0) ...[
               const SizedBox(width: 14),
               Surface(

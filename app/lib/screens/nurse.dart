@@ -34,14 +34,7 @@ class _NurseHomeState extends State<NurseHome> {
             sub: '${todo.length} ${I18n.t('to capture')} • ${done.length} ${I18n.t('ready for the doctor')}',
             actions: [OutlinedButton.icon(onPressed: () => key.currentState?.reload(), icon: const Icon(Icons.refresh_rounded, size: 18), label: Text(I18n.t('Refresh')))],
           ),
-          Row(children: [
-            Expanded(child: StatTile(label: I18n.t('Triage pending'), value: '${todo.length}', icon: Icons.pending_actions_rounded, color: T.amber, sub: I18n.t('waiting for vitals'))),
-            const SizedBox(width: 12),
-            Expanded(child: StatTile(label: I18n.t('Ready for doctor'), value: '${done.length}', icon: Icons.fact_check_outlined, color: T.green, sub: I18n.t('vitals captured'))),
-            const SizedBox(width: 12),
-            Expanded(child: StatTile(label: I18n.t('Vitals today'), value: '${done.length}', icon: Icons.monitor_heart_outlined, color: T.violet, sub: I18n.t('captured by you'))),
-            const SizedBox(width: 12),
-            Expanded(child: StatTile(label: I18n.t('Booked today'), value: '${all.length}', icon: Icons.event_available_outlined, color: T.brand, sub: I18n.t('all appointments')))]),
+          StatRow([StatTile(label: I18n.t('Triage pending'), value: '${todo.length}', icon: Icons.pending_actions_rounded, color: T.amber, sub: I18n.t('waiting for vitals')), StatTile(label: I18n.t('Ready for doctor'), value: '${done.length}', icon: Icons.fact_check_outlined, color: T.green, sub: I18n.t('vitals captured')), StatTile(label: I18n.t('Vitals today'), value: '${done.length}', icon: Icons.monitor_heart_outlined, color: T.violet, sub: I18n.t('captured by you')), StatTile(label: I18n.t('Booked today'), value: '${all.length}', icon: Icons.event_available_outlined, color: T.brand, sub: I18n.t('all appointments'))]),
           if (todo.isNotEmpty) ...[
             LiveVitalsPanel(patientId: todo.first['patient_id'] as int, visitId: null),
             const SizedBox(height: 16),
