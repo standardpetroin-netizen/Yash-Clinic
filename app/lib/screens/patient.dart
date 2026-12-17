@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../i18n.dart';
 import '../core.dart';
 import '../design.dart';
+import 'live.dart';
 import 'reception.dart' show BookingSheet;
 
 Future<List> _family() async {
@@ -56,6 +57,8 @@ class _PatientHomeClassicState extends State<PatientHomeClassic> {
                     Text('#${upcoming.first['token']}', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
                   ]),
                 ),
+          const SizedBox(height: 14),
+          const MyLiveReadings(),
             ]),
           ),
           const SizedBox(height: 16),

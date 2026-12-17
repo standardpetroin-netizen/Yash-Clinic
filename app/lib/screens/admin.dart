@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../i18n.dart';
 import '../core.dart';
 import '../design.dart';
+import 'live.dart';
 import 'hardware.dart';
 import 'liveflow.dart';
 import 'reception.dart';
@@ -70,6 +71,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
               FilledButton.icon(onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => const LiveFlowScreen())), icon: const Icon(Icons.play_circle_outline_rounded, size: 18), label: Text(I18n.t('Live flow'))),
             ],
           ),
+          const SizedBox(height: 16),
+          LiveWall(compact: true, maxTiles: 4),
+          const SizedBox(height: 16),
 
           // Reference-style KPI strip: small label, big number, tinted icon, status bar.
           LayoutBuilder(builder: (c, box) {

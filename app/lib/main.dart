@@ -163,20 +163,16 @@ class _LoginScreenState extends State<LoginScreen> {
   final abhaCtl = TextEditingController();
   final abhaLast4 = TextEditingController();
 
-  Future<void> _patientSignIn() async {
+  Future<void> _codeSignIn() async {
     if (Api.base.trim().isEmpty) { _serverDialog(); return; }
+    final code = codeCtl.text.replaceAll(RegExp(r'[^0-9A-Za-z]'), '').toUpperCase();
+    if (code.length < 6) { toast(context, t('Enter the code you were given'), error: true); return; }
     setState(() => busy = true);
     try {
-      if (patientMode == 'code') {
-        final code = codeCtl.text.replaceAll(RegExp(r'[^0-9A-Za-z]'), '').toUpperCase();
-        if (code.length != 10) { toast(context, t('The reception code is 10 characters'), error: true); setState(() => busy = false); return; }
-        final r = await Api.post('/api/auth/patient-code', {'code': code});
-        Api.token = r['token']; Api.user = Map<String, dynamic>.from(r['user']); await Api.saveSession();
-      } else {
-        if (abhaCtl.text.trim().length < 4 || abhaLast4.text.trim().length != 4) { toast(context, t('ABHA and the last 4 digits of your mobile'), error: true); setState(() => busy = false); return; }
-        final r = await Api.post('/api/auth/abha', {'abha': abhaCtl.text.trim(), 'phone_last4': abhaLast4.text.trim()});
-        Api.token = r['token']; Api.user = Map<String, dynamic>.from(r['user']); await Api.saveSession();
-      }
+      final r = await Api.post('/api/auth/code', {'code': code});
+      Api.token = r['token'];
+      Api.user = Map<String, dynamic>.from(r['user']);
+      await Api.saveSession();
       widget.onLogin();
     } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
     if (mounted) setState(() => busy = false);
@@ -189,23 +185,6 @@ class _LoginScreenState extends State<LoginScreen> {
     super.initState();
     if (Api.base.trim().isEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _serverDialog());
   }
-
-  Future<void> _submit() async {
-    if (Api.base.trim().isEmpty) { _serverDialog(); return; }
-    if (phone.text.trim().length < 10 || pass.text.isEmpty) { toast(context, t('Mobile number and password required'), error: true); return; }
-    setState(() => busy = true);
-    try {
-      if (signup) {
-        if (name.text.trim().isEmpty) { toast(context, t('Enter your name'), error: true); setState(() => busy = false); return; }
-        final r = await Api.post('/api/auth/patient-signup', {'name': name.text.trim(), 'phone': phone.text.trim(), 'password': pass.text});
-        Api.token = r['token']; Api.user = Map<String, dynamic>.from(r['user']); await Api.saveSession();
-      } else { await Api.login(phone.text.trim(), pass.text); }
-      widget.onLogin();
-    } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
-    if (mounted) setState(() => busy = false);
-  }
-
-  void _quick(String p, String pw) { phone.text = p; pass.text = pw; _submit(); }
 
   void _serverDialog() {
     final c = TextEditingController(text: Api.base);
@@ -226,115 +205,45 @@ class _LoginScreenState extends State<LoginScreen> {
     ));
   }
 
-  Widget _modeChip(String mode, String label) => InkWell(
-        onTap: () => setState(() => patientMode = mode),
-        borderRadius: BorderRadius.circular(11),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: patientMode == mode ? T.brand : Colors.white,
-            borderRadius: BorderRadius.circular(11),
-            border: Border.all(color: patientMode == mode ? T.brand : T.line),
-          ),
-          child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: patientMode == mode ? Colors.white : T.ink2)),
-        ),
-      );
-
   Widget _form(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Text(signup ? t('Create a patient account') : t('Sign in to your clinic'), style: Tx.h1),
-        const SizedBox(height: 4),
-        Text(signup ? t('Your reports, prescriptions and bills in one place.') : t('Reception, doctors, pharmacy, lab and billing stay in sync.'), style: Tx.small),
-        const SizedBox(height: 20),
-        // patients: reception code or ABHA, no password to forget
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: T.brandSofter, borderRadius: BorderRadius.circular(18), border: Border.all(color: T.line)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              const IconChip(Icons.person_outline_rounded, color: T.brand, size: 32),
-              const SizedBox(width: 10),
-              Expanded(child: Text(t('Patient sign in'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: T.ink))),
-            ]),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: _modeChip('code', t('Reception code'))),
-              const SizedBox(width: 8),
-              Expanded(child: _modeChip('abha', 'ABHA')),
-            ]),
-            const SizedBox(height: 10),
-            if (patientMode == 'code') ...[
-              TextField(controller: codeCtl, textCapitalization: TextCapitalization.characters, maxLength: 10,
-                decoration: InputDecoration(hintText: '9876541234', counterText: '', prefixIcon: const Icon(Icons.key_rounded), labelText: t('10-character code')),
-                onSubmitted: (_) => _patientSignIn()),
-              const SizedBox(height: 4),
-              Text(t('First 6 digits of your mobile + last 4 of Aadhaar, printed at reception.'), style: Tx.tiny),
-            ] else ...[
-              TextField(controller: abhaCtl, decoration: InputDecoration(hintText: '91-2345-6789-0123 or name@abdm', prefixIcon: const Icon(Icons.badge_outlined), labelText: t('ABHA number or address'))),
-              const SizedBox(height: 8),
-              TextField(controller: abhaLast4, keyboardType: TextInputType.number, maxLength: 4,
-                decoration: InputDecoration(hintText: '4321', counterText: '', prefixIcon: const Icon(Icons.phone_iphone_rounded), labelText: t('Mobile last 4')),
-                onSubmitted: (_) => _patientSignIn()),
-            ],
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: busy ? null : _patientSignIn,
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
-              icon: const Icon(Icons.login_rounded, size: 18),
-              label: Text(t('Open my records'), style: const TextStyle(fontWeight: FontWeight.w800)),
-            ),
-          ]),
-        ),
-        const SizedBox(height: 16),
-        Row(children: [const Expanded(child: Divider(color: T.line)), Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(t('STAFF LOGIN'), style: Tx.label)), const Expanded(child: Divider(color: T.line))]),
-        const SizedBox(height: 12),
-        if (signup) ...[
-          Field(label: t('Full name'), child: TextField(controller: name, decoration: InputDecoration(hintText: 'Asha Verma', prefixIcon: const Icon(Icons.person_outline)))),
-        ],
-        Field(label: t('Mobile number'), child: TextField(controller: phone, keyboardType: TextInputType.phone, maxLength: 10, decoration: InputDecoration(hintText: '98765 43210', prefixIcon: const Icon(Icons.phone_outlined), counterText: ''))),
-        Field(label: t('Password'), child: TextField(controller: pass, obscureText: hide, onSubmitted: (_) => _submit(), decoration: InputDecoration(hintText: '••••••••', prefixIcon: const Icon(Icons.lock_outline), suffixIcon: IconButton(icon: Icon(hide ? Icons.visibility_off : Icons.visibility, size: 19), onPressed: () => setState(() => hide = !hide))))),
+        Text(t('Enter your clinic code'), style: Tx.h1),
         const SizedBox(height: 6),
+        Text(t('One code opens the clinic. Staff codes come from the admin, patient codes from reception.'), style: Tx.small),
+        const SizedBox(height: 18),
+        Field(label: t('Your code'), child: TextField(
+          controller: codeCtl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          maxLength: 12,
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 3.2),
+          decoration: const InputDecoration(hintText: 'DOC-4K7P2', counterText: '', prefixIcon: Icon(Icons.key_rounded)),
+          onSubmitted: (_) => _codeSignIn(),
+        )),
+        const SizedBox(height: 10),
         FilledButton(
-          onPressed: busy ? null : _submit,
+          onPressed: busy ? null : _codeSignIn,
           style: FilledButton.styleFrom(minimumSize: const Size(0, 52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
           child: busy
               ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
               : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text(signup ? t('Create account') : t('Login'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  Text(t('Open Yash Clinic'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                   const SizedBox(width: 8), const Icon(Icons.arrow_forward_rounded, size: 18),
                 ]),
         ),
-        TextButton(onPressed: () => setState(() => signup = !signup), child: Text(signup ? t('Already have an account? Login') : t('New patient? Create an account'))),
-        if (!signup) ...[
-          const SizedBox(height: 6),
-          Row(children: [const Expanded(child: Divider(color: T.line)), Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(t('DEMO LOGIN (tap to fill)'), style: Tx.label)), const Expanded(child: Divider(color: T.line))]),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-            for (final d in const [
-              ['Admin', '9000000001', 'admin123', Icons.admin_panel_settings_outlined],
-              ['Doctor', '9000000002', 'doctor123', Icons.medical_services_outlined],
-              ['Reception', '9000000005', 'desk123', Icons.support_agent],
-              ['Nurse', '9000000006', 'nurse123', Icons.monitor_heart_outlined],
-              ['Pharmacy', '9000000007', 'pharma123', Icons.medication_outlined],
-              ['Lab', '9000000008', 'lab123', Icons.biotech_outlined],
-              ['Patient', '9811111111', 'patient123', Icons.person_outline],
-            ])
-              _demoChip(d[0] as String, d[1] as String, d[2] as String, d[3] as IconData),
-          ]),
-        ],
         const SizedBox(height: 14),
-        Center(child: TextButton.icon(onPressed: _serverDialog, icon: const Icon(Icons.dns_outlined, size: 16), label: Text(Api.base.isEmpty ? t('Set the clinic server address first') : Api.base.replaceFirst('https://', ''), style: const TextStyle(fontSize: 12)))),
-      ]);
-
-  Widget _demoChip(String label, String p, String pw, IconData icon) => InkWell(
-        onTap: busy ? null : () => _quick(p, pw),
-        borderRadius: BorderRadius.circular(30),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(color: T.brandSofter, borderRadius: BorderRadius.circular(30), border: Border.all(color: T.line)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 14, color: T.brand), const SizedBox(width: 6), Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: T.ink))]),
+        Surface(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [const IconChip(Icons.badge_outlined, color: T.brand, size: 30), const SizedBox(width: 10), Text(t('Who gives the code'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5))]),
+            const SizedBox(height: 8),
+            Text(t('Doctors, nurses, reception, pharmacy and lab get theirs from the admin panel, one code each, revocable any time.'), style: Tx.tiny),
+            const SizedBox(height: 4),
+            Text(t('Patients get a 10-character code at reception: first 6 digits of the mobile + last 4 of Aadhaar.'), style: Tx.tiny),
+          ]),
         ),
-      );
+        const SizedBox(height: 10),
+        Center(child: TextButton.icon(onPressed: _serverDialog, icon: const Icon(Icons.dns_outlined, size: 16), label: Text(Api.base.isEmpty ? t('Set server address') : Api.base.replaceFirst('https://', ''), style: const TextStyle(fontSize: 11.5)))),
+      ]);
 
   Widget _brandPanel() => Stack(fit: StackFit.expand, children: [
         Image.asset('assets/doctor-hero.png', fit: BoxFit.cover, alignment: Alignment.topCenter),
@@ -488,7 +397,7 @@ class NavItem {
 List<NavItem> navFor(String role) {
   switch (role) {
     case 'admin':
-      return [NavItem(t('Dashboard'), Icons.dashboard_outlined, const AdminDashboard()), NavItem(t('Live flow'), Icons.timeline, const LiveFlowScreen()), NavItem(t('Reception'), Icons.support_agent, const ReceptionHome()), NavItem(t('Billing'), Icons.receipt_long_outlined, const BillingScreen()), NavItem(t('Staff & HR'), Icons.badge_outlined, const HrScreen()), NavItem(t('Payroll'), Icons.payments_outlined, const PayrollScreen()), NavItem(t('Devices'), Icons.sensors, const DeviceFleetScreen()), NavItem(t('CCTV'), Icons.videocam_outlined, const CctvScreen())];
+      return [NavItem(t('Dashboard'), Icons.dashboard_outlined, const AdminDashboard()), NavItem(t('Live flow'), Icons.timeline, const LiveFlowScreen()), NavItem(t('Reception'), Icons.support_agent, const ReceptionHome()), NavItem(t('Billing'), Icons.receipt_long_outlined, const BillingScreen()), NavItem(t('Staff & HR'), Icons.badge_outlined, const HrScreen()), NavItem(t('Payroll'), Icons.payments_outlined, const PayrollScreen()), NavItem(t('Devices'), Icons.sensors, const DeviceFleetScreen()), NavItem(t('Access codes'), Icons.key_outlined, const AccessCodesScreen()), NavItem(t('CCTV'), Icons.videocam_outlined, const CctvScreen())];
     case 'reception':
       return [NavItem(t('Queue'), Icons.format_list_numbered, const ReceptionHome()), NavItem(t('Live flow'), Icons.timeline, const LiveFlowScreen()), NavItem(t('Billing'), Icons.receipt_long_outlined, const BillingScreen()), NavItem(t('Roster'), Icons.calendar_month_outlined, const MyWorkScreen()), NavItem(t('My pay'), Icons.account_balance_wallet_outlined, const MyPayScreen()), NavItem(t('CCTV'), Icons.videocam_outlined, const CctvScreen())];
     case 'nurse':

@@ -4,6 +4,7 @@ import '../i18n.dart';
 import '../core.dart';
 import '../design.dart';
 import 'patient.dart' show BookScreen, HealthLocker, PatientBills;
+import 'live.dart';
 
 /// Patient home, rebuilt to the reference layout: a light greeting header, search,
 /// one clear upcoming appointment, a speciality grid, popular doctors, health
@@ -48,6 +49,8 @@ class _PatientHomeState extends State<PatientHome> {
             const SizedBox(height: 14),
             _SearchBar(onTap: () => _book(c)),
             const SizedBox(height: 16),
+            const MyLiveReadings(),
+            const SizedBox(height: 14),
             if (upcoming.isEmpty)
               _NoApptCard(onBook: () => _book(c))
             else

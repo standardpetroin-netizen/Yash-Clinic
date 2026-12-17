@@ -76,6 +76,8 @@ class _DoctorHomeState extends State<DoctorHome> {
           ]),
           const SizedBox(height: 16),
 
+          LiveWall(compact: true, maxTiles: 4),
+          const SizedBox(height: 16),
           if (cur != null) ...[
             LiveVitalsPanel(patientId: cur['patient_id'] as int, visitId: null),
             const SizedBox(height: 16),

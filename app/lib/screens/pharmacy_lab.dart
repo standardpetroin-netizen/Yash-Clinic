@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../i18n.dart';
 import '../core.dart';
 import '../design.dart';
+import 'live.dart';
 import 'reception.dart' show InvoiceSheet;
 
 // ======================= Pharmacy =======================
@@ -88,6 +89,8 @@ class _PharmOrdersState extends State<_PharmOrders> {
         final stockValue = items.fold<double>(0, (a, i) => a + ((i['stock'] as num? ?? 0) * (i['price'] as num? ?? 0)).toDouble());
         final lines = l.fold<int>(0, (a, o) => a + ((o['items'] as List?)?.length ?? 0));
         return PageScroll(maxWidth: 1000, children: [
+          LiveWall(compact: true, maxTiles: 4),
+          const SizedBox(height: 16),
           PageHead(
             title: I18n.t('Prescriptions to dispense'),
             sub: '${l.length} ${I18n.t('waiting at the counter')}',
@@ -352,6 +355,8 @@ class _LabScreenState extends State<LabScreen> {
         final collected = all.where((o) => o['status'] == 'collected').length;
         final reported = all.where((o) => o['status'] == 'reported').length;
         return PageScroll(maxWidth: 1000, children: [
+          LiveWall(compact: true, maxTiles: 4),
+          const SizedBox(height: 16),
           PageHead(
             title: I18n.t('Lab worklist'),
             sub: '${all.length} ${I18n.t('orders')} • ${ordered} ${I18n.t('to collect')} • ${collected} ${I18n.t('in the lab')}',

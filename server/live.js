@@ -13,6 +13,8 @@ module.exports = function mountLive({ app, db, auth, audit, notify, today, J, pa
   const addCol = (t, name, type) => { if (!cols(t).includes(name)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${name} ${type}`); };
   addCol('patients', 'aadhaar_last4', 'TEXT');
   addCol('patients', 'login_code', 'TEXT');
+  addCol('users', 'login_code', 'TEXT');
+  addCol('users', 'code_issued_at', 'TEXT');
   db.exec(`CREATE TABLE IF NOT EXISTS patient_captures (
     id INTEGER PRIMARY KEY AUTOINCREMENT, patient_id INTEGER, visit_id INTEGER, device_id INTEGER,
     title TEXT, note TEXT, reading TEXT, image TEXT, captured_by INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP
@@ -72,7 +74,7 @@ module.exports = function mountLive({ app, db, auth, audit, notify, today, J, pa
       id: d.id, name: d.name, category: d.category, model: d.model, protocol: d.protocol,
       location: d.location, status: d.status, last_seen: d.last_seen, token: d.token,
       kind: CAT_LABEL[d.category] || d.category,
-      latest: latest ? { id: latest.id, kind: latest.kind, at: latest.created_at, summary: summarise(latest.kind, latest.payload), payload: latest.payload, patient } : null,
+      latest: latest ? { id: latest.id, kind: latest.kind, at: latest.created_at, age_minutes: ageMinutes(latest.created_at), summary: summarise(latest.kind, latest.payload), payload: latest.payload, patient } : null,
       age_minutes: mins, live, trend,
       readings_today: db.prepare("SELECT COUNT(*) c FROM device_events WHERE device_id=? AND date(created_at)=date('now')").get(d.id).c,
     };
@@ -98,7 +100,13 @@ module.exports = function mountLive({ app, db, auth, audit, notify, today, J, pa
 
   /** One patient's live reading stream: what the nurse/doctor actually needs at the bedside. */
   app.get('/api/live/patient/:id', auth(), (req, res) => {
-    const pid = Number(req.params.id) || 0;
+    // a patient may only open their own streams; staff can open anyone's
+    let pid = Number(req.params.id) || 0;
+    if (req.user.role === 'patient') {
+      const own = db.prepare('SELECT id FROM patients WHERE user_id=? ORDER BY id LIMIT 1').get(req.user.id);
+      if (!own) return res.status(403).json({ error: 'Is account se koi patient record juda nahi hai' });
+      pid = own.id;
+    }
     const since = new Date(Date.now() - 30 * 60000).toISOString().replace('T', ' ').replace(/\..*/, '');
     const rows = db.prepare(`SELECT e.*, d.name dname, d.category, d.location FROM device_events e
       JOIN devices d ON d.id=e.device_id
@@ -163,6 +171,93 @@ module.exports = function mountLive({ app, db, auth, audit, notify, today, J, pa
     db.prepare("UPDATE devices SET status='online', last_seen=?, last_payload=? WHERE id=?").run(nowIso(), J(payload), d.id);
     audit(req.user.id, 'test_reading', 'device', d.id, J(payload));
     res.json({ ok: true, event_id: r.lastInsertRowid, payload, summary: summarise('vitals', payload), device: deviceSnapshot(db.prepare('SELECT * FROM devices WHERE id=?').get(d.id)) });
+  });
+
+  // ------------------------------------------------- staff access codes (admin issues)
+  // One login format for the whole clinic: admin issues a code to every doctor, nurse,
+  // receptionist, pharmacist, lab tech; reception issues a code to every patient.
+  const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const newCode = (role) => {
+    const prefix = { admin: 'ADM', doctor: 'DOC', nurse: 'NUR', reception: 'REC', pharmacy: 'PHR', lab: 'LAB' }[role] || 'STF';
+    let body = '';
+    for (let i = 0; i < 5; i++) body += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+    return `${prefix}-${body}`;
+  };
+  const ensureStaffCodes = () => {
+    const staff = db.prepare("SELECT id, role FROM users WHERE role<>'patient' AND active=1 AND (login_code IS NULL OR login_code='')").all();
+    for (const u of staff) {
+      let code = newCode(u.role);
+      let guard = 0;
+      while (db.prepare('SELECT id FROM users WHERE login_code=?').get(code) && guard++ < 20) code = newCode(u.role);
+      db.prepare('UPDATE users SET login_code=? WHERE id=?').run(code, u.id);
+    }
+    return staff.length;
+  };
+  try { ensureStaffCodes(); } catch (e) { console.warn('[codes]', e.message); }
+
+  // admin view: who holds which code
+  app.get('/api/staff/codes', auth(['admin']), (req, res) => {
+    ensureStaffCodes();
+    res.json(db.prepare("SELECT id,name,role,specialty,phone,active,login_code,code_issued_at FROM users WHERE role<>'patient' ORDER BY role, name").all());
+  });
+  app.post('/api/staff/:id/code', auth(['admin']), (req, res) => {
+    const u = db.prepare("SELECT * FROM users WHERE id=? AND role<>'patient'").get(req.params.id);
+    if (!u) return res.status(404).json({ error: 'Staff member nahi mila' });
+    let code = newCode(u.role);
+    let guard = 0;
+    while (db.prepare('SELECT id FROM users WHERE login_code=?').get(code) && guard++ < 20) code = newCode(u.role);
+    db.prepare("UPDATE users SET login_code=?, code_issued_at=datetime('now','localtime') WHERE id=?").run(code, u.id);
+    audit(req.user.id, 'issue_code', 'user', u.id, `${u.name} (${u.role})`);
+    res.json({ id: u.id, name: u.name, role: u.role, code });
+  });
+  app.delete('/api/staff/:id/code', auth(['admin']), (req, res) => {
+    const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
+    if (!u) return res.status(404).json({ error: 'Staff member nahi mila' });
+    db.prepare('UPDATE users SET login_code=NULL WHERE id=?').run(u.id);
+    audit(req.user.id, 'revoke_code', 'user', u.id, u.name);
+    res.json({ ok: true });
+  });
+
+  // the single sign-in: staff code first, then the patient's reception code
+  app.post('/api/auth/code', (req, res) => {
+    const raw = String((req.body || {}).code || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+    if (raw.length < 6) return res.status(400).json({ error: 'Code daalein (staff code ya patient ka 10-digit code)' });
+    const staff = db.prepare("SELECT * FROM users WHERE upper(replace(login_code,'-',''))=? AND role<>'patient' AND active=1").get(raw)
+      || db.prepare("SELECT * FROM users WHERE upper(login_code)=? AND role<>'patient' AND active=1").get(String((req.body || {}).code || '').toUpperCase().trim());
+    if (staff) {
+      const token = jwt.sign({ id: staff.id, role: staff.role, name: staff.name }, SECRET, { expiresIn: '12h' });
+      audit(staff.id, 'login', 'user', staff.id, 'code');
+      return res.json({ kind: 'staff', token, user: { id: staff.id, name: staff.name, role: staff.role, phone: staff.phone, specialty: staff.specialty, fee: staff.fee, reg_no: staff.reg_no } });
+    }
+    if (raw.length === 10) {
+      const p = db.prepare("SELECT * FROM patients WHERE upper(replace(login_code,'-',''))=? ORDER BY id DESC LIMIT 1").get(raw)
+        || db.prepare("SELECT * FROM patients WHERE substr(replace(phone,' ',''),1,6)=? AND aadhaar_last4=? ORDER BY id DESC LIMIT 1").get(raw.slice(0, 6), raw.slice(6));
+      if (p) {
+        const out = issuePatientToken(p, p.phone);
+        audit(out.user.id, 'login', 'patient_code', p.id, null);
+        return res.json({ kind: 'patient', ...out, patient: { id: p.id, name: p.name, uhid: p.uhid } });
+      }
+    }
+    return res.status(401).json({ error: 'Ye code kaam nahi kar raha. Admin ya reception se naya code lein.' });
+  });
+
+  // patient's own transparency view: the machines watching them, and their captures
+  app.get('/api/my/live', auth(['patient']), (req, res) => {
+    const p = db.prepare('SELECT id FROM patients WHERE user_id=? ORDER BY id LIMIT 1').get(req.user.id);
+    if (!p) return res.json({ streams: [], captures: [] });
+    const since = new Date(Date.now() - 30 * 60000).toISOString().replace('T', ' ').replace(/\..*/, '');
+    const rows = db.prepare(`SELECT e.id, e.kind, e.payload, e.created_at, d.name dname, d.category, d.location FROM device_events e
+      JOIN devices d ON d.id=e.device_id WHERE e.patient_id=? AND e.created_at>=? ORDER BY e.id DESC LIMIT 40`).all(p.id, since);
+    const seen = {};
+    const streams = [];
+    for (const r of rows) {
+      if (seen[r.dname]) continue;
+      seen[r.dname] = 1;
+      const payload = parse(r.payload, {}) || {};
+      const mins = Math.max(0, Math.round((Date.now() - new Date(String(r.created_at).replace(' ', 'T') + 'Z').getTime()) / 60000));
+      streams.push({ device: r.dname, category: r.category, location: r.location, summary: summarise(r.kind, payload), age_minutes: mins, readings: 1 });
+    }
+    res.json({ streams, captures: db.prepare('SELECT id,title,note,created_at FROM patient_captures WHERE patient_id=? ORDER BY id DESC LIMIT 20').all(p.id) });
   });
 
   // ---------------------------------------------------------------- patient sign-in

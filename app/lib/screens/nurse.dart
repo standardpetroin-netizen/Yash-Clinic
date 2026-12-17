@@ -45,6 +45,8 @@ class _NurseHomeState extends State<NurseHome> {
             LiveVitalsPanel(patientId: todo.first['patient_id'] as int, visitId: null),
             const SizedBox(height: 16),
           ],
+          LiveWall(compact: true, maxTiles: 4),
+          const SizedBox(height: 16),
           SectionHead(I18n.t('Patients for triage'), sub: I18n.t('Open a card to capture vitals, complaints and history')),
           if (todo.isEmpty)
             Surface(child: Blank(title: I18n.t('Nobody waiting for triage'), body: I18n.t('Check-ins from reception appear here.'), icon: Icons.verified_outlined))

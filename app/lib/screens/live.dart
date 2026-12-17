@@ -572,3 +572,308 @@ class _PatientCodeBarState extends State<PatientCodeBar> {
     );
   }
 }
+
+// ------------------------------------------------------------------ live wall
+/// Every machine in the clinic, streaming. This is the transparency panel: doctor,
+/// nurse, admin, pharmacy and lab all see the same wall, and a patient sees only the
+/// machines pointed at them.
+class LiveWall extends StatefulWidget {
+  const LiveWall({super.key, this.compact = false, this.maxTiles});
+  final bool compact;
+  final int? maxTiles;
+  @override
+  State<LiveWall> createState() => _LiveWallState();
+}
+
+class _LiveWallState extends State<LiveWall> {
+  Timer? _t;
+  Map<String, dynamic> _feed = {};
+  String _filter = 'all';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _t = Timer.periodic(const Duration(seconds: 3), (_) => _load());
+  }
+
+  @override
+  void dispose() { _t?.cancel(); super.dispose(); }
+
+  Future<void> _load() async {
+    try {
+      final r = Map<String, dynamic>.from(await Api.get('/api/live/feed'));
+      if (mounted) setState(() => _feed = r);
+    } catch (_) {}
+  }
+
+  static const _cats = [
+    ['all', 'All machines'],
+    ['vitals', 'Vitals'],
+    ['ecg', 'ECG'],
+    ['lab', 'Lab'],
+    ['imaging', 'Imaging'],
+    ['biometric', 'Biometric'],
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final devices = List<Map>.from((_feed['devices'] as List?) ?? []);
+    final counts = Map<String, dynamic>.from((_feed['counts'] as Map?) ?? {});
+    final shown = devices.where((d) {
+      if (_filter == 'all') return true;
+      if (_filter == 'vitals') return ['vitals', 'poc'].contains(d['category']);
+      return d['category'] == _filter;
+    }).toList();
+    final list = widget.maxTiles != null && shown.length > widget.maxTiles! ? shown.take(widget.maxTiles!).toList() : shown;
+
+    return Surface(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Container(width: 9, height: 9, decoration: BoxDecoration(color: (counts['live'] ?? 0) > 0 ? T.green : T.muted, shape: BoxShape.circle)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(I18n.t('Live from every machine'), style: Tx.h2)),
+          Tag('${counts['live'] ?? 0} ${I18n.t('streaming')}', color: T.green),
+          const SizedBox(width: 6),
+          Tag('${counts['devices'] ?? devices.length} ${I18n.t('connected')}', color: T.brand),
+          if (widget.compact) ...[
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: I18n.t('Open the full wall'),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeviceFleetScreen())),
+              icon: const Icon(Icons.open_in_full_rounded, size: 17),
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+        ]),
+        if (!widget.compact) ...[
+          const SizedBox(height: 10),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final c in _cats)
+              GestureDetector(
+                onTap: () => setState(() => _filter = c[0]),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _filter == c[0] ? T.brand : T.surface,
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: _filter == c[0] ? T.brand : T.line),
+                  ),
+                  child: Text(I18n.t(c[1]), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _filter == c[0] ? Colors.white : T.ink2)),
+                ),
+              ),
+          ]),
+        ],
+        const SizedBox(height: 12),
+        if (list.isEmpty)
+          Blank(title: I18n.t('No machine has sent a reading yet'), body: I18n.t('Connect a machine or press Test on the Devices screen.'), icon: Icons.sensors_off_rounded)
+        else
+          LayoutBuilder(builder: (c, box) {
+            final cols = box.maxWidth > 980 ? 4 : box.maxWidth > 660 ? 3 : 2;
+            final w = (box.maxWidth - (cols - 1) * 10) / cols;
+            return Wrap(spacing: 10, runSpacing: 10, children: [
+              for (final d in list)
+                SizedBox(width: w, child: _tile(d)),
+            ]);
+          }),
+      ]),
+    );
+  }
+
+  Widget _tile(Map d) {
+    final live = d['live'] == true;
+    final latest = Map<String, dynamic>.from((d['latest'] as Map?) ?? {});
+    final patient = latest['patient'] is Map ? Map.from(latest['patient']) : null;
+    final trend = List.from((d['trend'] as List?) ?? []);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: live ? T.surface : T.brandSofter.withValues(alpha: .5),
+        borderRadius: BorderRadius.circular(T.rSm),
+        border: Border.all(color: live ? T.green.withValues(alpha: .35) : T.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          IconChip(_catIcon[d['category']] ?? Icons.devices_other, color: live ? T.brand : T.muted, size: 28),
+          const SizedBox(width: 7),
+          Expanded(child: Text('${d['name']}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, height: 1.2), maxLines: 2, overflow: TextOverflow.ellipsis)),
+        ]),
+        const SizedBox(height: 8),
+        if (latest.isNotEmpty) ...[
+          Text('${latest['summary'] ?? ''}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, height: 1.3, color: T.ink), maxLines: 3, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 4),
+          Row(children: [
+            Container(width: 6, height: 6, decoration: BoxDecoration(color: live ? T.green : T.amber, shape: BoxShape.circle)),
+            const SizedBox(width: 5),
+            Text(live ? I18n.t('live now') : _ago(latest['age_minutes'] as int?), style: Tx.tiny.copyWith(color: live ? T.green : T.muted, fontWeight: FontWeight.w700)),
+          ]),
+          if (patient != null) ...[
+            const SizedBox(height: 6),
+            Tag('${patient['name'] ?? ''}', color: T.violet),
+          ],
+          if (trend.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            SizedBox(height: 22, child: Spark(data: trend.map((e) => (e as num).toDouble()).toList(), color: T.brand)),
+          ],
+        ] else
+          Text(I18n.t('waiting for first reading'), style: Tx.tiny),
+      ]),
+    );
+  }
+}
+
+// ------------------------------------------------------- patient transparency view
+class MyLiveReadings extends StatefulWidget {
+  const MyLiveReadings({super.key});
+  @override
+  State<MyLiveReadings> createState() => _MyLiveReadingsState();
+}
+
+class _MyLiveReadingsState extends State<MyLiveReadings> {
+  Timer? _t;
+  List streams = [];
+  List captures = [];
+
+  @override
+  void initState() { super.initState(); _load(); _t = Timer.periodic(const Duration(seconds: 4), (_) => _load()); }
+  @override
+  void dispose() { _t?.cancel(); super.dispose(); }
+
+  Future<void> _load() async {
+    try {
+      final r = Map<String, dynamic>.from(await Api.get('/api/my/live'));
+      if (mounted) setState(() { streams = List.from(r['streams'] ?? []); captures = List.from(r['captures'] ?? []); });
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (streams.isEmpty && captures.isEmpty) return const SizedBox.shrink();
+    return Surface(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const IconChip(Icons.visibility_outlined, color: T.brand, size: 30),
+          const SizedBox(width: 10),
+          Expanded(child: Text(I18n.t('Your live readings'), style: Tx.h2)),
+          if (streams.isNotEmpty) Tag('${streams.length} ${I18n.t('live')}', color: T.green),
+        ]),
+        const SizedBox(height: 4),
+        Text(I18n.t('These machines are reading you right now. Nothing is hidden.'), style: Tx.tiny),
+        const SizedBox(height: 12),
+        for (final s in streams)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(children: [
+              Container(width: 8, height: 8, decoration: BoxDecoration(color: (s['age_minutes'] as int? ?? 99) <= 5 ? T.green : T.amber, shape: BoxShape.circle)),
+              const SizedBox(width: 8),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${s['device']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                Text('${s['summary'] ?? ''}', style: Tx.tiny),
+              ])),
+              Text(_ago(s['age_minutes'] as int?), style: Tx.tiny),
+            ]),
+          ),
+        if (captures.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(I18n.t('Saved in your file'), style: Tx.label),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final c in captures.take(4))
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.network('${Api.base}/api/captures/${c['id']}/image', headers: Api.imageHeaders, width: 150, height: 46, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              ),
+          ]),
+        ],
+      ]),
+    );
+  }
+}
+
+// --------------------------------------------------------- admin: access codes
+class AccessCodesScreen extends StatefulWidget {
+  const AccessCodesScreen({super.key});
+  @override
+  State<AccessCodesScreen> createState() => _AccessCodesScreenState();
+}
+
+class _AccessCodesScreenState extends State<AccessCodesScreen> {
+  final key = GlobalKey<LoaderState<List>>();
+
+  Future<void> _issue(Map u) async {
+    try {
+      final r = await Api.post('/api/staff/${u['id']}/code', {});
+      if (mounted) { toast(context, '${u['name']}: ${r['code']}'); key.currentState?.reload(); }
+    } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
+  }
+
+  Future<void> _revoke(Map u) async {
+    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: Text(I18n.t('Revoke this code?')),
+      content: Text('${u['name']} ${I18n.t('will be signed out and will need a new code.')}'),
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(I18n.t('Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(I18n.t('Revoke')))],
+    ));
+    if (ok != true) return;
+    try { await Api.delete('/api/staff/${u['id']}/code'); if (mounted) { toast(context, I18n.t('Code revoked')); key.currentState?.reload(); } }
+    on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
+  }
+
+  @override
+  Widget build(BuildContext context) => Loader<List>(key: key, load: () async => List.from(await Api.get('/api/staff/codes')), builder: (c, all, reload) {
+        final staff = all.where((u) => u['role'] != 'patient').toList();
+        final withCode = staff.where((u) => (u['login_code'] ?? '').toString().isNotEmpty).length;
+        return PageScroll(maxWidth: 1000, children: [
+          PageHead(
+            crumb: I18n.t('Admin'),
+            title: I18n.t('Access codes'),
+            sub: '${staff.length} ${I18n.t('staff')} • $withCode ${I18n.t('holding a code')}',
+            actions: [OutlinedButton.icon(onPressed: () => key.currentState?.reload(), icon: const Icon(Icons.refresh_rounded, size: 18), label: Text(I18n.t('Refresh')))],
+          ),
+          Surface(child: Row(children: [
+            const IconChip(Icons.key_rounded, color: T.brand, size: 38),
+            const SizedBox(width: 12),
+            Expanded(child: Text(I18n.t('One code per person. Give it to them, they sign in with it, and revoke it the day they leave. Patients get their code at reception.'), style: Tx.small)),
+          ])),
+          SecBar(I18n.t('Doctors, nurses and desk'), action: '${staff.length}'),
+          for (final u in staff)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Surface(
+                padding: const EdgeInsets.all(14),
+                child: Row(children: [
+                  Avatar('${u['name']}', size: 42),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Flexible(child: Text('${u['name']}', style: Tx.h2, overflow: TextOverflow.ellipsis)),
+                      const SizedBox(width: 8),
+                      Tag('${u['role']}'.toUpperCase(), color: T.brand),
+                      if (u['active'] == 0) ...[const SizedBox(width: 6), Tag(I18n.t('inactive'), color: T.red)],
+                    ]),
+                    Text([u['specialty'], u['phone']].where((x) => x != null && '$x'.isNotEmpty).join(' • '), style: Tx.tiny),
+                    const SizedBox(height: 6),
+                    Row(children: [
+                      Text((u['login_code'] ?? '').toString().isEmpty ? I18n.t('no code yet') : '${u['login_code']}',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.6, color: (u['login_code'] ?? '').toString().isEmpty ? T.muted : T.ink)),
+                      if ((u['code_issued_at'] ?? '').toString().isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Text(I18n.t('issued') + ' ${u['code_issued_at']}', style: Tx.tiny),
+                      ],
+                    ]),
+                  ])),
+                  const SizedBox(width: 8),
+                  OutlinedButton(onPressed: () => _issue(u), child: Text((u['login_code'] ?? '').toString().isEmpty ? I18n.t('Give code') : I18n.t('New code'))),
+                  if ((u['login_code'] ?? '').toString().isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    IconButton(onPressed: () => _revoke(u), icon: const Icon(Icons.block_rounded, size: 18, color: T.red), tooltip: I18n.t('Revoke')),
+                  ],
+                ]),
+              ),
+            ),
+        ]);
+      });
+}
