@@ -26,7 +26,7 @@ function adminRow() {
   try { return db().prepare("SELECT id,name,login_code FROM users WHERE role='admin' AND active=1 ORDER BY id LIMIT 1").get(); } catch (_) { return null; }
 }
 
-module.exports = function setup({ app, db: _db }) {
+module.exports = function setup({ app, db: _db, auth }) {
   // Public status: is this clinic still unopened, and if so what is the admin code.
   app.get('/api/setup/status', (req, res) => {
     const firstLogin = getFlag();
@@ -52,6 +52,13 @@ module.exports = function setup({ app, db: _db }) {
       app_url: '/app/',
       console_url: '/admin',
     });
+  });
+
+  // Lets the owner re-show the one-time code if he has not signed in yet.
+  app.post('/api/setup/reopen', auth(['admin']), (req, res) => {
+    const d = db();
+    d.prepare('DELETE FROM settings WHERE key=?').run(KEY);
+    res.json({ ok: true, note: 'The one-time page shows the admin code again until the next admin login.' });
   });
 
   // Called by the sign-in route the moment an admin actually gets in.

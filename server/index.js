@@ -1146,7 +1146,7 @@ global.__alarms = alarms;
 // live device fabric, patient capture into the case study, and code/ABHA sign-in
 const live = require('./live')({ app, db, auth, audit, notify, today, J, parse, bcrypt, jwt, SECRET, nowIso });
 const REL = require('./modules/reliability');
-require('./modules/setup')({ app, db });
+require('./modules/setup')({ app, db, auth });
 require('./modules/clinic9')({ app, db, auth, audit, J, parse, nowIso, today });
 const CLIN = require('./modules/clinical');
 const QUAL = require('./modules/quality');
