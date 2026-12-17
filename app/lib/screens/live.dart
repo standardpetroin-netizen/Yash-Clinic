@@ -882,11 +882,20 @@ class _DeviceConsoleScreenState extends State<DeviceConsoleScreen> {
     super.dispose();
   }
 
-  Future<List> _load() async => List.from(await Api.get('/api/devices/${d['id']}/events'));
+  /// The patient this machine is currently working on. Kept across refreshes so a
+  /// test reading does not silently drop the patient the real reading carried.
+  int? patientId;
+
+  Future<List> _load() async {
+    final rows = List.from(await Api.get('/api/devices/${d['id']}/events'));
+    final tagged = rows.firstWhere((e) => e['patient_id'] != null, orElse: () => null);
+    if (tagged != null) patientId = tagged['patient_id'] as int?;
+    return rows;
+  }
 
   Future<void> _test() async {
     try {
-      await Api.post('/api/devices/${d['id']}/test-reading', {});
+      await Api.post('/api/devices/${d['id']}/test-reading', patientId == null ? {} : {'patient_id': patientId});
       key.currentState?.reload();
       if (mounted) toast(context, I18n.t('Test reading received'));
     } on ApiError catch (e) {
@@ -1016,7 +1025,10 @@ class _DeviceConsoleScreenState extends State<DeviceConsoleScreen> {
               final latest = events.isEmpty ? null : Map.from(events.first);
               final mins = latest == null ? null : _minutes(latest['created_at']);
               final live = mins != null && mins < 5;
-              final patient = d['latest'] is Map ? (d['latest'] as Map)['patient'] : null;
+              var patient = d['latest'] is Map ? (d['latest'] as Map)['patient'] : null;
+              if (patient == null && patientId != null) {
+                patient = {'id': patientId, 'name': '${I18n.t('Patient')} #$patientId', 'uhid': ''};
+              }
               final (big, label, unit) = _headline(latest);
               final chips = _chips(latest);
               final wave = latest == null ? const <double>[] : _wave(Map.from(latest['payload'] as Map? ?? {}));
