@@ -186,8 +186,9 @@ app.put('/api/patients/:id', auth(['reception', 'nurse', 'doctor']), (req, res) 
   const b = req.body || {}; const cur = db.prepare('SELECT * FROM patients WHERE id=?').get(req.params.id);
   if (!cur) return res.status(404).json({ error: 'Not found' });
   const m = { ...cur, ...b };
-  db.prepare('UPDATE patients SET name=?,age=?,gender=?,phone=?,address=?,blood_group=?,allergies=?,chronic=? WHERE id=?')
-    .run(m.name, m.age, m.gender, m.phone, m.address, m.blood_group, m.allergies, m.chronic, cur.id);
+  db.prepare('UPDATE patients SET name=?,age=?,gender=?,phone=?,address=?,blood_group=?,allergies=?,chronic=?,dob=?,referral_source=? WHERE id=?')
+    .run(m.name, m.age, m.gender, m.phone, m.address, m.blood_group, m.allergies, m.chronic,
+      b.dob !== undefined ? b.dob : cur.dob, b.referral_source !== undefined ? b.referral_source : cur.referral_source, cur.id);
   audit(req.user.id, 'update', 'patient', cur.id);
   res.json(patientOut(db.prepare('SELECT * FROM patients WHERE id=?').get(cur.id)));
 });
