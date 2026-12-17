@@ -27,6 +27,33 @@ app.use(cors());
 app.use(express.json({ limit: '20mb' }));
 app.use(express.text({ type: ['text/plain', 'application/hl7-v2', 'application/astm', 'application/xml', 'text/xml'], limit: '10mb' }));
 
+// Login hardening: a burst of guesses is stopped before it reaches the handlers.
+const SEC = require('./modules/security');
+app.use('/api/auth', (req, res, next) => {
+  const bucket = req.path.indexOf('/login') === 0 ? 'login' : 'code';
+  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'unknown';
+  const extra = String((req.body && (req.body.phone || req.body.code)) || '').replace(/\D/g, '').slice(0, 12);
+  const key = bucket + ':' + ip + (extra ? ':' + extra : '');
+  const wait = SEC.locked(key);
+  if (wait) {
+    res.setHeader('Retry-After', String(wait));
+    return res.status(429).json({ error: 'Bahut zyada galat koshish. ' + Math.ceil(wait / 60) + ' minute baad try karein.', retry_after: wait });
+  }
+  const r = SEC.hit(bucket, key);
+  if (r.blocked) {
+    res.setHeader('Retry-After', String(r.retry_after));
+    return res.status(429).json({ error: 'Bahut zyada koshish. ' + Math.ceil(r.retry_after / 60) + ' minute baad try karein.', retry_after: r.retry_after });
+  }
+  res.on('finish', () => {
+    if (res.statusCode < 400) SEC.clearKey(bucket, key);
+    else if (res.statusCode === 401 || res.statusCode === 403) {
+      SEC.failKey(key);
+      try { audit(null, 'login_failed', bucket, null, key.replace(/:[^:]*$/, '')); } catch {}
+    }
+  });
+  next();
+});
+
 app.use('/api', (req, res, next) => {
   if (!dbError || req.path === '/health') return next();
   res.status(503).json({ ok: false, error: 'Database start nahi hui', detail: String((dbError && dbError.message) || dbError).slice(0, 300) });
@@ -36,7 +63,15 @@ const J = JSON.stringify;
 const parse = (s, d = null) => { try { return JSON.parse(s); } catch { return d; } };
 const nowIso = () => new Date().toISOString();
 const audit = (uid, action, entity, id, detail) => db.prepare('INSERT INTO audit_log(user_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?)').run(uid || null, action, entity, id || null, detail ? String(detail).slice(0, 500) : null);
-const notify = (phone, message, patient_id, channel = 'whatsapp') => db.prepare('INSERT INTO notifications(channel,to_phone,patient_id,message,status) VALUES(?,?,?,?,?)').run(channel, phone, patient_id || null, message, 'sent');
+// Every patient-facing message goes into the outbox and is delivered by the
+// gateway that is configured (WhatsApp Cloud API / MSG91). The in-app feed keeps
+// its own row so staff still see what was sent.
+const MSG = require('./modules/messaging');
+const notify = (phone, message, patient_id, channel = 'whatsapp') => {
+  const r = db.prepare('INSERT INTO notifications(channel,to_phone,patient_id,message,status) VALUES(?,?,?,?,?)').run(channel, phone, patient_id || null, message, 'queued');
+  try { MSG.queue({ phone, body: message, channel, patient_id: patient_id || null }); } catch (e) { console.error('[notify]', (e && e.message) || e); }
+  return r;
+};
 
 // ---------------- auth ----------------
 function auth(roles) {
@@ -112,6 +147,7 @@ app.post('/api/patients', auth(['reception', 'nurse', 'doctor']), (req, res) => 
 });
 app.get('/api/patients/:id', auth(), (req, res) => {
   const p = db.prepare('SELECT * FROM patients WHERE id=?').get(req.params.id);
+  if (p) audit(req.user.id, 'view', 'patient', p.id, req.user.role + ' opened the record');
   if (!p) return res.status(404).json({ error: 'Patient nahi mila' });
   if (req.user.role === 'patient') {
     const own = db.prepare('SELECT user_id FROM patients WHERE id=?').get(p.id);
@@ -499,6 +535,14 @@ app.post('/api/pharmacy/orders/:id/dispense', auth(['pharmacy']), (req, res) => 
   const o = db.prepare('SELECT * FROM pharmacy_orders WHERE id=?').get(req.params.id);
   const rx = db.prepare('SELECT * FROM prescriptions WHERE id=?').get(o.prescription_id);
   const subs = req.body.substitutions || {};
+  // Allergy, duplicate therapy, paediatric and pregnancy checks before anything
+  // leaves the shelf. A critical hit needs an explicit override with a reason.
+  const PHARM = require('./modules/pharmacy');
+  const basket = (parse(rx.items, []) || []).map((i) => subs[i.drug_id] || i.drug_id);
+  const warnings = PHARM.checkBasket(o.patient_id, basket);
+  const critical = warnings.filter((w) => w.level === 'critical');
+  if (critical.length && !req.body.override) return res.status(409).json({ error: 'Safety check: dawa rok di gayi', warnings });
+  if (critical.length) audit(req.user.id, 'override', 'dispense', o.id, String(req.body.override_reason || '').slice(0, 200));
   const items = parse(rx.items, []); const lines = []; const shortages = [];
   let sub = 0, gst = 0;
   for (const it of items) {
@@ -511,7 +555,7 @@ app.post('/api/pharmacy/orders/:id/dispense', auth(['pharmacy']), (req, res) => 
   const inv = db.prepare("INSERT INTO invoices(patient_id,visit_id,kind,items,subtotal,gst,total,created_by) VALUES(?,?,?,?,?,?,?,?)").run(o.patient_id, o.visit_id, 'pharmacy', J(lines), sub, gst, total, req.user.id).lastInsertRowid;
   db.prepare("UPDATE pharmacy_orders SET status='dispensed', invoice_id=? WHERE id=?").run(inv, o.id);
   audit(req.user.id, 'dispense', 'pharmacy_order', o.id);
-  res.json({ invoice_id: inv, total, shortages });
+  res.json({ invoice_id: inv, total, shortages, warnings });
 });
 app.get('/api/pharmacy/inventory', auth(['pharmacy']), (req, res) => {
   const rows = db.prepare(`SELECT b.*, d.name, d.generic, d.barcode, d.price FROM drug_batches b JOIN drugs d ON d.id=b.drug_id ORDER BY b.expiry`).all();
@@ -1113,6 +1157,45 @@ app.get('/api/health', (req, res) => res.json({
   node: process.version,
   detail: dbError ? String((dbError && dbError.message) || dbError).slice(0, 300) : undefined,
 }));
+// ---- operations modules (messages, documents, money, stock, recalls, claims,
+// equipment, push, security console, backups) ----
+const MODULES = ['./modules/messaging', './modules/docs', './modules/finance', './modules/pharmacy',
+  './modules/recalls', './modules/claims', './modules/equipment', './modules/push',
+  './modules/security', './modules/backup'];
+MODULES.forEach((m) => {
+  try { require(m).mount(app, { auth, db, audit, notify, today, J, parse }); }
+  catch (e) { console.error('[module] ' + m + ' failed:', (e && e.stack) || e); }
+});
+
+app.get('/api/ops/summary', auth(['admin']), (req, res) => {
+  const d = db;
+  const count = (sql, ...a) => { try { return d.prepare(sql).get(...a).n; } catch { return 0; } };
+  const MSGM = require('./modules/messaging');
+  const FIN = require('./modules/finance');
+  const PH = require('./modules/pharmacy');
+  const RC = require('./modules/recalls');
+  let pnl = null, expiringValue = 0, recalls = [];
+  try { const t = today(); pnl = FIN.pnl(t.slice(0, 8) + '01', t); } catch (e) { pnl = null; }
+  try { expiringValue = PH.expiring(90).reduce((s, r) => s + r.value, 0); } catch {}
+  try { RC.scan(); recalls = RC.list(7); } catch {}
+  res.json({
+    messages: {
+      queued: count("SELECT COUNT(*) n FROM message_outbox WHERE status IN ('queued','retry')"),
+      no_provider: count("SELECT COUNT(*) n FROM message_outbox WHERE status='no_provider'"),
+      failed: count("SELECT COUNT(*) n FROM message_outbox WHERE status='failed'"),
+      sent_today: count("SELECT COUNT(*) n FROM message_outbox WHERE status='sent' AND date(sent_at)=date('now')"),
+      channels: ['whatsapp', 'sms', 'email'].map((c) => ({ channel: c, ready: !!MSGM.providerFor(c) })),
+    },
+    money: pnl ? { collected: pnl.revenue.collected, expenses: pnl.expenses.total, net: pnl.net, due: pnl.revenue.due } : null,
+    pharmacy: { expiring_90d: Math.round(expiringValue * 100) / 100, payables: PH.payables().reduce((s, r) => s + (r.due || 0), 0) },
+    recalls: { due: recalls.length, overdue: recalls.filter((r) => r.due_date < today()).length },
+    claims_pending: count("SELECT COUNT(*) n FROM claims WHERE status NOT IN ('settled','rejected')"),
+    backups: (() => { try { return require('./modules/backup').list().length; } catch { return 0; } })(),
+    alerts_open: count('SELECT COUNT(*) n FROM alerts WHERE ack_at IS NULL'),
+    push_configured: !!require('./modules/push').serviceAccount(),
+  });
+});
+
 app.use('/app', express.static(path.join(__dirname, 'public', 'app')));
 app.use('/downloads', express.static(path.join(__dirname, 'public', 'downloads')));
 app.use('/board', (req, res) => res.sendFile(path.join(__dirname, 'public', 'board.html')));

@@ -140,6 +140,10 @@ class _PatientHomeState extends State<PatientHome> {
               Surface(child: Blank(title: I18n.t('No records yet'), body: I18n.t('Your visit history appears here after the first consultation.'), icon: Icons.folder_open_rounded))
             else
               for (final a in past.take(4)) Padding(padding: const EdgeInsets.only(bottom: 9), child: _PastRow(a: Map.from(a))),
+            if (past.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              const _FeedbackCard(),
+            ],
             const SizedBox(height: 24),
           ]);
         },
@@ -322,6 +326,46 @@ class _UpcomingCard extends StatelessWidget {
             ),
             const SizedBox(width: 9),
             Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  // Move the same appointment instead of cancelling and re-booking.
+                  final date = TextEditingController(text: '${a['date']}');
+                  final time = TextEditingController(text: '${a['time']}');
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: Text(I18n.t('Move this appointment')),
+                      content: Column(mainAxisSize: MainAxisSize.min, children: [
+                        TextField(controller: date, decoration: InputDecoration(labelText: I18n.t('New date (YYYY-MM-DD)'))),
+                        const SizedBox(height: 8),
+                        TextField(controller: time, decoration: InputDecoration(labelText: I18n.t('New time (HH:MM)'))),
+                      ]),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(I18n.t('Cancel'))),
+                        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(I18n.t('Move'))),
+                      ],
+                    ),
+                  );
+                  if (ok != true) return;
+                  try {
+                    await Api.post('/api/my/appointments/${a['id']}/reschedule', {'date': date.text.trim(), 'time': time.text.trim()});
+                    onChanged();
+                    if (context.mounted) toast(context, I18n.t('Appointment moved'));
+                  } on ApiError catch (e) {
+                    if (context.mounted) toast(context, e.message, error: true);
+                  }
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: T.brand,
+                  side: BorderSide(color: T.brand.withValues(alpha: .35)),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                label: Text(I18n.t('Reschedule'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              ),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
               child: ElevatedButton.icon(
                 onPressed: onBook,
                 icon: const Icon(Icons.add_rounded, size: 16),
@@ -420,5 +464,61 @@ class _PastRow extends StatelessWidget {
           ),
           const Icon(Icons.chevron_right_rounded, color: T.faint),
         ]),
+      );
+}
+
+
+/// Two-tap visit feedback. A low score goes straight to the owner as an SMS,
+/// so an unhappy patient is a phone call, not a review on Google.
+class _FeedbackCard extends StatefulWidget {
+  const _FeedbackCard();
+  @override
+  State<_FeedbackCard> createState() => _FeedbackCardState();
+}
+
+class _FeedbackCardState extends State<_FeedbackCard> {
+  int score = 0;
+  bool sent = false;
+  final comment = TextEditingController();
+
+  @override
+  Widget build(BuildContext context) => Surface(
+        title: I18n.t('How was your last visit?'),
+        sub: I18n.t('Your answer goes to the clinic owner, not to a public review page.'),
+        child: sent
+            ? Row(children: [
+                const Icon(Icons.check_circle_rounded, color: T.green),
+                const SizedBox(width: 8),
+                Expanded(child: Text(I18n.t('Thank you, your feedback is with the clinic.'), style: Tx.small)),
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  for (var i = 1; i <= 5; i++)
+                    IconButton(
+                      onPressed: () => setState(() => score = i),
+                      icon: Icon(i <= score ? Icons.star_rounded : Icons.star_outline_rounded, color: T.amber, size: 30),
+                    ),
+                ]),
+                const SizedBox(height: 4),
+                TextField(controller: comment, maxLines: 2, decoration: InputDecoration(hintText: I18n.t('Anything we should fix? (optional)'))),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    onPressed: score == 0
+                        ? null
+                        : () async {
+                            try {
+                              await Api.post('/api/feedback', {'score': score, 'comment': comment.text.trim()});
+                              if (mounted) setState(() => sent = true);
+                            } catch (e) {
+                              if (mounted) toast(context, '$e', error: true);
+                            }
+                          },
+                    icon: const Icon(Icons.send_rounded, size: 16),
+                    label: Text(I18n.t('Send feedback')),
+                  ),
+                ),
+              ]),
       );
 }

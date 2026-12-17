@@ -99,6 +99,25 @@ module.exports = ({ app, db, auth, audit, notify, J, parse, nowIso, jwt, SECRET 
         .run(o.patient_id || null, `${o.title}${o.body ? ' · ' + o.body : ''}`);
     });
     audit && audit(null, 'alert', o.kind || 'reading', r.lastInsertRowid, J({ title: o.title, severity: o.severity }));
+    // Beyond the in-app strip: a real message and a push, so a danger reading is
+    // never only visible to whoever happens to be looking at the screen.
+    try {
+      const MSGM = require('./modules/messaging');
+      const PUSH = require('./modules/push');
+      const ids = who.map((u) => u.id);
+      const staff = db.prepare(`SELECT id, name, phone FROM users WHERE id IN (${ids.map(() => '?').join(',')}) AND phone IS NOT NULL`).all(...ids);
+      staff.forEach((u) => MSGM.queue({
+        phone: u.phone, channel: 'sms', template: 'danger_alert',
+        body: `Yash Clinic ALERT: ${o.title}${o.body ? ' - ' + o.body : ''}`,
+        user_id: u.id,
+      }));
+      PUSH.notifyUsers(ids, {
+        title: 'Yash Clinic · ' + (o.title || 'Alert'),
+        body: o.body || o.title,
+        critical: (o.severity || 'critical') === 'critical',
+        data: { alert_id: r.lastInsertRowid, kind: o.kind || 'reading', severity: o.severity || 'critical', sound: '1' },
+      }).catch(() => {});
+    } catch (e) { console.error('[alert fanout]', (e && e.message) || e); }
     return { id: r.lastInsertRowid, ...o, notified: seen.size };
   }
 
@@ -204,7 +223,7 @@ module.exports = ({ app, db, auth, audit, notify, J, parse, nowIso, jwt, SECRET 
     const bytes = Math.round(String(file).replace(/^data:[^,]+,/, '').length * 0.75);
     const r = db.prepare(`INSERT INTO prescription_files(patient_id,visit_id,doctor_id,title,note,mime,bytes,file,uploaded_by)
       VALUES(?,?,?,?,?,?,?,?,?)`).run(pid, b.visit_id || null, req.user.role === 'doctor' ? req.user.id : null,
-      b.title || 'Prescription', b.note || null, mime, bytes, file, req.user.id);
+      b.title || 'Prescription', b.note || null, mime, bytes, require('./modules/security').encryptDataUri(file), req.user.id);
     db.prepare('INSERT INTO documents(patient_id,visit_id,kind,title,content,source) VALUES(?,?,?,?,?,?)')
       .run(pid, b.visit_id || null, 'prescription-file', b.title || 'Prescription',
         J({ prescription_file_id: r.lastInsertRowid, note: b.note || null, mime }), 'upload');
@@ -234,9 +253,11 @@ module.exports = ({ app, db, auth, audit, notify, J, parse, nowIso, jwt, SECRET 
     const f = db.prepare('SELECT * FROM prescription_files WHERE id=?').get(req.params.id);
     if (!f) return res.status(404).end();
     if (req.user.role === 'patient' && Number(req.user.patient_id || req.user.id) !== Number(f.patient_id)) return res.status(403).end();
-    const b64 = String(f.file).replace(/^data:[^,]+,/, '');
+    let buf;
+    try { buf = require('./modules/security').decryptToBuffer(f.file); }
+    catch { buf = Buffer.from(String(f.file).replace(/^data:[^,]+,/, ''), 'base64'); }
     res.set('Cache-Control', 'private, max-age=600');
-    res.type(f.mime || 'application/octet-stream').send(Buffer.from(b64, 'base64'));
+    res.type(f.mime || 'application/octet-stream').send(buf);
   });
 
   app.delete('/api/prescriptions/:id', auth(['doctor', 'admin']), (req, res) => {

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../i18n.dart';
 import '../core.dart';
 import '../design.dart';
+import 'ops.dart';
 import 'live.dart';
 import 'reception.dart' show BookingSheet;
 
@@ -233,6 +234,19 @@ class HealthLocker extends StatelessWidget {
                         Tag(I18n.t('Lab reports'), color: T.violet, icon: Icons.biotech_outlined),
                         Tag(I18n.t('ECG'), color: T.cyan, icon: Icons.monitor_heart_outlined),
                       ]),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        OutlinedButton.icon(
+                          onPressed: () => openDoc(c, '/api/patients/${p['id']}/record.pdf'),
+                          icon: const Icon(Icons.download_rounded, size: 16),
+                          label: Text(I18n.t('Download full record')),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => sheet(c, (x) => _PrescriptionList(patient: Map.from(p)), full: true),
+                          icon: const Icon(Icons.medication_outlined, size: 16),
+                          label: Text(I18n.t('Prescriptions')),
+                        ),
+                      ]),
                     ])),
                     const Icon(Icons.chevron_right_rounded, color: T.faint),
                   ]),
@@ -331,9 +345,52 @@ class PatientBills extends StatelessWidget {
                 const SizedBox(height: 10),
                 SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: () => _pay(c, i, r), icon: const Icon(Icons.qr_code_2), label: Text(I18n.t('Pay with UPI')))),
               ],
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(child: OutlinedButton.icon(onPressed: () => openDoc(c, '/api/invoices/${i['id']}/pdf'), icon: const Icon(Icons.picture_as_pdf_outlined, size: 17), label: Text(I18n.t('Invoice PDF')))),
+                const SizedBox(width: 8),
+                Expanded(child: OutlinedButton.icon(onPressed: () => openDoc(c, '/api/invoices/${i['id']}/receipt.pdf?width=80'), icon: const Icon(Icons.receipt_outlined, size: 17), label: Text(I18n.t('Receipt')))),
+              ]),
             ],
           ))),
           if (notes.isNotEmpty) Section(I18n.t('Messages from the clinic'), [for (final n in notes.take(8)) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(n['channel'] == 'sms' ? Icons.sms_outlined : Icons.chat_outlined, size: 18, color: kBrand), title: Text('${n['message']}', style: const TextStyle(fontSize: 13)), subtitle: Text('${n['created_at']}', style: const TextStyle(fontSize: 11)))]),
         ]);
       });
+}
+
+
+// A patient's own prescriptions, each one openable as the printed PDF.
+class _PrescriptionList extends StatelessWidget {
+  const _PrescriptionList({required this.patient});
+  final Map patient;
+  @override
+  Widget build(BuildContext context) => Loader<List>(
+        load: () async => List.from(await Api.get('/api/patients/${patient['id']}/prescriptions')),
+        builder: (c, rows, reload) => PageScroll(maxWidth: 820, children: [
+          PageHead(crumb: I18n.t('My records'), title: I18n.t('Prescriptions'), sub: '${patient['name']} • ${patient['uhid'] ?? ''}'),
+          if (rows.isEmpty)
+            Surface(child: Blank(title: I18n.t('Nothing here yet'), body: I18n.t('A prescription appears after your consultation.'), icon: Icons.medication_outlined))
+          else
+            for (final r in rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Surface(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(children: [
+                    IconChip(r['mime'] == 'application/pdf' ? Icons.picture_as_pdf_outlined : Icons.image_outlined, color: T.brand, size: 42),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${r['title'] ?? 'Prescription'}', style: Tx.h3),
+                      Text('${r['doctor_name'] ?? ''} • ${'${r['created_at']}'.substring(0, 10)}', style: Tx.tiny),
+                    ])),
+                    OutlinedButton.icon(
+                      onPressed: () => openDoc(c, '/api/prescriptions/${r['id']}/file'),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                      label: Text(I18n.t('Open')),
+                    ),
+                  ]),
+                ),
+              ),
+        ]),
+      );
 }

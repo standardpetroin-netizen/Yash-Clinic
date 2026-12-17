@@ -4,6 +4,7 @@ import '../i18n.dart';
 import '../core.dart';
 import 'common.dart';
 import '../design.dart';
+import 'ops.dart';
 import 'rx.dart';
 import 'live.dart';
 
@@ -235,6 +236,25 @@ class _ConsultScreenState extends State<ConsultScreen> {
       });
       if (!mounted) return;
       toast(context, I18n.t('Visit complete. Prescription sent to pharmacy and lab.'));
+      // The printed prescription is what the patient carries home, so offer it
+      // right here instead of hiding it in a menu.
+      final rxId = r is Map ? r['prescription_id'] : null;
+      if (rxId != null) {
+        final print = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            icon: const Icon(Icons.print_outlined, color: T.brand, size: 36),
+            title: Text(I18n.t('Prescription ready')),
+            content: Text(I18n.t('Print it for the patient, or let them open it in the app.')),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(I18n.t('Later'))),
+              FilledButton.icon(onPressed: () => Navigator.pop(ctx, true), icon: const Icon(Icons.print_outlined, size: 18), label: Text(I18n.t('Print prescription'))),
+            ],
+          ),
+        );
+        if (print == true && mounted) await openDoc(context, '/api/prescriptions/$rxId/pdf');
+      }
+      if (!mounted) return;
       Navigator.pop(context, r);
     } on ApiError catch (e) {
       if (e.status == 409 && e.body is Map && e.body['alerts'] != null) {

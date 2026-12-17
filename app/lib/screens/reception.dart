@@ -5,6 +5,7 @@ import 'package:signature/signature.dart';
 import '../i18n.dart';
 import '../core.dart';
 import '../design.dart';
+import 'ops.dart';
 import 'common.dart';
 
 // ================= Reception home: live queue + quick actions =================
@@ -553,7 +554,18 @@ class _BillingScreenState extends State<BillingScreen> {
                         Text(inr(i['total']), style: Tx.num.copyWith(fontSize: 19)),
                         Text(i['status'] == 'paid' ? I18n.t('Settled') : '${I18n.t('Due')} ${inr((i['total'] as num? ?? 0) - (i['paid'] as num? ?? 0))}', style: Tx.tiny.copyWith(color: i['status'] == 'paid' ? T.green : T.red)),
                       ]),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 4),
+                      PopupMenuButton<String>(
+                        tooltip: I18n.t('Print'),
+                        icon: const Icon(Icons.print_outlined, color: T.brand),
+                        onSelected: (v) => openDoc(context, v == 'thermal'
+                            ? '/api/invoices/${i['id']}/receipt.pdf?width=80'
+                            : '/api/invoices/${i['id']}/pdf'),
+                        itemBuilder: (c) => [
+                          PopupMenuItem(value: 'a4', child: Text(I18n.t('GST invoice (A4)'))),
+                          PopupMenuItem(value: 'thermal', child: Text(I18n.t('Thermal receipt (80mm)'))),
+                        ],
+                      ),
                       const Icon(Icons.chevron_right_rounded, color: T.faint),
                     ]),
                   ),

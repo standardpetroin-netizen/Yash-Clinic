@@ -143,3 +143,20 @@ Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam, Punjabi and Odia.
   string is not written yet.
 - Ten Noto script fonts are bundled (`app/assets/fonts`), so every script renders on devices and
   browsers that have no local Indic font.
+
+## Operations (added 17 Dec 2026)
+
+- Real WhatsApp / MSG91 SMS delivery with a durable outbox, retries and per-message errors
+- GST invoice, thermal receipt, prescription, lab report, payslip and full patient record as PDFs
+- Expenses, profit and loss, day book, GSTR-1, HSN, TDS register and CSV exports for the CA
+- Pharmacy GRN: supplier bills create batches with expiry and cost; payables, near-expiry,
+  expiry returns, stock value
+- Dispense safety: allergy families, duplicate therapy, paediatric and pregnancy checks that
+  block a dispense unless a reason is recorded
+- Follow-up recall list with reminders, no-show tracking, staff and patient reschedule, visit
+  feedback with NPS and an instant SMS to the owner on a low score
+- Insurance / TPA claims with pre-auth and settlement tracking
+- Equipment register with calibration and AMC due alerts
+- Nightly database backups with rotation, download and one-click restore
+- Login rate limits and lockouts, patient record view audit, prescription files encrypted at rest
+- Firebase push plumbing for alarms when the app is closed (needs one service account key)

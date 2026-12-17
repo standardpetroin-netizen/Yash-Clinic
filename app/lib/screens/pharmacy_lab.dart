@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../i18n.dart';
 import '../core.dart';
 import '../design.dart';
+import 'ops.dart';
 import 'live.dart';
 import 'reception.dart' show InvoiceSheet;
 
@@ -433,7 +434,16 @@ class _LabScreenState extends State<LabScreen> {
                     const SizedBox(height: 12),
                     Row(children: [
                       if (o['status'] == 'reported')
-                        Expanded(child: Text(I18n.t('PDF report sent to the patient on WhatsApp'), style: Tx.tiny))
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton.icon(
+                              onPressed: () => openDoc(context, '/api/lab/orders/${o['id']}/report.pdf'),
+                              icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                              label: Text(I18n.t('Print report')),
+                            ),
+                          ),
+                        )
                       else
                         const Spacer(),
                       if (!widget.readOnly && o['status'] == 'ordered')
