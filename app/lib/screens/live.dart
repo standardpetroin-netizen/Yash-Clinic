@@ -7,6 +7,7 @@ import '../core.dart';
 import '../i18n.dart';
 import '../design.dart';
 import 'hardware.dart' show AddHardwareSheet;
+import 'patient360.dart' show Patient360;
 import 'package:url_launcher/url_launcher.dart';
 
 /// The live half of the clinic: what the machines are reading right now, and the
@@ -134,7 +135,7 @@ class _DeviceFleetScreenState extends State<DeviceFleetScreen> {
               final cols = box.maxWidth > 980 ? 3 : box.maxWidth > 620 ? 2 : 1;
               final w = (box.maxWidth - (cols - 1) * 12) / cols;
               return Wrap(spacing: 12, runSpacing: 12, children: [
-                for (final d in list) SizedBox(width: w, child: _DeviceCard(d: d, onOpen: () => sheet(c, (x) => _DeviceSheet(d: d), full: true), onTest: () => _test(d, reload))),
+                for (final d in list) SizedBox(width: w, child: _DeviceCard(d: d, onOpen: () => Navigator.push(c, MaterialPageRoute(builder: (_) => DeviceConsoleScreen(device: Map.from(d)))), onTest: () => _test(d, reload))),
               ]);
             }),
             const SizedBox(height: 8),
@@ -260,38 +261,6 @@ class _DeviceCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DeviceSheet extends StatelessWidget {
-  final Map d;
-  const _DeviceSheet({required this.d});
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(18),
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              IconChip(_catIcon[d['category']] ?? Icons.devices_other, color: T.brand, size: 42),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${d['name']}', style: Tx.h2),
-                  Text('${d['model'] ?? ''} • ${d['protocol'] ?? ''} • ${d['location'] ?? ''}', style: Tx.tiny),
-                ]),
-              ),
-            ]),
-            const SizedBox(height: 14),
-            DeviceReadings(deviceId: d['id'] as int),
-            const SizedBox(height: 14),
-            if (d['token'] != null)
-              Surface(
-                title: I18n.t('Machine token'),
-                sub: I18n.t('Paste this into the machine or the Edge Agent'),
-                child: SelectableText('${d['token']}', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-              ),
-          ]),
-        ),
-      );
 }
 
 /// Last readings of one machine, live.
@@ -876,4 +845,447 @@ class _AccessCodesScreenState extends State<AccessCodesScreen> {
             ),
         ]);
       });
+}
+
+// ---------------------------------------------------------------- machine console
+/// What the Open button opens: one machine, big and honest.
+///
+/// The same screen serves the demo and the real hardware. Nothing here is
+/// hard-coded: the numbers, the waveform, the patient and the age all come from
+/// `/api/devices/:id/events`, which the machine or the Edge Agent fills. Plug the
+/// real machine in, push its first reading, and every element below replaces
+/// itself with the real value within three seconds.
+class DeviceConsoleScreen extends StatefulWidget {
+  final Map device;
+  const DeviceConsoleScreen({super.key, required this.device});
+  @override
+  State<DeviceConsoleScreen> createState() => _DeviceConsoleScreenState();
+}
+
+class _DeviceConsoleScreenState extends State<DeviceConsoleScreen> {
+  final key = GlobalKey<LoaderState<List>>();
+  final shot = GlobalKey();
+  Timer? t;
+  bool saving = false;
+
+  Map get d => widget.device;
+
+  @override
+  void initState() {
+    super.initState();
+    t = Timer.periodic(const Duration(seconds: 3), (_) => key.currentState?.reload());
+  }
+
+  @override
+  void dispose() {
+    t?.cancel();
+    super.dispose();
+  }
+
+  Future<List> _load() async => List.from(await Api.get('/api/devices/${d['id']}/events'));
+
+  Future<void> _test() async {
+    try {
+      await Api.post('/api/devices/${d['id']}/test-reading', {});
+      key.currentState?.reload();
+      if (mounted) toast(context, I18n.t('Test reading received'));
+    } on ApiError catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    }
+  }
+
+  Future<void> _capture(Map latest) async {
+    final pid = latest['patient_id'];
+    if (pid == null) {
+      toast(context, I18n.t('Attach a patient to this machine first'), error: true);
+      return;
+    }
+    setState(() => saving = true);
+    try {
+      final boundary = shot.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) throw ApiError('Console not ready');
+      final image = await boundary.toImage(pixelRatio: 2.4);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      final b64 = base64Encode(bytes!.buffer.asUint8List());
+      await Api.post('/api/patients/$pid/capture', {
+        'image': 'data:image/png;base64,$b64',
+        'title': '${d['name']} reading',
+        'note': _summaryOf(latest) ?? '',
+        'reading': latest['payload'] ?? {},
+      });
+      if (mounted) toast(context, I18n.t('Saved to the case study'));
+    } on ApiError catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  static String? _summaryOf(Map e) {
+    final p = e['payload'];
+    if (p is! Map) return null;
+    final bits = <String>[];
+    if (p['bp_sys'] != null && p['bp_dia'] != null) bits.add('BP ${p['bp_sys']}/${p['bp_dia']}');
+    if (p['pulse'] != null) bits.add('Pulse ${p['pulse']}');
+    if (p['spo2'] != null) bits.add('SpO2 ${p['spo2']}%');
+    if (p['temp'] != null) bits.add('Temp ${p['temp']}');
+    if (p['bpm'] != null) bits.add('${p['bpm']} bpm');
+    if (p['glucose'] != null) bits.add('Glucose ${p['glucose']}');
+    if (bits.isEmpty) {
+      final f = p.entries.where((x) => x.value is num || x.value is String).take(2);
+      bits.addAll(f.map((x) => '${x.key} ${x.value}'));
+    }
+    return bits.isEmpty ? null : bits.join(' · ');
+  }
+
+  static int? _minutes(dynamic ts) {
+    final t = DateTime.tryParse('${ts}'.replaceFirst(' ', 'T') + (('$ts').contains('Z') ? '' : 'Z'));
+    if (t == null) return null;
+    return DateTime.now().difference(t).inMinutes;
+  }
+
+  static List<double> _wave(Map p) {
+    for (final k in ['waveform', 'samples', 'ecg', 'leads', 'data']) {
+      final v = p[k];
+      if (v is List && v.length > 8) {
+        return v.map((x) => x is num ? x.toDouble() : double.tryParse('$x') ?? 0).toList();
+      }
+    }
+    return const [];
+  }
+
+  static List<double> _series(List events, String field) => events
+      .map((e) => (e['payload'] is Map) ? (e['payload'] as Map)[field] : null)
+      .where((v) => v is num)
+      .map((v) => (v as num).toDouble())
+      .toList()
+      .reversed
+      .toList();
+
+  /// The one number this machine exists for.
+  static (String, String, String) _headline(Map? latest) {
+    final p = latest?['payload'];
+    if (p is! Map) return ('--', I18n.t('Waiting for the first reading'), '');
+    if (p['bp_sys'] != null && p['bp_dia'] != null) return ('${p['bp_sys']}/${p['bp_dia']}', I18n.t('Blood pressure'), 'mmHg');
+    if (p['systolic'] != null && p['diastolic'] != null) return ('${p['systolic']}/${p['diastolic']}', I18n.t('Blood pressure'), 'mmHg');
+    if (p['bpm'] != null) return ('${p['bpm']}', I18n.t('Heart rate'), 'bpm');
+    if (p['heart_rate'] != null) return ('${p['heart_rate']}', I18n.t('Heart rate'), 'bpm');
+    if (p['spo2'] != null) return ('${p['spo2']}', I18n.t('Oxygen'), '%');
+    if (p['temp'] != null) return ('${p['temp']}', I18n.t('Temperature'), '°');
+    if (p['glucose'] != null) return ('${p['glucose']}', I18n.t('Glucose'), 'mg/dL');
+    if (p['haemoglobin'] != null) return ('${p['haemoglobin']}', I18n.t('Haemoglobin'), 'g/dL');
+    if (p['weight'] != null) return ('${p['weight']}', I18n.t('Weight'), 'kg');
+    if (p['study'] != null) return ('${p['study']}', I18n.t('Study'), '');
+    final first = p.entries.where((x) => x.value is num).toList();
+    if (first.isNotEmpty) return ('${first.first.value}', '${first.first.key}', '');
+    return ('--', I18n.t('Reading'), '');
+  }
+
+  static List<(String, String)> _chips(Map? latest) {
+    final p = latest?['payload'];
+    if (p is! Map) return const [];
+    final out = <(String, String)>[];
+    void add(String label, dynamic v, String unit) {
+      if (v != null && v != '') out.add(('$label', '$v$unit'));
+    }
+
+    add('Pulse', p['pulse'], '');
+    add('SpO2', p['spo2'], '%');
+    add('Temp', p['temp'], '°');
+    add('RR', p['resp_rate'], '');
+    add('Glucose', p['glucose'], '');
+    add('WBC', p['wbc'], '');
+    add('Hb', p['haemoglobin'], '');
+    add('Platelets', p['platelets'], '');
+    add('Weight', p['weight'], ' kg');
+    add('Height', p['height'], ' cm');
+    return out.take(6).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: T.page,
+        body: SafeArea(
+          child: Loader<List>(
+            key: key,
+            load: _load,
+            builder: (c, events, reload) {
+              final latest = events.isEmpty ? null : Map.from(events.first);
+              final mins = latest == null ? null : _minutes(latest['created_at']);
+              final live = mins != null && mins < 5;
+              final patient = d['latest'] is Map ? (d['latest'] as Map)['patient'] : null;
+              final (big, label, unit) = _headline(latest);
+              final chips = _chips(latest);
+              final wave = latest == null ? const <double>[] : _wave(Map.from(latest['payload'] as Map? ?? {}));
+              final bpSeries = _series(events, 'bp_sys');
+              final pulseSeries = _series(events, 'pulse');
+              return PageScroll(maxWidth: 1180, children: [
+                Row(children: [
+                  IconButton(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.arrow_back_rounded)),
+                  const SizedBox(width: 4),
+                  IconChip(_catIcon[d['category']] ?? Icons.devices_other, color: T.brand, size: 44),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${d['name']}', style: Tx.h1),
+                      Text('${d['model'] ?? ''} • ${d['protocol'] ?? ''} • ${d['location'] ?? ''}', style: Tx.tiny),
+                    ]),
+                  ),
+                  Tag(live ? I18n.t('live now') : _ago(mins), color: live ? T.green : T.muted, dot: true),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: _test,
+                    icon: const Icon(Icons.bolt_rounded, size: 16),
+                    label: Text(I18n.t('Test reading')),
+                  ),
+                ]),
+                const SizedBox(height: 16),
+                LayoutBuilder(builder: (c2, box) {
+                  final wide = box.maxWidth > 860;
+                  final left = RepaintBoundary(
+                    key: shot,
+                    child: _ConsoleHead(
+                      big: big,
+                      label: label,
+                      unit: unit,
+                      chips: chips,
+                      live: live,
+                      ago: _ago(mins),
+                      device: d,
+                      patient: patient is Map ? patient : null,
+                      onCapture: latest == null ? null : () => _capture(latest),
+                      saving: saving,
+                      onOpenPatient: (patient is Map && patient['id'] != null)
+                          ? () => Navigator.push(c2, MaterialPageRoute(builder: (_) => Patient360(patientId: patient['id'] as int)))
+                          : null,
+                    ),
+                  );
+                  final right = _ConsoleTrace(
+                    wave: wave,
+                    bpm: latest?['payload'] is Map ? (latest!['payload'] as Map)['bpm'] : null,
+                    bp: bpSeries,
+                    pulse: pulseSeries,
+                    live: live,
+                  );
+                  if (!wide) return Column(children: [left, const SizedBox(height: 14), right]);
+                  return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(flex: 5, child: left),
+                    const SizedBox(width: 14),
+                    Expanded(flex: 6, child: right),
+                  ]);
+                }),
+                const SizedBox(height: 14),
+                LayoutBuilder(builder: (c2, box) {
+                  final wide = box.maxWidth > 860;
+                  final list = Surface(
+                    title: I18n.t('Readings'),
+                    sub: '${events.length} ${I18n.t('recent')}',
+                    child: events.isEmpty
+                        ? Blank(title: I18n.t('No reading yet'), body: I18n.t('Send a test reading to prove the connection, or switch the machine on.'), icon: Icons.show_chart_rounded)
+                        : Column(children: [
+                            for (final e in events.take(10))
+                              RowTile(
+                                leading: const IconChip(Icons.show_chart_rounded, color: T.brand, size: 34),
+                                title: _summaryOf(Map.from(e)) ?? '${e['kind']}',
+                                sub: '${e['kind']} • ${_ago(_minutes(e['created_at']))}${e['patient_id'] != null ? ' • ${I18n.t('patient')} #${e['patient_id']}' : ''}',
+                              ),
+                          ]),
+                  );
+                  final token = Surface(
+                    title: I18n.t('Machine token'),
+                    sub: I18n.t('Paste this into the machine or the Edge Agent'),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SelectableText('${d['token'] ?? ''}', style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5)),
+                      const SizedBox(height: 10),
+                      Text('${I18n.t('Protocol')}: ${d['protocol'] ?? ''}  •  ${I18n.t('Category')}: ${d['category'] ?? ''}', style: Tx.tiny),
+                      const SizedBox(height: 6),
+                      Text(I18n.t('When the real machine pushes its first reading, this whole screen fills with it in three seconds. Nothing to change here.'), style: Tx.tiny),
+                    ]),
+                  );
+                  if (!wide) return Column(children: [list, const SizedBox(height: 14), token]);
+                  return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(flex: 6, child: list),
+                    const SizedBox(width: 14),
+                    Expanded(flex: 5, child: token),
+                  ]);
+                }),
+                const SizedBox(height: 30),
+              ]);
+            },
+          ),
+        ),
+      );
+}
+
+class _ConsoleHead extends StatelessWidget {
+  final String big, label, unit, ago;
+  final List<(String, String)> chips;
+  final bool live, saving;
+  final Map device;
+  final Map? patient;
+  final VoidCallback? onCapture, onOpenPatient;
+  const _ConsoleHead({
+    required this.big, required this.label, required this.unit, required this.chips,
+    required this.live, required this.ago, required this.device, this.patient,
+    this.onCapture, this.onOpenPatient, this.saving = false,
+  });
+  @override
+  Widget build(BuildContext context) => Surface(
+        title: I18n.t('Live reading'),
+        sub: live ? I18n.t('Streaming right now') : ago,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(big, style: const TextStyle(fontSize: 46, height: 1.0, fontWeight: FontWeight.w900, color: T.ink, letterSpacing: -1.5)),
+            if (unit.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 6, bottom: 6), child: Text(unit, style: Tx.small)),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(color: live ? T.greenSoft : T.line2, borderRadius: BorderRadius.circular(20)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 7, height: 7, decoration: BoxDecoration(color: live ? T.green : T.muted, shape: BoxShape.circle)),
+                const SizedBox(width: 6),
+                Text(live ? I18n.t('LIVE') : I18n.t('IDLE'), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8, color: live ? T.green : T.muted)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 2),
+          Text(label, style: Tx.tiny),
+          if (chips.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (k, v) in chips)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(color: T.page, borderRadius: BorderRadius.circular(10), border: Border.all(color: T.line)),
+                  child: RichText(
+                    text: TextSpan(children: [
+                      TextSpan(text: '$k ', style: const TextStyle(fontSize: 10.5, color: T.muted, fontWeight: FontWeight.w700)),
+                      TextSpan(text: v, style: const TextStyle(fontSize: 13, color: T.ink, fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
+                ),
+            ]),
+          ],
+          const SizedBox(height: 16),
+          if (patient != null)
+            Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(color: T.brandSoft, borderRadius: BorderRadius.circular(12)),
+              child: Row(children: [
+                Avatar('${patient!['name']}', size: 32),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${patient!['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: T.ink)),
+                    Text('${patient!['uhid'] ?? ''} • ${I18n.t('attached to this machine')}', style: Tx.tiny),
+                  ]),
+                ),
+                if (onOpenPatient != null)
+                  TextButton(onPressed: onOpenPatient, child: Text(I18n.t('Open patient'), style: const TextStyle(fontSize: 11.5))),
+              ]),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(color: T.page, borderRadius: BorderRadius.circular(12), border: Border.all(color: T.line)),
+              child: Row(children: [
+                const IconChip(Icons.person_off_outlined, color: T.muted, size: 30),
+                const SizedBox(width: 10),
+                Expanded(child: Text(I18n.t('No patient tagged yet. Start a visit and the machine reading follows that patient automatically.'), style: Tx.tiny)),
+              ]),
+            ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: saving ? null : onCapture,
+              icon: saving
+                  ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.camera_alt_outlined, size: 17),
+              label: Text(saving ? I18n.t('Saving...') : I18n.t('Capture into case study')),
+            ),
+          ),
+        ]),
+      );
+}
+
+class _ConsoleTrace extends StatelessWidget {
+  final List<double> wave, bp, pulse;
+  final dynamic bpm;
+  final bool live;
+  const _ConsoleTrace({required this.wave, required this.bp, required this.pulse, this.bpm, required this.live});
+  @override
+  Widget build(BuildContext context) => Surface(
+        title: wave.isNotEmpty ? I18n.t('ECG trace') : I18n.t('Trend'),
+        sub: wave.isNotEmpty ? '${wave.length} ${I18n.t('samples')} • ${bpm ?? '--'} bpm' : I18n.t('Last readings from this machine'),
+        child: Column(children: [
+          SizedBox(
+            height: 168,
+            child: wave.isNotEmpty
+                ? CustomPaint(painter: _WavePainter(wave, live), size: Size.infinite)
+                : (bp.length > 1 || pulse.length > 1)
+                    ? Column(children: [
+                        if (bp.length > 1) ...[
+                          Row(children: [Text(I18n.t('Systolic'), style: Tx.tiny), const Spacer(), Text('${bp.last.toStringAsFixed(0)} mmHg', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: T.ink))]),
+                          const SizedBox(height: 4),
+                          SizedBox(height: 62, child: Spark(data: bp, color: T.red)),
+                          const SizedBox(height: 12),
+                        ],
+                        if (pulse.length > 1) ...[
+                          Row(children: [Text(I18n.t('Pulse'), style: Tx.tiny), const Spacer(), Text('${pulse.last.toStringAsFixed(0)} bpm', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: T.ink))]),
+                          const SizedBox(height: 4),
+                          SizedBox(height: 62, child: Spark(data: pulse, color: T.brand)),
+                        ],
+                      ])
+                    : Blank(title: I18n.t('Nothing to plot yet'), body: I18n.t('Two readings are enough to draw the trend.'), icon: Icons.insights_rounded),
+          ),
+        ]),
+      );
+}
+
+class _WavePainter extends CustomPainter {
+  final List<double> data;
+  final bool live;
+  _WavePainter(this.data, this.live);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final grid = Paint()..color = const Color(0x110B1B3A)..strokeWidth = 1;
+    for (var i = 1; i < 4; i++) {
+      final y = size.height * i / 4;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    for (var i = 1; i < 6; i++) {
+      final x = size.width * i / 6;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+    }
+    final min = data.reduce((a, b) => a < b ? a : b);
+    final max = data.reduce((a, b) => a > b ? a : b);
+    final span = (max - min).abs() < 1e-6 ? 1.0 : (max - min);
+    final path = Path();
+    for (var i = 0; i < data.length; i++) {
+      final x = size.width * i / (data.length - 1);
+      final y = size.height - ((data[i] - min) / span) * size.height * .82 - size.height * .09;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    final glow = Paint()
+      ..color = T.brand.withValues(alpha: .18)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round;
+    final line = Paint()
+      ..color = live ? T.brand : T.muted
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(path, glow);
+    canvas.drawPath(path, line);
+  }
+
+  @override
+  bool shouldRepaint(covariant _WavePainter old) => old.data != data || old.live != live;
 }

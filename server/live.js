@@ -154,17 +154,45 @@ module.exports = function mountLive({ app, db, auth, audit, notify, today, J, pa
   // ---------------------------------------------------------------- install-day self test
   // Admin taps "Send a test reading": the payload goes through the SAME path a real
   // machine uses, so the console proves the pipe instead of just showing a green dot.
+  // A demo reading is shaped exactly like a real one, so the screen that shows it
+  // is the same screen that will show the hardware. Numbers breathe a little and
+  // the ECG carries a real sample array, so the trace and the trend are drawn from
+  // data, never from a picture.
+  const around = (v, spread, dp = 0) => {
+    const x = v + (Math.random() * 2 - 1) * spread;
+    return dp ? Math.round(x * 10 ** dp) / 10 ** dp : Math.round(x);
+  };
+  const ecgWave = (bpm) => {
+    const n = 480;
+    const beat = (60 / Math.max(45, bpm)) * 5.2; // samples per beat at 250 Hz
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const t = (i % beat) / beat;
+      let v = Math.sin(t * Math.PI * 2 * 3) * 0.02;
+      if (t > 0.12 && t < 0.2) v += 0.12 * Math.sin(((t - 0.12) / 0.08) * Math.PI);
+      if (t > 0.24 && t < 0.28) v -= 0.16 * Math.sin(((t - 0.24) / 0.04) * Math.PI);
+      if (t > 0.28 && t < 0.33) v += 1.0 * Math.sin(((t - 0.28) / 0.05) * Math.PI);
+      if (t > 0.33 && t < 0.38) v -= 0.28 * Math.sin(((t - 0.33) / 0.05) * Math.PI);
+      if (t > 0.52 && t < 0.68) v += 0.2 * Math.sin(((t - 0.52) / 0.16) * Math.PI);
+      out.push(Math.round(v * 1000) / 1000 + (Math.random() - 0.5) * 0.012);
+    }
+    return out;
+  };
   const SAMPLE = {
-    vitals: { bp_sys: 124, bp_dia: 82, pulse: 78, spo2: 97, temp: 36.8, resp_rate: 16 },
-    ecg: { bpm: 76, rhythm: 'sinus', leads: 12 },
-    lab: { haemoglobin: 13.4, wbc: 7200, platelets: 240000 },
-    imaging: { study: 'Chest PA', modality: 'CR' },
-    biometric: { punches: 1 },
+    vitals: () => ({ bp_sys: around(124, 6), bp_dia: around(82, 4), pulse: around(78, 7), spo2: around(97, 1), temp: around(36.8, 0.4, 1), resp_rate: around(16, 2) }),
+    ecg: () => {
+      const bpm = around(76, 7);
+      return { bpm, rhythm: 'sinus', leads: 12, waveform: ecgWave(bpm) };
+    },
+    lab: () => ({ haemoglobin: around(13.4, 0.6, 1), wbc: around(7200, 500), platelets: around(240000, 20000) }),
+    imaging: () => ({ study: 'Chest PA', modality: 'CR' }),
+    biometric: () => ({ punches: 1 }),
   };
   app.post('/api/devices/:id/test-reading', auth(['admin', 'nurse', 'doctor', 'lab']), (req, res) => {
     const d = db.prepare('SELECT * FROM devices WHERE id=?').get(req.params.id);
     if (!d) return res.status(404).json({ error: 'Device nahi mila' });
-    const payload = SAMPLE[d.category] || { value: Math.round(60 + Math.random() * 30) };
+    const sample = SAMPLE[d.category];
+    const payload = sample ? sample() : { value: Math.round(60 + Math.random() * 30) };
     const p = req.body && req.body.patient_id ? db.prepare('SELECT id FROM patients WHERE id=?').get(req.body.patient_id) : null;
     const r = db.prepare('INSERT INTO device_events(device_id,kind,payload,patient_id,linked_to) VALUES(?,?,?,?,?)')
       .run(d.id, d.category === 'lab' ? 'lab' : d.category === 'ecg' ? 'ecg' : 'vitals', J(payload), p ? p.id : null, 'test');
