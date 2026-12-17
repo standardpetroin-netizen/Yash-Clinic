@@ -387,6 +387,8 @@ seed();
   // seed demo PINs once so the terminal demo works: staff id 5..9 -> 1005..1009
   db.prepare("UPDATE users SET biometric_pin = '10' || printf('%02d', id) WHERE biometric_pin IS NULL AND role != 'patient'").run();
   if (!cols('devices').includes('offline_alerted')) db.exec('ALTER TABLE devices ADD COLUMN offline_alerted INTEGER DEFAULT 0');
+  // a website request can be for the clinic or for a video consult
+  if (!cols('appointment_requests').includes('channel')) db.exec("ALTER TABLE appointment_requests ADD COLUMN channel TEXT DEFAULT 'clinic'");
 })();
 
 module.exports = { db, today, dbDriver, dbFile, dbExternal: picked.external };
