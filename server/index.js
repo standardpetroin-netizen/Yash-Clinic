@@ -90,6 +90,8 @@ function createPatient(b) {
   const r = db.prepare(`INSERT INTO patients(uhid,name,age,gender,phone,address,blood_group,allergies,chronic,primary_phone_id) VALUES(?,?,?,?,?,?,?,?,?,?)`)
     .run(nextUhid(), b.name, b.age || null, b.gender || null, b.phone, b.address || null, b.blood_group || null, b.allergies || '', b.chronic || '', first ? first.id : null);
   if (!first) db.prepare('UPDATE patients SET primary_phone_id=id WHERE id=?').run(r.lastInsertRowid);
+  // Aadhaar ke last 4 mile to reception ka 10-character login code turant ban jata hai
+  if (b.aadhaar && global.__live) { try { global.__live.setCode(r.lastInsertRowid, b.aadhaar); } catch (_) {} }
   return db.prepare('SELECT * FROM patients WHERE id=?').get(r.lastInsertRowid);
 }
 const patientOut = (p) => p && ({ ...p, allergies_list: (p.allergies || '').split(',').map((s) => s.trim()).filter(Boolean) });
@@ -925,6 +927,9 @@ app.get('/api/leaves', auth(), (req, res) => { const mine = req.user.role !== 'a
 app.post('/api/leaves', auth(), (req, res) => { const b = req.body; const r = db.prepare('INSERT INTO leaves(user_id,from_date,to_date,reason) VALUES(?,?,?,?)').run(req.user.id, b.from_date, b.to_date, b.reason || ''); res.json({ id: r.lastInsertRowid }); });
 app.post('/api/leaves/:id/decide', auth(['admin']), (req, res) => { const { status, substitute_id } = req.body; db.prepare('UPDATE leaves SET status=?, substitute_id=? WHERE id=?').run(status, substitute_id || null, req.params.id); res.json({ ok: true }); });
 require('./hr')({ app, db, auth, audit, notify, today, J, parse });
+// live device fabric, patient capture into the case study, and code/ABHA sign-in
+const live = require('./live')({ app, db, auth, audit, notify, today, J, parse, bcrypt, jwt, SECRET, nowIso });
+global.__live = live;
 app.get('/api/tasks', auth(), (req, res) => { const all = ['admin', 'reception'].includes(req.user.role); res.json(db.prepare(`SELECT t.*, u.name assignee FROM tasks t LEFT JOIN users u ON u.id=t.assigned_to ${all ? '' : 'WHERE t.assigned_to=' + req.user.id} ORDER BY t.done, t.id DESC`).all()); });
 app.post('/api/tasks', auth(['admin']), (req, res) => { const b = req.body; const r = db.prepare('INSERT INTO tasks(title,category,assigned_to,due) VALUES(?,?,?,?)').run(b.title, b.category || 'general', b.assigned_to || null, b.due || today()); res.json({ id: r.lastInsertRowid }); });
 app.post('/api/tasks/:id/done', auth(), (req, res) => { db.prepare('UPDATE tasks SET done=1, done_at=?, value=? WHERE id=?').run(nowIso(), req.body.value || null, req.params.id); res.json({ ok: true }); });

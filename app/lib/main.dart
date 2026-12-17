@@ -5,6 +5,7 @@ import 'screens/nurse.dart';
 import 'screens/doctor.dart';
 import 'screens/pharmacy_lab.dart';
 import 'screens/admin.dart';
+import 'screens/live.dart';
 import 'screens/payroll.dart';
 import 'screens/liveflow.dart';
 import 'screens/patient.dart';
@@ -156,6 +157,31 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final phone = TextEditingController(), pass = TextEditingController();
   bool busy = false, hide = true, signup = false;
+  // patient sign-in without a password: reception code or ABHA
+  String patientMode = 'code';
+  final codeCtl = TextEditingController();
+  final abhaCtl = TextEditingController();
+  final abhaLast4 = TextEditingController();
+
+  Future<void> _patientSignIn() async {
+    if (Api.base.trim().isEmpty) { _serverDialog(); return; }
+    setState(() => busy = true);
+    try {
+      if (patientMode == 'code') {
+        final code = codeCtl.text.replaceAll(RegExp(r'[^0-9A-Za-z]'), '').toUpperCase();
+        if (code.length != 10) { toast(context, t('The reception code is 10 characters'), error: true); setState(() => busy = false); return; }
+        final r = await Api.post('/api/auth/patient-code', {'code': code});
+        Api.token = r['token']; Api.user = Map<String, dynamic>.from(r['user']); await Api.saveSession();
+      } else {
+        if (abhaCtl.text.trim().length < 4 || abhaLast4.text.trim().length != 4) { toast(context, t('ABHA and the last 4 digits of your mobile'), error: true); setState(() => busy = false); return; }
+        final r = await Api.post('/api/auth/abha', {'abha': abhaCtl.text.trim(), 'phone_last4': abhaLast4.text.trim()});
+        Api.token = r['token']; Api.user = Map<String, dynamic>.from(r['user']); await Api.saveSession();
+      }
+      widget.onLogin();
+    } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
+    if (mounted) setState(() => busy = false);
+  }
+
   final name = TextEditingController();
 
   @override
@@ -200,11 +226,68 @@ class _LoginScreenState extends State<LoginScreen> {
     ));
   }
 
+  Widget _modeChip(String mode, String label) => InkWell(
+        onTap: () => setState(() => patientMode = mode),
+        borderRadius: BorderRadius.circular(11),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: patientMode == mode ? T.brand : Colors.white,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: patientMode == mode ? T.brand : T.line),
+          ),
+          child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: patientMode == mode ? Colors.white : T.ink2)),
+        ),
+      );
+
   Widget _form(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Text(signup ? t('Create a patient account') : t('Sign in to your clinic'), style: Tx.h1),
         const SizedBox(height: 4),
         Text(signup ? t('Your reports, prescriptions and bills in one place.') : t('Reception, doctors, pharmacy, lab and billing stay in sync.'), style: Tx.small),
         const SizedBox(height: 20),
+        // patients: reception code or ABHA, no password to forget
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: T.brandSofter, borderRadius: BorderRadius.circular(18), border: Border.all(color: T.line)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              const IconChip(Icons.person_outline_rounded, color: T.brand, size: 32),
+              const SizedBox(width: 10),
+              Expanded(child: Text(t('Patient sign in'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: T.ink))),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: _modeChip('code', t('Reception code'))),
+              const SizedBox(width: 8),
+              Expanded(child: _modeChip('abha', 'ABHA')),
+            ]),
+            const SizedBox(height: 10),
+            if (patientMode == 'code') ...[
+              TextField(controller: codeCtl, textCapitalization: TextCapitalization.characters, maxLength: 10,
+                decoration: InputDecoration(hintText: '9876541234', counterText: '', prefixIcon: const Icon(Icons.key_rounded), labelText: t('10-character code')),
+                onSubmitted: (_) => _patientSignIn()),
+              const SizedBox(height: 4),
+              Text(t('First 6 digits of your mobile + last 4 of Aadhaar, printed at reception.'), style: Tx.tiny),
+            ] else ...[
+              TextField(controller: abhaCtl, decoration: InputDecoration(hintText: '91-2345-6789-0123 or name@abdm', prefixIcon: const Icon(Icons.badge_outlined), labelText: t('ABHA number or address'))),
+              const SizedBox(height: 8),
+              TextField(controller: abhaLast4, keyboardType: TextInputType.number, maxLength: 4,
+                decoration: InputDecoration(hintText: '4321', counterText: '', prefixIcon: const Icon(Icons.phone_iphone_rounded), labelText: t('Mobile last 4')),
+                onSubmitted: (_) => _patientSignIn()),
+            ],
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: busy ? null : _patientSignIn,
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
+              icon: const Icon(Icons.login_rounded, size: 18),
+              label: Text(t('Open my records'), style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        Row(children: [const Expanded(child: Divider(color: T.line)), Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(t('STAFF LOGIN'), style: Tx.label)), const Expanded(child: Divider(color: T.line))]),
+        const SizedBox(height: 12),
         if (signup) ...[
           Field(label: t('Full name'), child: TextField(controller: name, decoration: InputDecoration(hintText: 'Asha Verma', prefixIcon: const Icon(Icons.person_outline)))),
         ],
@@ -405,17 +488,17 @@ class NavItem {
 List<NavItem> navFor(String role) {
   switch (role) {
     case 'admin':
-      return [NavItem(t('Dashboard'), Icons.dashboard_outlined, const AdminDashboard()), NavItem(t('Live flow'), Icons.timeline, const LiveFlowScreen()), NavItem(t('Reception'), Icons.support_agent, const ReceptionHome()), NavItem(t('Billing'), Icons.receipt_long_outlined, const BillingScreen()), NavItem(t('Staff & HR'), Icons.badge_outlined, const HrScreen()), NavItem(t('Payroll'), Icons.payments_outlined, const PayrollScreen()), NavItem(t('Devices'), Icons.sensors, const DevicesScreen()), NavItem(t('CCTV'), Icons.videocam_outlined, const CctvScreen())];
+      return [NavItem(t('Dashboard'), Icons.dashboard_outlined, const AdminDashboard()), NavItem(t('Live flow'), Icons.timeline, const LiveFlowScreen()), NavItem(t('Reception'), Icons.support_agent, const ReceptionHome()), NavItem(t('Billing'), Icons.receipt_long_outlined, const BillingScreen()), NavItem(t('Staff & HR'), Icons.badge_outlined, const HrScreen()), NavItem(t('Payroll'), Icons.payments_outlined, const PayrollScreen()), NavItem(t('Devices'), Icons.sensors, const DeviceFleetScreen()), NavItem(t('CCTV'), Icons.videocam_outlined, const CctvScreen())];
     case 'reception':
       return [NavItem(t('Queue'), Icons.format_list_numbered, const ReceptionHome()), NavItem(t('Live flow'), Icons.timeline, const LiveFlowScreen()), NavItem(t('Billing'), Icons.receipt_long_outlined, const BillingScreen()), NavItem(t('Roster'), Icons.calendar_month_outlined, const MyWorkScreen()), NavItem(t('My pay'), Icons.account_balance_wallet_outlined, const MyPayScreen()), NavItem(t('CCTV'), Icons.videocam_outlined, const CctvScreen())];
     case 'nurse':
-      return [NavItem(t('Triage'), Icons.monitor_heart_outlined, const NurseHome()), NavItem(t('Devices'), Icons.sensors, const DevicesScreen()), NavItem(t('My Work'), Icons.checklist, const MyWorkScreen()), NavItem(t('My pay'), Icons.account_balance_wallet_outlined, const MyPayScreen())];
+      return [NavItem(t('Triage'), Icons.monitor_heart_outlined, const NurseHome()), NavItem(t('Devices'), Icons.sensors, const DeviceFleetScreen()), NavItem(t('My Work'), Icons.checklist, const MyWorkScreen()), NavItem(t('My pay'), Icons.account_balance_wallet_outlined, const MyPayScreen())];
     case 'doctor':
       return [NavItem(t('Consult'), Icons.medical_services_outlined, const DoctorHome()), NavItem(t('Patients'), Icons.search, const PatientSearchScreen()), NavItem(t('Lab Results'), Icons.biotech_outlined, const LabScreen(readOnly: true)), NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen()), NavItem(t('My pay'), Icons.account_balance_wallet_outlined, const MyPayScreen())];
     case 'pharmacy':
       return [NavItem(t('Orders'), Icons.medication_outlined, const PharmacyScreen()), NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen()), NavItem(t('My pay'), Icons.account_balance_wallet_outlined, const MyPayScreen())];
     case 'lab':
-      return [NavItem(t('Lab'), Icons.biotech_outlined, const LabScreen()), NavItem(t('Devices'), Icons.sensors, const DevicesScreen()), NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen()), NavItem(t('My pay'), Icons.account_balance_wallet_outlined, const MyPayScreen())];
+      return [NavItem(t('Lab'), Icons.biotech_outlined, const LabScreen()), NavItem(t('Devices'), Icons.sensors, const DeviceFleetScreen()), NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen()), NavItem(t('My pay'), Icons.account_balance_wallet_outlined, const MyPayScreen())];
     case 'patient':
       return [NavItem(t('Home'), Icons.home_outlined, const PatientHome()), NavItem(t('Book'), Icons.event_available_outlined, const BookScreen()), NavItem(t('Health Locker'), Icons.folder_special_outlined, const HealthLocker()), NavItem(t('Bills'), Icons.receipt_long_outlined, const PatientBills())];
     default:

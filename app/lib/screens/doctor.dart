@@ -4,6 +4,7 @@ import '../i18n.dart';
 import '../core.dart';
 import 'common.dart';
 import '../design.dart';
+import 'live.dart';
 
 class DoctorHome extends StatefulWidget {
   const DoctorHome({super.key});
@@ -75,6 +76,10 @@ class _DoctorHomeState extends State<DoctorHome> {
           ]),
           const SizedBox(height: 16),
 
+          if (cur != null) ...[
+            LiveVitalsPanel(patientId: cur['patient_id'] as int, visitId: null),
+            const SizedBox(height: 16),
+          ],
           // Now serving / empty state
           Container(
             decoration: BoxDecoration(gradient: T.gradDeep, borderRadius: BorderRadius.circular(T.rXl), boxShadow: T.lift),

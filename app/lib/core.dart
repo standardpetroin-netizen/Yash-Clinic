@@ -107,6 +107,8 @@ class Api {
     await p.remove('token'); await p.remove('user');
   }
 
+  /// Headers for authenticated image loads (captured readings, documents).
+  static Map<String, String> get imageHeaders => {if (token != null) 'authorization': 'Bearer $token'};
   static Map<String, String> get _h => {'content-type': 'application/json', if (token != null) 'authorization': 'Bearer $token'};
 
   static Future<dynamic> _handle(http.Response r) async {

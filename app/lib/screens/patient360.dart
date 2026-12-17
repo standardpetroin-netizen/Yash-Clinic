@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import '../core.dart';
 import '../design.dart';
+import 'live.dart';
 import '../i18n.dart';
 
 /// Patient 360° — one screen that answers "who is this patient, what happened
@@ -67,6 +68,9 @@ class _Patient360State extends State<Patient360> {
 
     return PageScroll(children: [
       _header(p, allergies, visits, outstanding),
+      const SizedBox(height: 16),
+      PatientCaptures(patientId: widget.patientId),
+      PatientCodeBar(patientId: widget.patientId, patient: p),
       const SizedBox(height: 16),
       SegTabs(items: [for (final t in _tabs) I18n.t(t)], index: tab, onChanged: (i) => setState(() => tab = i)),
       const SizedBox(height: 16),

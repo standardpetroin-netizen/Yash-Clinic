@@ -189,7 +189,7 @@ class RegisterPatientSheet extends StatefulWidget {
 }
 
 class _RegisterPatientSheetState extends State<RegisterPatientSheet> {
-  final phone = TextEditingController(), name = TextEditingController(), age = TextEditingController(), addr = TextEditingController();
+  final phone = TextEditingController(), name = TextEditingController(), age = TextEditingController(), addr = TextEditingController(), aadhaar = TextEditingController();
   String gender = 'Male'; List existing = []; bool busy = false; Map? picked;
   Future<void> _lookup(String v) async {
     if (v.length != 10) { setState(() => existing = []); return; }
@@ -199,8 +199,14 @@ class _RegisterPatientSheetState extends State<RegisterPatientSheet> {
     if (phone.text.length != 10 || name.text.trim().isEmpty) { toast(context, I18n.t('Name and a 10-digit mobile are required'), error: true); return; }
     setState(() => busy = true);
     try {
-      final p = await Api.post('/api/patients', {'name': name.text.trim(), 'phone': phone.text, 'age': int.tryParse(age.text), 'gender': gender, 'address': addr.text.trim()});
-      if (mounted) Navigator.pop(context, p);
+      final p = await Api.post('/api/patients', {'name': name.text.trim(), 'phone': phone.text, 'age': int.tryParse(age.text), 'gender': gender, 'address': addr.text.trim(), 'aadhaar': aadhaar.text.trim()});
+      if (mounted) {
+        try {
+          final c = await Api.get('/api/patients/${p['id']}/login-code');
+          if (c['code'] != null && mounted) toast(context, '${I18n.t('Patient login code')}: ${c['code']}');
+        } catch (_) {}
+        Navigator.pop(context, p);
+      }
     } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
     if (mounted) setState(() => busy = false);
   }
@@ -224,6 +230,7 @@ class _RegisterPatientSheetState extends State<RegisterPatientSheet> {
             Expanded(flex: 2, child: SegmentedButton<String>(segments: const [ButtonSegment(value: 'Male', label: Text('M')), ButtonSegment(value: 'Female', label: Text('F')), ButtonSegment(value: 'Other', label: Text('O'))], selected: {gender}, onSelectionChanged: (s) => setState(() => gender = s.first))),
           ]),
           const SizedBox(height: 12),
+          TextField(controller: aadhaar, keyboardType: TextInputType.number, maxLength: 12, decoration: InputDecoration(labelText: I18n.t('Aadhaar (optional, sets the login code)'), counterText: '', prefixIcon: const Icon(Icons.badge_outlined), helperText: I18n.t('Last 4 digits make the 10-character patient login code'))),
           TextField(controller: addr, decoration: const InputDecoration(labelText: 'Address (optional)', prefixIcon: Icon(Icons.home_outlined))),
           const SizedBox(height: 22),
           FilledButton(onPressed: busy ? null : _save, child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Text(I18n.t('Register, then continue to booking'))),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../i18n.dart';
 import '../core.dart';
 import '../design.dart';
+import 'live.dart';
 
 const kComplaints = ['Fever', 'Cough', 'Cold', 'Headache', 'Body pain', 'Stomach pain', 'Vomiting', 'Loose motion', 'Chest pain', 'Breathlessness', 'Weakness', 'Skin rash', 'Toothache', 'Joint pain', 'Burning urination', 'Dizziness'];
 const kAllergyTags = ['Penicillin', 'Sulfa', 'Aspirin', 'Peanuts', 'Dust', 'Latex', 'Egg'];
@@ -40,6 +41,10 @@ class _NurseHomeState extends State<NurseHome> {
             Expanded(child: StatTile(label: I18n.t('Vitals today'), value: '${done.length}', icon: Icons.monitor_heart_outlined, color: T.violet, sub: I18n.t('captured by you'))),
             const SizedBox(width: 12),
             Expanded(child: StatTile(label: I18n.t('Booked today'), value: '${all.length}', icon: Icons.event_available_outlined, color: T.brand, sub: I18n.t('all appointments')))]),
+          if (todo.isNotEmpty) ...[
+            LiveVitalsPanel(patientId: todo.first['patient_id'] as int, visitId: null),
+            const SizedBox(height: 16),
+          ],
           SectionHead(I18n.t('Patients for triage'), sub: I18n.t('Open a card to capture vitals, complaints and history')),
           if (todo.isEmpty)
             Surface(child: Blank(title: I18n.t('Nobody waiting for triage'), body: I18n.t('Check-ins from reception appear here.'), icon: Icons.verified_outlined))
@@ -169,6 +174,8 @@ class _TriageFormState extends State<TriageForm> {
           Expanded(child: Text(deviceHits > 0 ? I18n.t('Live reading arriving from the devices: the fields filled automatically') : I18n.t('Measure with the BP cuff, SpO2, thermometer or scale: the reading fills in by itself'), style: const TextStyle(fontSize: 13))),
           TextButton(onPressed: _simulate, child: const Text('Test')),
         ]))),
+        LiveVitalsPanel(patientId: widget.appt['patient_id'] as int, visitId: null),
+        const SizedBox(height: 14),
         const Text('Vitals', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)), const SizedBox(height: 8),
         Row(children: [_field('BP Sys', bpS, 'bp', unit: 'mmHg'), const SizedBox(width: 10), _field('BP Dia', bpD, 'bp', unit: 'mmHg'), const SizedBox(width: 10), _field('Pulse', pulse, 'pulse', unit: 'bpm')]),
         const SizedBox(height: 10),
