@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../i18n.dart';
 import '../core.dart';
+import '../design.dart';
 import 'reception.dart' show InvoiceSheet;
 
 // ======================= Pharmacy =======================
@@ -11,16 +12,25 @@ class PharmacyScreen extends StatefulWidget {
   State<PharmacyScreen> createState() => _PharmacyScreenState();
 }
 
-class _PharmacyScreenState extends State<PharmacyScreen> with SingleTickerProviderStateMixin {
-  late TabController tab;
-  @override
-  void initState() { super.initState(); tab = TabController(length: 3, vsync: this); }
-  @override
-  void dispose() { tab.dispose(); super.dispose(); }
+class _PharmacyScreenState extends State<PharmacyScreen> {
+  int tab = 0;
+  static const _tabs = ['Prescriptions', 'Inventory', 'Counter sale'];
+
   @override
   Widget build(BuildContext context) => Column(children: [
-        Container(color: Colors.white, child: TabBar(controller: tab, labelColor: kBrand, indicatorColor: kBrand, tabs: const [Tab(text: 'E-Orders'), Tab(text: 'Inventory'), Tab(text: 'Counter sale')])),
-        Expanded(child: TabBarView(controller: tab, children: const [_PharmOrders(), _Inventory(), _CounterSale()])),
+        Container(
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+          child: Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(I18n.t('Pharmacy'), style: Tx.h1),
+              Text(I18n.t('Dispense prescriptions, watch stock and bill at the counter'), style: Tx.tiny),
+            ])),
+            SegTabs(items: [for (final t in _tabs) I18n.t(t)], index: tab, onChanged: (i) => setState(() => tab = i), scroll: false),
+          ]),
+        ),
+        const Divider(height: 1, color: T.line),
+        Expanded(child: IndexedStack(index: tab, children: const [_PharmOrders(), _Inventory(), _CounterSale()])),
       ]);
 }
 
@@ -36,43 +46,170 @@ class _PharmOrdersState extends State<_PharmOrders> {
   void initState() { super.initState(); t = Timer.periodic(const Duration(seconds: 10), (_) => key.currentState?.reload()); }
   @override
   void dispose() { t?.cancel(); super.dispose(); }
+
   Future<void> _dispense(Map o) async {
     final subs = <String, int>{};
     for (final it in (o['items'] as List)) {
       final s = await Api.get('/api/drugs/${it['drug_id']}/substitutes');
       if ((s as List).isNotEmpty && mounted) {
         final cheaper = s.first;
-        final use = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: Text('Generic substitute'), content: Text('${it['name']} ki jagah ${cheaper['name']} (${cheaper['generic']}) ₹${cheaper['price']} mein available hai. Use karein?'), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(I18n.t('No'))), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(I18n.t('Yes')))]));
+        final use = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+          title: Text(I18n.t('Generic substitute')),
+          content: Text('${it['name']} ${I18n.t('can be replaced with')} ${cheaper['name']} (${cheaper['generic']}) ${I18n.t('at')} ${inr(cheaper['price'])}. ${I18n.t('Use it?')}'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(I18n.t('No'))), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(I18n.t('Yes')))],
+        ));
         if (use == true) subs['${it['drug_id']}'] = cheaper['id'];
       }
     }
     try {
       final r = await Api.post('/api/pharmacy/orders/${o['id']}/dispense', {'substitutions': subs});
       if (!mounted) return;
-      if ((r['shortages'] as List).isNotEmpty) toast(context, 'Stock kam: ${(r['shortages'] as List).join(', ')}', error: true); else toast(context, 'Dispense ho gaya • Bill ${inr(r['total'])}');
-      await sheet(context, (c) => InvoiceSheet(id: r['invoice_id']), full: true); key.currentState?.reload();
+      if ((r['shortages'] as List).isNotEmpty) {
+        toast(context, '${I18n.t('Short stock')}: ${(r['shortages'] as List).join(', ')}', error: true);
+      } else {
+        toast(context, '${I18n.t('Dispensed')} • ${inr(r['total'])}');
+      }
+      await sheet(context, (c) => InvoiceSheet(id: r['invoice_id']), full: true);
+      key.currentState?.reload();
     } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
   }
+
   @override
-  Widget build(BuildContext context) => Loader<List>(key: key, load: () async => List.from(await Api.get('/api/pharmacy/orders')), builder: (c, l, r) => ListView(padding: const EdgeInsets.all(14), children: [
-        if (l.isEmpty) const Padding(padding: EdgeInsets.only(top: 60), child: Empty('Koi pending prescription nahi.\nDoctor save karte hi yahan aa jayegi.', icon: Icons.medication_outlined)),
-        for (final o in l) Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Expanded(child: Text(o['patient_name'], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))), Text(o['uhid'], style: const TextStyle(color: kMuted, fontSize: 12))]),
-          const Divider(), for (final i in (o['items'] as List)) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [Expanded(child: Text('${i['name']} ${i['strength'] ?? ''}')), Text('${i['dosage']} x ${i['days']}d  (qty ${i['qty']})', style: const TextStyle(color: kMuted, fontSize: 12))])),
-          SizedBox(height: 8), FilledButton.icon(onPressed: () => _dispense(o), icon: Icon(Icons.inventory), label: Text(I18n.t('Dispense & bill'))),
-        ]))),
-      ]));
+  Widget build(BuildContext context) => Loader<List>(key: key, load: () async => List.from(await Api.get('/api/pharmacy/orders')), builder: (c, l, r) {
+        return PageScroll(maxWidth: 1000, children: [
+          PageHead(
+            title: I18n.t('Prescriptions to dispense'),
+            sub: '${l.length} ${I18n.t('waiting at the counter')}',
+            actions: [OutlinedButton.icon(onPressed: () => key.currentState?.reload(), icon: const Icon(Icons.refresh_rounded, size: 18), label: Text(I18n.t('Refresh')))],
+          ),
+          if (l.isEmpty)
+            Surface(child: Blank(title: I18n.t('Nothing pending'), body: I18n.t('A prescription reaches this counter the moment the doctor completes a visit.'), icon: Icons.medication_outlined))
+          else
+            for (final o in l)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Surface(
+                  padding: const EdgeInsets.all(0),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                      decoration: const BoxDecoration(color: T.brandSofter, borderRadius: BorderRadius.vertical(top: Radius.circular(T.rLg))),
+                      child: Row(children: [
+                        Avatar('${o['patient_name']}', size: 40),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${o['patient_name']}', style: Tx.h2),
+                          Text('${o['uhid']} • ${(o['items'] as List).length} ${I18n.t('medicines')} • ${I18n.t('order')} #${o['id']}', style: Tx.tiny),
+                        ])),
+                        Tag('${o['status'] ?? 'pending'}', color: T.amber, dot: true),
+                      ]),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(children: [
+                        for (final i in (o['items'] as List))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Row(children: [
+                              const IconChip(Icons.medication_outlined, color: T.violet, size: 34),
+                              const SizedBox(width: 10),
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('${i['name']} ${i['strength'] ?? ''}', style: Tx.h3.copyWith(fontSize: 13)),
+                                Text('${i['generic'] ?? ''}', style: Tx.tiny),
+                              ])),
+                              Tag('${i['dosage']} × ${i['days']}d', color: T.brand),
+                              const SizedBox(width: 8),
+                              SizedBox(width: 54, child: Text('qty ${i['qty']}', style: Tx.tiny, textAlign: TextAlign.right)),
+                            ]),
+                          ),
+                        const SizedBox(height: 6),
+                        Row(children: [
+                          Expanded(child: Text('${I18n.t('Substitute suggestions and stock check run before billing')}', style: Tx.tiny)),
+                          FilledButton.icon(onPressed: () => _dispense(o), icon: const Icon(Icons.inventory_2_outlined, size: 18), label: Text(I18n.t('Dispense & bill'))),
+                        ]),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+        ]);
+      });
 }
 
-class _Inventory extends StatelessWidget {
+class _Inventory extends StatefulWidget {
   const _Inventory();
   @override
-  Widget build(BuildContext context) => Loader<Map>(load: () async => Map.from(await Api.get('/api/pharmacy/inventory')), builder: (c, d, r) {
-        final near = d['near_expiry'] as List; final low = d['low_stock'] as List; final batches = d['batches'] as List;
-        return ListView(padding: const EdgeInsets.all(14), children: [
-          Row(children: [Expanded(child: StatCard('Near expiry', '${near.length}', Icons.hourglass_bottom, color: kAccent)), const SizedBox(width: 10), Expanded(child: StatCard('Low stock', '${low.length}', Icons.trending_down, color: const Color(0xFFB3261E)))]),
-          if (low.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: FilledButton.tonalIcon(onPressed: () async { final p = await Api.post('/api/pharmacy/reorder'); if (c.mounted) showDialog(context: c, builder: (ctx) => AlertDialog(title: Text(I18n.t('Auto reorder list')), content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [for (final x in (p['purchase_order'] as List)) Text('• ${x['drug']}: ${x['suggested_qty']} units')]), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))])); }, icon: const Icon(Icons.shopping_cart_checkout), label: const Text('Reorder list banayein'))),
-          Section('Batch-wise stock', [for (final b in batches) Card(child: ListTile(dense: true, title: Text(b['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('Batch ${b['batch_no']} • Exp ${b['expiry']}'), trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [Text('${b['qty']}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: b['qty'] < b['reorder_level'] ? const Color(0xFFB3261E) : kInk)), if (near.any((n) => n['id'] == b['id'])) const Pill('near expiry', color: kAccent)])))]),
+  State<_Inventory> createState() => _InventoryState();
+}
+
+class _InventoryState extends State<_Inventory> {
+  final key = GlobalKey<LoaderState<Map>>();
+  String q = '';
+  @override
+  Widget build(BuildContext context) => Loader<Map>(key: key, load: () async => Map.from(await Api.get('/api/pharmacy/inventory')), builder: (c, d, reload) {
+        final near = d['near_expiry'] as List;
+        final low = d['low_stock'] as List;
+        final batches = (d['batches'] as List).where((b) => q.isEmpty || '${b['name']}'.toLowerCase().contains(q.toLowerCase())).toList();
+        final totalUnits = batches.fold<int>(0, (a, b) => a + ((b['qty'] as num?)?.toInt() ?? 0));
+        return PageScroll(maxWidth: 1000, children: [
+          PageHead(
+            title: I18n.t('Stock'),
+            sub: '$totalUnits ${I18n.t('units across')} ${batches.length} ${I18n.t('batches')}',
+            actions: [
+              if (low.isNotEmpty)
+                FilledButton.icon(
+                  onPressed: () async {
+                    final p = await Api.post('/api/pharmacy/reorder');
+                    if (!c.mounted) return;
+                    showDialog(context: c, builder: (ctx) => AlertDialog(
+                      title: Text(I18n.t('Auto reorder list')),
+                      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        for (final x in (p['purchase_order'] as List)) Text('• ${x['drug']}: ${x['suggested_qty']} ${I18n.t('units')}'),
+                      ]),
+                      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+                    ));
+                  },
+                  icon: const Icon(Icons.shopping_cart_checkout_rounded, size: 18),
+                  label: Text(I18n.t('Build reorder list')),
+                ),
+            ],
+          ),
+          Row(children: [
+            Expanded(child: StatTile(label: I18n.t('Near expiry'), value: '${near.length}', icon: Icons.hourglass_bottom_rounded, color: T.amber, sub: I18n.t('inside 90 days'))),
+            const SizedBox(width: 12),
+            Expanded(child: StatTile(label: I18n.t('Low stock'), value: '${low.length}', icon: Icons.trending_down_rounded, color: T.red, sub: I18n.t('below reorder level'))),
+            const SizedBox(width: 12),
+            Expanded(child: StatTile(label: I18n.t('Batches'), value: '${batches.length}', icon: Icons.inventory_2_outlined, color: T.brand, sub: '$totalUnits ${I18n.t('units')}')),
+          ]),
+          const SizedBox(height: 16),
+          TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(hintText: 'Search a medicine or batch', prefixIcon: Icon(Icons.search_rounded), filled: true, fillColor: Colors.white)),
+          const SizedBox(height: 14),
+          Surface(
+            title: I18n.t('Batch-wise stock'),
+            padding: const EdgeInsets.all(8),
+            child: batches.isEmpty
+                ? Blank(title: I18n.t('No stock found'), icon: Icons.inventory_2_outlined)
+                : Column(children: [
+                    for (final b in batches)
+                      Builder(builder: (c) {
+                        final qty = (b['qty'] as num?)?.toInt() ?? 0;
+                        final level = (b['reorder_level'] as num?)?.toInt() ?? 10;
+                        final isNear = near.any((n) => n['id'] == b['id']);
+                        return RowTile(
+                          leading: IconChip(Icons.medication_outlined, color: qty < level ? T.red : T.green, size: 38),
+                          title: '${b['name']}',
+                          sub: 'Batch ${b['batch_no']} • ${I18n.t('expires')} ${b['expiry']}',
+                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                            if (isNear) ...[Tag(I18n.t('near expiry'), color: T.amber), const SizedBox(width: 6)],
+                            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                              Text('$qty', style: Tx.h2.copyWith(color: qty < level ? T.red : T.ink)),
+                              Text(I18n.t('units'), style: Tx.tiny.copyWith(fontSize: 10)),
+                            ]),
+                          ]),
+                        );
+                      }),
+                  ]),
+          ),
         ]);
       });
 }
@@ -88,16 +225,89 @@ class _CounterSaleState extends State<_CounterSale> {
   void _search(String v) { t?.cancel(); t = Timer(const Duration(milliseconds: 250), () async { if (v.length < 2) { setState(() => res = []); return; } try { final r = await Api.get('/api/drugs', {'q': v}); if (mounted) setState(() => res = r); } catch (_) {} }); }
   void _add(Map d) { setState(() { final ex = cart.where((x) => x['id'] == d['id']); if (ex.isNotEmpty) { ex.first['qty']++; } else { cart.add({...d, 'qty': 1}); } res = []; code.clear(); }); }
   double get total => cart.fold(0.0, (s, x) => s + x['qty'] * x['price'] * (1 + x['gst'] / 100));
+
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(14), children: [
-        TextField(controller: code, onChanged: _search, onSubmitted: (v) async { try { final d = await Api.get('/api/pharmacy/barcode/$v'); _add(Map.from(d)); } catch (_) {} }, decoration: const InputDecoration(hintText: 'Naam search ya barcode scan/enter', prefixIcon: Icon(Icons.qr_code_scanner))),
-        for (final d in res) Card(child: ListTile(dense: true, title: Text('${d['name']} ${d['strength'] ?? ''}'), subtitle: Text('${d['generic']} • ₹${d['price']} • stock ${d['stock']}'), trailing: const Icon(Icons.add_circle, color: kBrand), onTap: () => _add(Map.from(d)))),
-        Section('Cart', [
-          if (cart.isEmpty) Card(child: Padding(padding: EdgeInsets.all(20), child: Empty(I18n.t('The cart is empty'), icon: Icons.shopping_cart_outlined))),
-          for (final x in cart) Card(child: ListTile(dense: true, title: Text(x['name']), subtitle: Text('₹${x['price']} + GST ${x['gst']}%'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: () => setState(() { x['qty']--; if (x['qty'] <= 0) cart.remove(x); })), Text('${x['qty']}', style: const TextStyle(fontWeight: FontWeight.w800)), IconButton(icon: const Icon(Icons.add_circle_outline), onPressed: () => setState(() => x['qty']++))]))),
-        ]),
-        if (cart.isNotEmpty) FilledButton(onPressed: () async { try { final r = await Api.post('/api/pharmacy/sale', {'items': cart.map((x) => {'drug_id': x['id'], 'qty': x['qty']}).toList()}); setState(cart.clear); if (!context.mounted) return; await sheet(context, (c) => InvoiceSheet(id: r['invoice_id']), full: true); } on ApiError catch (e) { if (context.mounted) toast(context, e.message, error: true); } }, child: Text('Bill banayein • ${inr(double.parse(total.toStringAsFixed(2)))}')),
-      ]);
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width > 900;
+    final search = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(
+        controller: code,
+        onChanged: _search,
+        onSubmitted: (v) async { try { final d = await Api.get('/api/pharmacy/barcode/$v'); _add(Map.from(d)); } catch (_) {} },
+        decoration: const InputDecoration(hintText: 'Search a medicine or scan a barcode', prefixIcon: Icon(Icons.qr_code_scanner_rounded), filled: true, fillColor: Colors.white),
+      ),
+      const SizedBox(height: 12),
+      Surface(
+        title: I18n.t('Results'),
+        padding: const EdgeInsets.all(8),
+        child: res.isEmpty
+            ? Blank(title: I18n.t('Search a medicine'), body: I18n.t('Type two letters, or scan the strip barcode.'), icon: Icons.search_rounded)
+            : Column(children: [
+                for (final d in res)
+                  RowTile(
+                    leading: const IconChip(Icons.medication_outlined, color: T.violet, size: 36),
+                    title: '${d['name']} ${d['strength'] ?? ''}',
+                    sub: '${d['generic']} • ${inr(d['price'])} • ${I18n.t('stock')} ${d['stock']}',
+                    trailing: const Icon(Icons.add_circle_rounded, color: T.brand),
+                    onTap: () => _add(Map.from(d)),
+                  ),
+              ]),
+      ),
+    ]);
+
+    final basket = Surface(
+      title: I18n.t('Counter bill'),
+      sub: '${cart.length} ${I18n.t('items')}',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (cart.isEmpty)
+          const Blank(title: 'Cart is empty', body: 'Add medicines from the left to build a bill.', icon: Icons.shopping_cart_outlined)
+        else ...[
+          for (final x in cart)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(color: T.brandSofter, borderRadius: BorderRadius.circular(T.r), border: Border.all(color: T.line)),
+              child: Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${x['name']}', style: Tx.h3.copyWith(fontSize: 13)),
+                  Text('${inr(x['price'])} + GST ${x['gst']}%', style: Tx.tiny),
+                ])),
+                IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() { x['qty']--; if (x['qty'] <= 0) cart.remove(x); }), icon: const Icon(Icons.remove_circle_outline_rounded, size: 20)),
+                Text('${x['qty']}', style: Tx.h2),
+                IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() => x['qty']++), icon: const Icon(Icons.add_circle_outline_rounded, size: 20)),
+              ]),
+            ),
+          const Divider(color: T.line),
+          Row(children: [
+            Expanded(child: Text(I18n.t('Total payable'), style: Tx.h3)),
+            Text(inr(double.parse(total.toStringAsFixed(2))), style: Tx.num.copyWith(fontSize: 22)),
+          ]),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: () async {
+              try {
+                final r = await Api.post('/api/pharmacy/sale', {'items': cart.map((x) => {'drug_id': x['id'], 'qty': x['qty']}).toList()});
+                setState(cart.clear);
+                if (!context.mounted) return;
+                await sheet(context, (c) => InvoiceSheet(id: r['invoice_id']), full: true);
+              } on ApiError catch (e) { if (context.mounted) toast(context, e.message, error: true); }
+            },
+            icon: const Icon(Icons.receipt_long_outlined, size: 18),
+            label: Text(I18n.t('Create bill')),
+          ),
+        ],
+      ]),
+    );
+
+    return PageScroll(maxWidth: 1100, children: [
+      PageHead(title: I18n.t('Counter sale'), sub: I18n.t('Walk-in purchase, billed with GST')),
+      if (!wide) ...[search, const SizedBox(height: 14), basket] else Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(flex: 3, child: search),
+        const SizedBox(width: 14),
+        Expanded(flex: 2, child: basket),
+      ]),
+    ]);
+  }
 }
 
 // ======================= Lab (LIS) =======================
@@ -113,22 +323,112 @@ class _LabScreenState extends State<LabScreen> {
   void initState() { super.initState(); t = Timer.periodic(const Duration(seconds: 10), (_) => key.currentState?.reload()); }
   @override
   void dispose() { t?.cancel(); super.dispose(); }
+
+  static const _filters = ['all', 'ordered', 'collected', 'reported'];
+
   @override
   Widget build(BuildContext context) => Loader<List>(key: key, load: () async => List.from(await Api.get('/api/lab/orders')), builder: (c, all, reload) {
         final l = filter == 'all' ? all : all.where((o) => o['status'] == filter).toList();
-        return ListView(padding: const EdgeInsets.all(14), children: [
-          Wrap(spacing: 8, children: [for (final f in const ['all', 'ordered', 'collected', 'reported']) ChoiceChip(label: Text(f), selected: filter == f, onSelected: (_) => setState(() => filter = f))]),
-          if (l.isEmpty) Padding(padding: EdgeInsets.only(top: 60), child: Empty(I18n.t('No lab orders'), icon: Icons.biotech_outlined)),
-          for (final o in l) Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [Expanded(child: Text(o['test_name'], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))), Pill(o['status'])]),
-            Text('${o['patient_name']} • ${o['uhid']} • ${o['age'] ?? '-'}y ${o['gender'] ?? ''}', style: const TextStyle(color: kMuted, fontSize: 12)),
-            Row(children: [const Icon(Icons.qr_code_2, size: 16, color: kMuted), const SizedBox(width: 4), Text(o['barcode'] ?? '', style: const TextStyle(fontFamily: 'monospace', fontSize: 12))]),
-            if (o['source'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [const Icon(Icons.sensors, size: 14, color: kBrand), const SizedBox(width: 4), Text('Auto: ${o['source']}', style: const TextStyle(fontSize: 12, color: kBrand, fontWeight: FontWeight.w600))])),
-            if ((o['results'] as List?)?.isNotEmpty == true) ...[const Divider(), for (final r in (o['results'] as List)) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(children: [Expanded(child: Text(r['name'])), Text('${r['value']} ${r['unit']}', style: TextStyle(fontWeight: FontWeight.w800, color: r['flag'] == 'N' ? kInk : const Color(0xFFB3261E))), const SizedBox(width: 6), Pill(r['flag'] == 'H' ? 'HIGH' : r['flag'] == 'L' ? 'LOW' : 'OK', color: r['flag'] == 'N' ? const Color(0xFF1E8E3E) : const Color(0xFFB3261E))]))],
-            if (!widget.readOnly && o['status'] == 'ordered') Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(onPressed: () async { await Api.post('/api/lab/orders/${o['id']}/collect'); reload(); }, icon: const Icon(Icons.bloodtype), label: const Text('Sample collected'))),
-            if (!widget.readOnly && o['status'] != 'reported') Padding(padding: EdgeInsets.only(top: 8), child: FilledButton.icon(onPressed: () async { final ok = await sheet<bool>(context, (x) => ResultEntry(order: Map.from(o)), full: true); if (ok == true) reload(); }, icon: Icon(Icons.edit_note), label: Text(I18n.t('Fill the result manually')))),
-            if (o['status'] == 'reported') Padding(padding: EdgeInsets.only(top: 6), child: Text(I18n.t('PDF report sent to the patient on WhatsApp'), style: TextStyle(fontSize: 11.5, color: kMuted))),
-          ]))),
+        final ordered = all.where((o) => o['status'] == 'ordered').length;
+        final collected = all.where((o) => o['status'] == 'collected').length;
+        final reported = all.where((o) => o['status'] == 'reported').length;
+        return PageScroll(maxWidth: 1000, children: [
+          PageHead(
+            title: I18n.t('Lab worklist'),
+            sub: '${all.length} ${I18n.t('orders')} • ${ordered} ${I18n.t('to collect')} • ${collected} ${I18n.t('in the lab')}',
+            actions: [OutlinedButton.icon(onPressed: () => key.currentState?.reload(), icon: const Icon(Icons.refresh_rounded, size: 18), label: Text(I18n.t('Refresh')))],
+          ),
+          Row(children: [
+            Expanded(child: StatTile(label: I18n.t('To collect'), value: '$ordered', icon: Icons.bloodtype_outlined, color: T.amber)),
+            const SizedBox(width: 12),
+            Expanded(child: StatTile(label: I18n.t('In the lab'), value: '$collected', icon: Icons.science_outlined, color: T.cyan)),
+            const SizedBox(width: 12),
+            Expanded(child: StatTile(label: I18n.t('Reported'), value: '$reported', icon: Icons.verified_outlined, color: T.green)),
+          ]),
+          const SizedBox(height: 16),
+          SegTabs(items: [for (final f in _filters) I18n.t(f == 'all' ? 'All' : f)], index: _filters.indexOf(filter), onChanged: (i) => setState(() => filter = _filters[i])),
+          const SizedBox(height: 14),
+          if (l.isEmpty)
+            Surface(child: Blank(title: I18n.t('No lab orders'), body: I18n.t('Orders appear here when a doctor adds tests.'), icon: Icons.biotech_outlined))
+          else
+            for (final o in l)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Surface(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      IconChip(Icons.science_outlined, color: o['status'] == 'reported' ? T.green : o['status'] == 'collected' ? T.cyan : T.amber, size: 42),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Expanded(child: Text('${o['test_name']}', style: Tx.h2)),
+                          Tag('${o['status']}', color: o['status'] == 'reported' ? T.green : o['status'] == 'collected' ? T.cyan : T.amber, dot: true),
+                        ]),
+                        const SizedBox(height: 3),
+                        Text('${o['patient_name']} • ${o['uhid']} • ${o['age'] ?? '-'} ${I18n.t('yrs')} ${o['gender'] ?? ''}', style: Tx.tiny),
+                        const SizedBox(height: 4),
+                        Row(children: [
+                          const Icon(Icons.qr_code_2_rounded, size: 14, color: T.faint),
+                          const SizedBox(width: 4),
+                          Text('${o['barcode'] ?? ''}', style: Tx.tiny.copyWith(fontFamily: 'monospace', fontSize: 11)),
+                          if (o['source'] != null) ...[
+                            const SizedBox(width: 10),
+                            const Icon(Icons.sensors_rounded, size: 13, color: T.brand),
+                            const SizedBox(width: 3),
+                            Text('${I18n.t('auto')}: ${o['source']}', style: Tx.tiny.copyWith(color: T.brand, fontWeight: FontWeight.w700, fontSize: 11)),
+                          ],
+                        ]),
+                      ]),
+                    )]),
+                    if ((o['results'] as List?)?.isNotEmpty == true) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        decoration: BoxDecoration(border: Border.all(color: T.line), borderRadius: BorderRadius.circular(T.r)),
+                        child: Column(children: [
+                          for (var i = 0; i < (o['results'] as List).length; i++)
+                            Builder(builder: (c) {
+                              final r = (o['results'] as List)[i];
+                              final abnormal = r['flag'] != 'N';
+                              return Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                                decoration: BoxDecoration(
+                                  color: abnormal ? T.redSoft.withValues(alpha: .5) : (i.isEven ? Colors.white : T.brandSofter.withValues(alpha: .4)),
+                                  borderRadius: i == (o['results'] as List).length - 1 ? const BorderRadius.vertical(bottom: Radius.circular(T.r)) : null,
+                                ),
+                                child: Row(children: [
+                                  Expanded(child: Text('${r['name']}', style: Tx.h3.copyWith(fontSize: 12.5))),
+                                  Text('${r['value']} ${r['unit'] ?? ''}', style: Tx.h3.copyWith(color: abnormal ? T.red : T.ink)),
+                                  const SizedBox(width: 8),
+                                  Tag(r['flag'] == 'H' ? 'HIGH' : r['flag'] == 'L' ? 'LOW' : 'NORMAL', color: abnormal ? T.red : T.green),
+                                ]),
+                              );
+                            }),
+                        ]),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      if (o['status'] == 'reported')
+                        Expanded(child: Text(I18n.t('PDF report sent to the patient on WhatsApp'), style: Tx.tiny))
+                      else
+                        const Spacer(),
+                      if (!widget.readOnly && o['status'] == 'ordered')
+                        OutlinedButton.icon(onPressed: () async { await Api.post('/api/lab/orders/${o['id']}/collect'); reload(); }, icon: const Icon(Icons.bloodtype_outlined, size: 17), label: Text(I18n.t('Sample collected'))),
+                      if (!widget.readOnly && o['status'] != 'reported') ...[
+                        const SizedBox(width: 8),
+                        FilledButton.icon(
+                          onPressed: () async {
+                            final ok = await sheet<bool>(context, (x) => ResultEntry(order: Map.from(o)), full: true);
+                            if (ok == true) reload();
+                          },
+                          icon: const Icon(Icons.edit_note_rounded, size: 18),
+                          label: Text(I18n.t('Enter result')),
+                        ),
+                      ],
+                    ]),
+                  ]),
+                ),
+              ),
         ]);
       });
 }

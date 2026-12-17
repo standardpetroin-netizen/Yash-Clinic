@@ -3,39 +3,247 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import '../i18n.dart';
 import '../core.dart';
+import '../design.dart';
 import 'hardware.dart';
+import 'liveflow.dart';
+import 'reception.dart';
 
 // ======================= Admin dashboard =======================
-class AdminDashboard extends StatelessWidget {
+class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
   @override
-  Widget build(BuildContext context) => Loader<Map>(load: () async => {'d': await Api.get('/api/dashboard'), 'b': await Api.get('/api/branches'), 'cam': await Api.get('/api/cctv/health')}, builder: (c, m, r) {
-        final d = m['d'] as Map; final branches = m['b'] as List; final week = (d['week_revenue'] as List); final alerts = d['license_alerts'] as List; final cam = m['cam'] as Map;
-        return ListView(padding: const EdgeInsets.all(14), children: [
-          GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.6, children: [
-            StatCard(I18n.t('Revenue today'), inr(d['revenue_today']), Icons.currency_rupee, color: const Color(0xFF1E8E3E)), StatCard('Outstanding', inr(d['outstanding']), Icons.pending_actions, color: kAccent),
-            StatCard(I18n.t('Patients today'), '${d['patients_today']}', Icons.groups), StatCard(I18n.t('In the queue'), '${d['waiting']}', Icons.hourglass_bottom, color: const Color(0xFF1A73E8)),
-            StatCard('Lab pending', '${d['pending_lab']}', Icons.biotech, color: const Color(0xFF7B1FA2)), StatCard('Pharmacy pending', '${d['pending_pharmacy']}', Icons.medication, color: const Color(0xFF00897B)),
-          ]),
-          if ((d['devices_offline'] as int) > 0 || (cam['offline'] as List).isNotEmpty) Card(color: const Color(0xFFFDECEA), child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [const Icon(Icons.error_outline, color: Color(0xFFB3261E)), const SizedBox(width: 10), Expanded(child: Text('${d['devices_offline']} device aur ${(cam['offline'] as List).length} camera offline hai', style: const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w700)))]))),
-          if (alerts.isNotEmpty) Card(color: const Color(0xFFFFF4E5), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('License renewal alerts', style: TextStyle(fontWeight: FontWeight.w800)), for (final a in alerts) Text('• ${a['name']}: ${a['license_expiry']}')]))),
-          Section(I18n.t('Collection over the last 7 days'), [Card(child: Padding(padding: const EdgeInsets.fromLTRB(10, 18, 18, 10), child: SizedBox(height: 170, child: week.isEmpty ? Empty(I18n.t('No data yet')) : BarChart(BarChartData(
-            gridData: const FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: FlTitlesData(topTitles: const AxisTitles(), rightTitles: const AxisTitles(), leftTitles: const AxisTitles(), bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, getTitlesWidget: (v, _) => Text(week[v.toInt()]['d'].toString().substring(8), style: const TextStyle(fontSize: 10, color: kMuted))))),
-            barGroups: [for (var i = 0; i < week.length; i++) BarChartGroupData(x: i, barRods: [BarChartRodData(toY: (week[i]['s'] as num).toDouble(), color: kBrand, width: 22, borderRadius: BorderRadius.circular(6))])],
-          )))))]),
-          Section('Branches', [for (final b in branches) Card(child: ListTile(leading: const Icon(Icons.local_hospital, color: kBrand), title: Text(b['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${b['city']} • ${b['today_patients']} patients'), trailing: Text(inr(b['today_revenue']), style: const TextStyle(fontWeight: FontWeight.w800))))]),
-          Section('Doctor payouts (is mahine)', [FutureBuilder(future: Api.get('/api/doctor-payouts'), builder: (c, s) => !s.hasData ? const LinearProgressIndicator() : Column(children: [for (final p in (s.data as List)) Card(child: ListTile(dense: true, title: Text(p['name']), subtitle: Text('${p['model']} ${p['rate']} • ${p['consultations']} consults • ${p['lab_referrals']} lab referrals'), trailing: Text(inr(p['payout']), style: const TextStyle(fontWeight: FontWeight.w800, color: kBrand))))]))]),
-          Section('Audit trail', [FutureBuilder(future: Api.get('/api/audit'), builder: (c, s) => !s.hasData ? const SizedBox() : Column(children: [for (final a in (s.data as List).take(8)) ListTile(dense: true, leading: const Icon(Icons.history, size: 18), title: Text('${a['user_name'] ?? 'system'}: ${a['action']} ${a['entity']}'), subtitle: Text(a['created_at']))]))]),
-          // The same admin console also runs on the website; open it here without leaving the app flow.
-          Card(child: ListTile(
-            leading: const Icon(Icons.open_in_new, color: kBrand),
-            title: Text(I18n.t('Admin console on the web')),
-            subtitle: Text(I18n.t('Open the full console in a browser')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => launchUrl(Uri.parse('${Api.base}/admin'), mode: LaunchMode.externalApplication),
-          )),
+  State<AdminDashboard> createState() => _AdminDashboardState();
+}
+
+class _AdminDashboardState extends State<AdminDashboard> {
+  int tab = 0;
+  @override
+  Widget build(BuildContext context) => Loader<Map>(load: () async => {
+        'd': await Api.get('/api/dashboard'),
+        'b': await Api.get('/api/branches'),
+        'cam': await Api.get('/api/cctv/health'),
+        'audit': await Api.get('/api/audit'),
+        'pay': await Api.get('/api/doctor-payouts'),
+        'appts': await Api.get('/api/appointments', {'date': todayStr()}),
+      }, builder: (c, m, reload) {
+        final d = m['d'] as Map;
+        final week = (d['week_revenue'] as List);
+        final alerts = d['license_alerts'] as List;
+        final cam = m['cam'] as Map;
+        final audit = m['audit'] as List;
+        final pay = m['pay'] as List;
+        final appts = m['appts'] as List;
+        final branches = m['b'] as List;
+
+        final revenue = (week.map((w) => (w['s'] as num).toDouble()).toList());
+        final totalToday = (d['revenue_today'] as num).toDouble();
+        final waiting = d['waiting'] as int;
+        final seen = d['completed'] as int;
+        final booked = d['patients_today'] as int;
+        final done = booked == 0 ? 0.0 : (seen / booked).clamp(0.0, 1.0);
+        final offline = (d['devices_offline'] as int) + (cam['offline'] as List).length;
+
+        return PageScroll(children: [
+          PageHead(
+            crumb: 'Operations',
+            title: I18n.t('Clinic overview'),
+            sub: '${_todayLabel()} • ${I18n.t('everything that happened today, in one place')}',
+            actions: [
+              OutlinedButton.icon(onPressed: reload, icon: const Icon(Icons.refresh_rounded, size: 18), label: Text(I18n.t('Refresh'))),
+              FilledButton.icon(onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => const LiveFlowScreen())), icon: const Icon(Icons.play_circle_outline_rounded, size: 18), label: Text(I18n.t('Live flow'))),
+            ],
+          ),
+
+          // Hero row: money, footfall, queue
+          LayoutBuilder(builder: (c, box) {
+            final w = box.maxWidth;
+            final cols = w > 1080 ? 4 : w > 700 ? 2 : 2;
+            final items = [
+              StatTile(label: I18n.t('Revenue today'), value: inr(totalToday), icon: Icons.account_balance_wallet_outlined, color: T.green, dark: true, spark: revenue, sub: '${I18n.t('Collected')} • ${week.length} ${I18n.t('days')}'),
+              StatTile(label: I18n.t('Patients today'), value: '$booked', icon: Icons.groups_2_outlined, color: T.brand, sub: '$seen ${I18n.t('seen')} • $waiting ${I18n.t('waiting')}', delta: booked > 0 ? '+$booked' : null),
+              StatTile(label: I18n.t('In the queue'), value: '$waiting', icon: Icons.hourglass_bottom_rounded, color: T.violet, sub: '${d['pending_lab']} ${I18n.t('lab pending')}'),
+              StatTile(label: I18n.t('Outstanding'), value: inr(d['outstanding']), icon: Icons.request_quote_outlined, color: T.amber, sub: I18n.t('Unpaid bills across the clinic')),
+            ];
+            return GridView.count(
+              crossAxisCount: cols, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: cols == 4 ? 1.02 : (cols == 2 ? 1.28 : 1.2),
+              children: items,
+            );
+          }),
+
+          if (offline > 0) ...[
+            const SizedBox(height: 14),
+            Banner2(
+              title: I18n.t('Some machines are silent'),
+              text: '${d['devices_offline']} ${I18n.t('devices')} • ${(cam['offline'] as List).length} ${I18n.t('cameras')} ${I18n.t('offline')}',
+              icon: Icons.sensors_off_rounded, color: T.red,
+              action: TextButton(onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => const DevicesScreen())), child: Text(I18n.t('Open devices'))),
+            ),
+          ],
+          if (alerts.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Banner2(
+              title: I18n.t('License renewal alerts'),
+              text: alerts.map((a) => '${a['name']} — ${a['license_expiry']}').join('   •   '),
+              icon: Icons.verified_user_outlined, color: T.amber,
+            ),
+          ],
+
+          const SizedBox(height: 16),
+          LayoutBuilder(builder: (c, box) {
+            final wide = box.maxWidth > 900;
+            final chart = Surface(
+              title: I18n.t('Collection, last 7 days'),
+              sub: '${I18n.t('Total')} ${inr(revenue.fold<double>(0, (a, b) => a + b))}',
+              action: Tag('${week.length} ${I18n.t('days')}', color: T.brand, icon: Icons.calendar_today_rounded),
+              child: BarsMini(
+                values: revenue,
+                labels: [for (final w in week) w['d'].toString().substring(8)],
+                height: 190,
+              ),
+            );
+            final side = Surface(
+              title: I18n.t('Today at a glance'),
+              child: Column(children: [
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  Donut(value: done, centre: '${(done * 100).round()}%', label: I18n.t('Seen'), size: 104, color: T.green),
+                  Donut(value: booked == 0 ? 0 : (waiting / booked).clamp(0.0, 1.0), centre: '$waiting', label: I18n.t('Waiting'), size: 104, color: T.violet),
+                ]),
+                const SizedBox(height: 16),
+                Meter(label: I18n.t('Lab work done'), value: '${d['pending_lab']} ${I18n.t('pending')}', pct: d['pending_lab'] == 0 ? 1 : (1 - (d['pending_lab'] as int) / (booked == 0 ? 1 : booked)).clamp(0.0, 1.0), color: T.cyan),
+                const SizedBox(height: 12),
+                Meter(label: I18n.t('Pharmacy queue'), value: '${d['pending_pharmacy']}', pct: d['pending_pharmacy'] == 0 ? 1 : .45, color: T.amber),
+                const SizedBox(height: 12),
+                Meter(label: I18n.t('Machine uptime'), value: '${11 - d['devices_offline']}/11', pct: (11 - (d['devices_offline'] as int)) / 11, color: T.brand),
+              ]),
+            );
+            if (!wide) return Column(children: [chart, const SizedBox(height: 14), side]);
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(flex: 3, child: chart),
+              const SizedBox(width: 14),
+              Expanded(flex: 2, child: side),
+            ]);
+          }),
+
+          SectionHead(I18n.t('Today'), sub: I18n.t('Appointments booked for today'), action: TextButton(onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => const ReceptionHome())), child: Text(I18n.t('Open queue')))),
+          Surface(
+            padding: const EdgeInsets.all(8),
+            child: appts.isEmpty
+                ? Blank(title: I18n.t('No appointments yet'), body: I18n.t('Walk-ins and online bookings show up here.'), icon: Icons.event_available_outlined)
+                : Column(children: [
+                    for (final a in appts.take(6))
+                      RowTile(
+                        tint: Colors.transparent,
+                        leading: Avatar('${a['patient_name'] ?? 'Patient'}', size: 38, color: _statusColor(a['status'])),
+                        title: '${a['patient_name'] ?? 'Patient'}',
+                        sub: '${a['uhid'] ?? ''} • ${a['doctor_name'] ?? ''} • ${a['reason'] ?? a['channel'] ?? ''}',
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Tag(_statusText(a['status']), color: _statusColor(a['status']), dot: true),
+                          const SizedBox(width: 8),
+                          Text(a['token_no'] != null ? '#${a['token_no']}' : '', style: Tx.h3.copyWith(color: T.brand)),
+                        ]),
+                      ),
+                  ]),
+          ),
+
+          LayoutBuilder(builder: (c, box) {
+            final wide = box.maxWidth > 900;
+            final payouts = Surface(
+              title: I18n.t('Doctor payouts'),
+              sub: I18n.t('This month'),
+              child: pay.isEmpty
+                  ? Blank(title: I18n.t('No consultations yet'), icon: Icons.payments_outlined)
+                  : Column(children: [
+                      for (final p in pay)
+                        RowTile(
+                          leading: Avatar('${p['name']}', size: 36, color: T.violet),
+                          title: '${p['name']}',
+                          sub: '${p['model']} • ${p['consultations']} ${I18n.t('consults')} • ${p['lab_referrals']} ${I18n.t('lab referrals')}',
+                          trailing: Text(inr(p['payout']), style: Tx.money.copyWith(color: T.ink)),
+                        ),
+                    ]),
+            );
+            final trail = Surface(
+              title: I18n.t('Audit trail'),
+              sub: I18n.t('Who changed what'),
+              child: audit.isEmpty
+                  ? Blank(title: I18n.t('Nothing recorded yet'), icon: Icons.history_rounded)
+                  : Timeline(
+                      dense: true,
+                      rows: [
+                        for (final a in audit.take(6))
+                          TimelineRow(
+                            title: '${a['user_name'] ?? 'system'} • ${a['action']}',
+                            sub: '${a['entity'] ?? ''}',
+                            meta: _shortTime(a['created_at']),
+                            icon: Icons.history_rounded,
+                            color: T.faint,
+                          ),
+                      ],
+                    ),
+            );
+            if (!wide) return Column(children: [payouts, const SizedBox(height: 14), trail]);
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: payouts),
+              const SizedBox(width: 14),
+              Expanded(child: trail),
+            ]);
+          }),
+
+          SectionHead(I18n.t('Branches')),
+          Surface(
+            padding: const EdgeInsets.all(8),
+            child: Column(children: [
+              for (final b in branches)
+                RowTile(
+                  leading: const IconChip(Icons.local_hospital_outlined, color: T.brand),
+                  title: '${b['name']}',
+                  sub: '${b['city']} • ${b['today_patients']} ${I18n.t('patients today')}',
+                  trailing: Text(inr(b['today_revenue']), style: Tx.money),
+                ),
+              RowTile(
+                leading: const IconChip(Icons.open_in_new_rounded, color: T.cyan),
+                title: I18n.t('Admin console on the web'),
+                sub: I18n.t('Open the full console in a browser'),
+                trailing: const Icon(Icons.chevron_right_rounded, color: T.faint),
+                onTap: () => launchUrl(Uri.parse('${Api.base}/admin'), mode: LaunchMode.externalApplication),
+              ),
+            ]),
+          ),
         ]);
       });
+
+  static String _todayLabel() {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final n = DateTime.now();
+    return '${n.day} ${months[n.month - 1]} ${n.year}';
+  }
+
+  static String _shortTime(dynamic v) {
+    final s = v?.toString() ?? '';
+    return s.length >= 16 ? s.substring(11, 16) : s;
+  }
+
+  static Color _statusColor(dynamic s) {
+    switch (s) {
+      case 'completed':
+        return T.green;
+      case 'cancelled':
+      case 'no_show':
+        return T.red;
+      case 'triaged':
+        return T.cyan;
+      case 'in_consult':
+      case 'consulting':
+        return T.violet;
+      case 'waiting':
+        return T.amber;
+      default:
+        return T.brand;
+    }
+  }
+
+  static String _statusText(dynamic s) => '${s ?? 'booked'}'.replaceAll('_', ' ');
 }
 
 // ======================= HR =======================

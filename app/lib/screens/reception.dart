@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:signature/signature.dart';
 import '../i18n.dart';
 import '../core.dart';
+import '../design.dart';
 import 'common.dart';
 
 // ================= Reception home: live queue + quick actions =================
@@ -14,7 +15,7 @@ class ReceptionHome extends StatefulWidget {
 }
 
 class _ReceptionHomeState extends State<ReceptionHome> {
-  final key = GlobalKey<LoaderState<Map>>(); Timer? t;
+  final key = GlobalKey<LoaderState<Map>>(); Timer? t; String filter = 'queue';
   @override
   void initState() { super.initState(); t = Timer.periodic(const Duration(seconds: 12), (_) => key.currentState?.reload()); }
   @override
@@ -23,40 +24,72 @@ class _ReceptionHomeState extends State<ReceptionHome> {
 
   Future<void> _register() async {
     final r = await sheet<Map>(context, (c) => const RegisterPatientSheet(), full: true);
-    if (r != null && mounted) { toast(context, '${r['name']} register ho gaye • ${r['uhid']}'); final book = await sheet<bool>(context, (c) => BookingSheet(patient: r), full: true); if (book == true) key.currentState?.reload(); }
+    if (r != null && mounted) {
+      toast(context, '${r['name']} ${I18n.t('registered')} • ${r['uhid']}');
+      final book = await sheet<bool>(context, (c) => BookingSheet(patient: r), full: true);
+      if (book == true) key.currentState?.reload();
+    }
   }
+
   Future<void> _walkin() async {
     Map? picked;
-    await sheet(context, (c) => SizedBox(height: MediaQuery.of(c).size.height * .8, child: Column(children: [
-      Padding(padding: EdgeInsets.all(16), child: Text(I18n.t('Select patient'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-      Expanded(child: PatientSearchScreen(onPick: (p) { picked = p; Navigator.pop(c); })),
-    ])));
-    if (picked != null && mounted) { final ok = await sheet<bool>(context, (c) => BookingSheet(patient: picked!), full: true); if (ok == true) key.currentState?.reload(); }
+    await sheet(context, (c) => SizedBox(
+          height: MediaQuery.of(c).size.height * .8,
+          child: Column(children: [
+            SheetHead(title: I18n.t('Select patient'), sub: I18n.t('Search by name, phone or UHID')),
+            Expanded(child: PatientSearchScreen(onPick: (p) { picked = p; Navigator.pop(c); })),
+          ]),
+        ));
+    if (picked != null && mounted) {
+      final ok = await sheet<bool>(context, (c) => BookingSheet(patient: picked!), full: true);
+      if (ok == true) key.currentState?.reload();
+    }
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Colors.transparent,
-        floatingActionButton: FloatingActionButton.extended(onPressed: _register, backgroundColor: kAccent, foregroundColor: Colors.white, icon: Icon(Icons.person_add), label: Text(I18n.t('New patient'))),
-        body: Loader<Map>(key: key, load: _load, builder: (c, d, reload) {
-          final appts = (d['appts'] as List).where((a) => a['status'] != 'cancelled').toList(); final dash = d['dash'] as Map;
-          return ListView(padding: const EdgeInsets.fromLTRB(14, 10, 14, 90), children: [
-            GridView.count(crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.05, children: [
-              StatCard(I18n.t('Patients today'), '${dash['patients_today']}', Icons.groups), StatCard(I18n.t('In the queue'), '${dash['waiting']}', Icons.hourglass_bottom, color: kAccent), StatCard('Ho chuke', '${dash['completed']}', Icons.check_circle, color: const Color(0xFF1E8E3E)),
-            ]),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: OutlinedButton.icon(onPressed: _walkin, icon: Icon(Icons.event_available), label: Text(I18n.t('Booking / Token')))),
-              const SizedBox(width: 10),
-              Expanded(child: OutlinedButton.icon(onPressed: () => sheet(context, (c) => const WalletSheet(), full: true), icon: const Icon(Icons.account_balance_wallet_outlined), label: const Text('Wallet'))),
-            ]),
-            Section(I18n.t('Queue today'), [
-              if (appts.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Empty('Aaj abhi koi appointment nahi.\nt("New patient") se shuru karein.', icon: Icons.event_busy))),
-              for (final a in appts) ApptTile(a: a, onChanged: reload),
-            ]),
-          ]);
-        }),
-      );
+  Widget build(BuildContext context) => Loader<Map>(key: key, load: _load, builder: (c, d, reload) {
+        final all = (d['appts'] as List).where((a) => a['status'] != 'cancelled').toList();
+        final dash = d['dash'] as Map;
+        final queue = all.where((a) => ['booked', 'waiting', 'triaged'].contains(a['status'])).toList();
+        final done = all.where((a) => a['status'] == 'completed').toList();
+        final shown = filter == 'queue' ? queue : filter == 'done' ? done : all;
+
+        return PageScroll(maxWidth: 1120, children: [
+          PageHead(
+            crumb: I18n.t('Front desk'),
+            title: I18n.t('Today\'s queue'),
+            sub: '${all.length} ${I18n.t('appointments')} • ${queue.length} ${I18n.t('waiting')} • ${done.length} ${I18n.t('done')}',
+            actions: [
+              OutlinedButton.icon(onPressed: _walkin, icon: const Icon(Icons.confirmation_number_outlined, size: 18), label: Text(I18n.t('Token / booking'))),
+              OutlinedButton.icon(onPressed: () => sheet(context, (x) => const WalletSheet(), full: true), icon: const Icon(Icons.account_balance_wallet_outlined, size: 18), label: Text(I18n.t('Wallet'))),
+              FilledButton.icon(onPressed: _register, icon: const Icon(Icons.person_add_alt_1_rounded, size: 18), label: Text(I18n.t('New patient'))),
+            ],
+          ),
+          LayoutBuilder(builder: (c, box) {
+            final cols = box.maxWidth > 900 ? 4 : 2;
+            return GridView.count(
+              crossAxisCount: cols, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: cols == 4 ? 1.5 : 1.35,
+              children: [
+                StatTile(label: I18n.t('Patients today'), value: '${dash['patients_today']}', icon: Icons.groups_2_outlined, color: T.brand, sub: '${I18n.t('booked and walk-in')}'),
+                StatTile(label: I18n.t('In the queue'), value: '${dash['waiting']}', icon: Icons.hourglass_bottom_rounded, color: T.violet, sub: I18n.t('waiting to be seen')),
+                StatTile(label: I18n.t('Completed'), value: '${dash['completed']}', icon: Icons.check_circle_outline_rounded, color: T.green, sub: I18n.t('consultations closed')),
+                StatTile(label: I18n.t('Collected'), value: inr(dash['revenue_today']), icon: Icons.currency_rupee_rounded, color: T.amber, sub: I18n.t('cash, UPI and card')),
+              ],
+            );
+          }),
+          const SizedBox(height: 18),
+          Row(children: [
+            Expanded(child: SegTabs(items: [I18n.t('Waiting'), I18n.t('Completed'), I18n.t('All')], index: const ['queue', 'done', 'all'].indexOf(filter), onChanged: (i) => setState(() => filter = const ['queue', 'done', 'all'][i]))),
+            IconButton(onPressed: () => key.currentState?.reload(), icon: const Icon(Icons.refresh_rounded, color: T.muted)),
+          ]),
+          const SizedBox(height: 12),
+          if (shown.isEmpty)
+            Surface(child: Blank(title: I18n.t('Nobody in this list'), body: I18n.t('New patients and walk-ins appear here as soon as they are booked.'), icon: Icons.event_available_outlined))
+          else
+            for (final a in shown) Padding(padding: const EdgeInsets.only(bottom: 10), child: ApptTile(a: a, onChanged: reload)),
+        ]);
+      });
 }
 
 class ApptTile extends StatelessWidget {
@@ -65,26 +98,86 @@ class ApptTile extends StatelessWidget {
   Future<void> _act(BuildContext c, String path, [Map? body]) async {
     try { await Api.post(path, body ?? {}); onChanged(); } on ApiError catch (e) { if (c.mounted) toast(c, e.message, error: true); }
   }
+
+  static Color _c(String? s) => switch (s) {
+        'completed' => T.green,
+        'triaged' => T.cyan,
+        'in_consult' => T.violet,
+        'waiting' => T.amber,
+        _ => T.brand,
+      };
+
   @override
   Widget build(BuildContext context) {
-    final st = a['status'] as String;
-    return Card(child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-      Container(width: 50, height: 50, decoration: BoxDecoration(color: kBrand.withValues(alpha: .1), borderRadius: BorderRadius.circular(14)), alignment: Alignment.center, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [const Text('TOKEN', style: TextStyle(fontSize: 8, color: kMuted, fontWeight: FontWeight.w700)), Text('${a['token']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: kBrand))])),
-      const SizedBox(width: 12),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Flexible(child: Text(a['patient_name'], style: const TextStyle(fontWeight: FontWeight.w800), overflow: TextOverflow.ellipsis)), const SizedBox(width: 6), Priority(a['priority'])]),
-        Text('${a['doctor_name']} • ${a['time']} • ${a['channel']}', style: const TextStyle(color: kMuted, fontSize: 12)),
-        const SizedBox(height: 4), Pill(st),
-      ])),
-      if (st == 'booked') FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 14)), onPressed: () => _act(context, '/api/appointments/${a['id']}/checkin'), child: Text(I18n.t('Check-in'))),
-      if (st == 'booked' || st == 'waiting' || st == 'triaged') PopupMenuButton<String>(
-        onSelected: (v) { if (v == 'cancel') { _act(context, '/api/appointments/${a['id']}/cancel'); } else if (v == 'delay') { _act(context, '/api/appointments/${a['id']}/delay-alert', {'minutes': 15}); toast(context, 'Queue ko delay alert bhej diya'); } else { _act(context, '/api/appointments/${a['id']}/priority', {'priority': v}); } },
-        itemBuilder: (_) => const [
-          PopupMenuItem(value: 'emergency', child: Text('Priority: Emergency')), PopupMenuItem(value: 'senior', child: Text('Priority: Senior citizen')), PopupMenuItem(value: 'vip', child: Text('Priority: VIP')), PopupMenuItem(value: 'followup', child: Text('Priority: Follow-up')), PopupMenuItem(value: 'normal', child: Text('Priority: Normal')),
-          PopupMenuDivider(), PopupMenuItem(value: 'delay', child: Text('Doctor delay alert (sabko)')), PopupMenuItem(value: 'cancel', child: Text('Cancel appointment')),
-        ],
-      ),
-    ])));
+    final st = '${a['status']}';
+    final color = _c(st);
+    return Surface(
+      padding: const EdgeInsets.all(14),
+      child: Row(children: [
+        Container(
+          width: 62, height: 62,
+          decoration: BoxDecoration(gradient: LinearGradient(colors: [color.withValues(alpha: .16), color.withValues(alpha: .07)], begin: Alignment.topLeft, end: Alignment.bottomRight), borderRadius: BorderRadius.circular(16), border: Border.all(color: color.withValues(alpha: .22))),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text('TOKEN', style: Tx.label.copyWith(fontSize: 8, color: color)),
+            Text('${a['token']}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: color, height: 1.05)),
+          ]),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(child: Text('${a['patient_name']}', style: Tx.h2, overflow: TextOverflow.ellipsis)),
+              const SizedBox(width: 8),
+              if (a['priority'] != null) Priority(a['priority']),
+              const SizedBox(width: 8),
+              Tag(st.replaceAll('_', ' '), color: color, dot: true),
+            ]),
+            const SizedBox(height: 4),
+            Row(children: [
+              const Icon(Icons.medical_services_outlined, size: 13, color: T.faint), const SizedBox(width: 4),
+              Flexible(child: Text('${a['doctor_name'] ?? ''}', style: Tx.tiny, overflow: TextOverflow.ellipsis)),
+              const SizedBox(width: 10),
+              const Icon(Icons.schedule_rounded, size: 13, color: T.faint), const SizedBox(width: 4),
+              Text('${a['time'] ?? '—'}', style: Tx.tiny),
+              const SizedBox(width: 10),
+              Text('${a['uhid'] ?? ''}', style: Tx.tiny.copyWith(fontFamily: 'monospace', fontSize: 10.5)),
+            ]),
+            if ((a['reason'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${a['reason']}', style: Tx.small.copyWith(fontSize: 12))),
+          ]),
+        ),
+        if (st == 'booked')
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 16)),
+            onPressed: () => _act(context, '/api/appointments/${a['id']}/checkin'),
+            child: Text(I18n.t('Check-in')),
+          ),
+        const SizedBox(width: 4),
+        if (['booked', 'waiting', 'triaged'].contains(st))
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_horiz_rounded, color: T.muted),
+            onSelected: (v) {
+              if (v == 'cancel') {
+                _act(context, '/api/appointments/${a['id']}/cancel');
+              } else if (v == 'delay') {
+                _act(context, '/api/appointments/${a['id']}/delay-alert', {'minutes': 15});
+                toast(context, I18n.t('Delay alert sent to the queue'));
+              } else {
+                _act(context, '/api/appointments/${a['id']}/priority', {'priority': v});
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'emergency', child: Text(I18n.t('Priority: Emergency'))),
+              PopupMenuItem(value: 'senior', child: Text(I18n.t('Priority: Senior citizen'))),
+              PopupMenuItem(value: 'vip', child: Text(I18n.t('Priority: VIP'))),
+              PopupMenuItem(value: 'followup', child: Text(I18n.t('Priority: Follow-up'))),
+              PopupMenuItem(value: 'normal', child: Text(I18n.t('Priority: Normal'))),
+              const PopupMenuDivider(),
+              PopupMenuItem(value: 'delay', child: Text(I18n.t('Doctor delay alert'))),
+              PopupMenuItem(value: 'cancel', child: Text(I18n.t('Cancel appointment'))),
+            ],
+          ),
+      ]),
+    );
   }
 }
 
@@ -308,39 +401,167 @@ class BillingScreen extends StatefulWidget {
 
 class _BillingScreenState extends State<BillingScreen> {
   final key = GlobalKey<LoaderState<Map>>();
+  String filter = 'all';
   Future<Map> _load() async => {'inv': await Api.get('/api/invoices', {'date': todayStr()}), 'rec': await Api.get('/api/billing/reconciliation'), 'claims': await Api.get('/api/upi-claims')};
+
   @override
   Widget build(BuildContext context) => Loader<Map>(key: key, load: _load, builder: (c, d, reload) {
-        final inv = d['inv'] as List; final rec = d['rec'] as Map; final modes = (rec['by_mode'] as Map); final claims = List.from(d['claims'] ?? []);
-        return ListView(padding: const EdgeInsets.all(14), children: [
-          if (claims.isNotEmpty) Card(color: const Color(0xFFFFF4E5), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [const Icon(Icons.qr_code_scanner, color: Color(0xFFE37400)), const SizedBox(width: 8), Text('${claims.length} UPI payment verify karni hai', style: const TextStyle(fontWeight: FontWeight.w800))]),
-            Text(I18n.t('The patient says they paid. Match the UTR in the bank app before confirming.'), style: TextStyle(fontSize: 12, color: kMuted)),
-            for (final cl in claims) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${cl['patient_name']} • ${inr(cl['amount'])}', style: const TextStyle(fontWeight: FontWeight.w700)), Text('Bill #${cl['invoice_id']} • UTR ${cl['utr']}', style: const TextStyle(fontSize: 12, color: kMuted))])),
-              IconButton(tooltip: 'Reject', onPressed: () async { await Api.post('/api/upi-claims/${cl['id']}/decide', {'approve': false}); reload(); }, icon: const Icon(Icons.close, color: Color(0xFFB3261E))),
-              FilledButton(onPressed: () async { await Api.post('/api/upi-claims/${cl['id']}/decide', {'approve': true}); if (c.mounted) toast(c, 'Payment confirm: bill paid'); reload(); }, child: const Text('Confirm')),
-            ])),
-          ]))),
-          Card(color: kBrand, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(I18n.t('Collected today'), style: TextStyle(color: Colors.white70)), Text(inr(rec['collected']), style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900)),
-            Text('Billed ${inr(rec['billed'])} • Baaki ${inr(rec['outstanding'])} • ${rec['invoices']} bills', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            if (modes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(spacing: 8, children: [for (final e in modes.entries) Chip(label: Text('${e.key}: ${inr(e.value)}'), backgroundColor: Colors.white, visualDensity: VisualDensity.compact)])),
-          ]))),
-          Row(children: [
-            Expanded(child: OutlinedButton.icon(onPressed: () async { try { await Api.post('/api/billing/close-shift', {}); if (c.mounted) toast(c, I18n.t('Shift closed')); reload(); } on ApiError catch (e) { if (c.mounted) toast(c, e.message, error: true); } }, icon: const Icon(Icons.lock_clock), label: Text(rec['closed'] == true ? 'Shift closed' : 'Close shift'))),
-            const SizedBox(width: 10),
-            Expanded(child: OutlinedButton.icon(onPressed: () => sheet(c, (x) => const ExportSheet()), icon: const Icon(Icons.file_download_outlined), label: const Text('Tally / Excel'))),
-          ]),
-          Section(I18n.t('Bills today'), [
-            if (inv.isEmpty) Card(child: Padding(padding: EdgeInsets.all(20), child: Empty(I18n.t('No bills yet'), icon: Icons.receipt_long))),
-            for (final i in inv) Card(child: ListTile(
-              onTap: () async { await sheet(c, (x) => InvoiceSheet(id: i['id']), full: true); reload(); },
-              leading: CircleAvatar(backgroundColor: kBrand.withValues(alpha: .1), child: Icon(i['kind'] == 'pharmacy' ? Icons.medication : Icons.receipt, color: kBrand, size: 20)),
-              title: Text('#${i['id']} • ${i['patient_name'] ?? 'Walk-in'}', style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${i['kind']} • ${inr(i['total'])}${i['paid'] > 0 && i['status'] != 'paid' ? ' • paid ${inr(i['paid'])}' : ''}'), trailing: Pill(i['status']))),
-          ]),
+        final inv = List.from(d['inv'] as List);
+        final rec = d['rec'] as Map;
+        final modes = Map.from(rec['by_mode'] ?? {});
+        final claims = List.from(d['claims'] ?? []);
+        final shown = filter == 'all' ? inv : inv.where((i) => i['status'] == filter).toList();
+        final paid = inv.where((i) => i['status'] == 'paid').length;
+
+        return PageScroll(maxWidth: 1120, children: [
+          PageHead(
+            crumb: I18n.t('Money'),
+            title: I18n.t('Billing'),
+            sub: '${inv.length} ${I18n.t('bills today')} • ${paid} ${I18n.t('paid')}',
+            actions: [
+              OutlinedButton.icon(onPressed: () => sheet(c, (x) => const ExportSheet(), full: true), icon: const Icon(Icons.download_rounded, size: 18), label: Text(I18n.t('Export'))),
+              FilledButton.icon(
+                onPressed: () async {
+                  try {
+                    await Api.post('/api/billing/close-shift', {});
+                    if (c.mounted) toast(c, I18n.t('Shift closed'));
+                    reload();
+                  } on ApiError catch (e) { if (c.mounted) toast(c, e.message, error: true); }
+                },
+                icon: const Icon(Icons.lock_clock_rounded, size: 18),
+                label: Text(rec['closed'] == true ? I18n.t('Shift closed') : I18n.t('Close shift')),
+              ),
+            ],
+          ),
+
+          // money hero
+          Container(
+            decoration: BoxDecoration(gradient: T.gradDeep, borderRadius: BorderRadius.circular(T.rXl), boxShadow: T.lift),
+            padding: const EdgeInsets.all(22),
+            child: LayoutBuilder(builder: (c, box) {
+              final wide = box.maxWidth > 720;
+              final money = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(I18n.t('COLLECTED TODAY').toUpperCase(), style: Tx.label.copyWith(color: Colors.white.withValues(alpha: .7))),
+                const SizedBox(height: 6),
+                Text(inr(rec['collected']), style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: -1.4, height: 1.05)),
+                const SizedBox(height: 6),
+                Text('${I18n.t('Billed')} ${inr(rec['billed'])}  •  ${I18n.t('Outstanding')} ${inr(rec['outstanding'])}', style: TextStyle(color: Colors.white.withValues(alpha: .78), fontSize: 12.5)),
+                if (modes.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final e in modes.entries)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(30)),
+                        child: Text('${e.key}: ${inr(e.value)}', style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                      ),
+                  ]),
+                ],
+              ]);
+              final ring = Row(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(
+                  width: 118, height: 118,
+                  child: Stack(alignment: Alignment.center, children: [
+                    SizedBox(width: 118, height: 118, child: CircularProgressIndicator(value: (rec['billed'] as num? ?? 0) == 0 ? 0 : ((rec['collected'] as num) / (rec['billed'] as num)).clamp(0, 1), strokeWidth: 11, backgroundColor: Colors.white.withValues(alpha: .18), color: const Color(0xFF7CE3B6), strokeCap: StrokeCap.round)),
+                    Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text('${(rec['billed'] as num? ?? 0) == 0 ? 0 : (((rec['collected'] as num) / (rec['billed'] as num)) * 100).round()}%', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+                      Text(I18n.t('COLLECTED').toUpperCase(), style: TextStyle(color: Colors.white.withValues(alpha: .6), fontSize: 8.5, fontWeight: FontWeight.w800, letterSpacing: .8)),
+                    ]),
+                  ]),
+                ),
+                const SizedBox(width: 16),
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  _heroLine(I18n.t('Bills'), '${rec['invoices'] ?? inv.length}'),
+                  _heroLine(I18n.t('Average bill'), inr((rec['billed'] as num? ?? 0) == 0 ? 0 : (rec['billed'] as num) / ((rec['invoices'] as num? ?? 1) == 0 ? 1 : (rec['invoices'] as num)))),
+                  _heroLine(I18n.t('Pending UPI'), '${claims.length}'),
+                ]),
+              ]);
+              if (!wide) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [money, const SizedBox(height: 18), ring]);
+              return Row(children: [Expanded(child: money), ring]);
+            }),
+          ),
+
+          if (claims.isNotEmpty) ...[
+            SectionHead(I18n.t('UPI payments to verify'), sub: I18n.t('The patient says they paid. Match the UTR in the bank app before confirming.')),
+            Surface(
+              padding: const EdgeInsets.all(10),
+              child: Column(children: [
+                for (final cl in claims)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: T.amberSoft, borderRadius: BorderRadius.circular(T.r), border: Border.all(color: T.amber.withValues(alpha: .22))),
+                      child: Row(children: [
+                        const IconChip(Icons.qr_code_scanner_rounded, color: T.amber, size: 38),
+                        const SizedBox(width: 11),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${cl['patient_name']} • ${inr(cl['amount'])}', style: Tx.h3),
+                          Text('${I18n.t('Bill')} #${cl['invoice_id']} • UTR ${cl['utr']}', style: Tx.tiny),
+                        ])),
+                        IconButton(onPressed: () async { await Api.post('/api/upi-claims/${cl['id']}/decide', {'approve': false}); reload(); }, icon: const Icon(Icons.close_rounded, color: T.red)),
+                        FilledButton(
+                          onPressed: () async {
+                            await Api.post('/api/upi-claims/${cl['id']}/decide', {'approve': true});
+                            if (c.mounted) toast(c, I18n.t('Payment confirmed, bill paid'));
+                            reload();
+                          },
+                          child: Text(I18n.t('Confirm')),
+                        ),
+                      ]),
+                    ),
+                  ),
+              ]),
+            ),
+          ],
+
+          SectionHead(I18n.t('Bills today')),
+          SegTabs(items: [I18n.t('All'), I18n.t('paid'), I18n.t('unpaid'), I18n.t('partial')], index: const ['all', 'paid', 'unpaid', 'partial'].indexOf(filter), onChanged: (i) => setState(() => filter = const ['all', 'paid', 'unpaid', 'partial'][i])),
+          const SizedBox(height: 12),
+          if (shown.isEmpty)
+            Surface(child: Blank(title: I18n.t('No bills in this list'), icon: Icons.receipt_long_outlined))
+          else
+            for (final i in shown)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Surface(
+                  padding: const EdgeInsets.all(14),
+                  child: InkWell(
+                    onTap: () async {
+                      await sheet(c, (x) => InvoiceSheet(id: i['id']), full: true);
+                      reload();
+                    },
+                    child: Row(children: [
+                      IconChip(i['kind'] == 'pharmacy' ? Icons.medication_outlined : i['kind'] == 'lab' ? Icons.biotech_outlined : Icons.receipt_long_outlined, color: i['status'] == 'paid' ? T.green : T.amber, size: 42),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Flexible(child: Text('${i['patient_name'] ?? I18n.t('Walk-in')}', style: Tx.h2, overflow: TextOverflow.ellipsis)),
+                          const SizedBox(width: 8),
+                          Tag('${i['status']}', color: i['status'] == 'paid' ? T.green : i['status'] == 'partial' ? T.amber : T.red, dot: true),
+                        ]),
+                        Text('#${i['invoice_no'] ?? i['id']} • ${i['kind'] ?? 'opd'} • ${(i['created_at'] ?? '').toString().substring(0, 10)}${(i['paid'] as num? ?? 0) > 0 && i['status'] != 'paid' ? ' • ${I18n.t('paid')} ${inr(i['paid'])}' : ''}', style: Tx.tiny),
+                      ])),
+                      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Text(inr(i['total']), style: Tx.num.copyWith(fontSize: 19)),
+                        Text(i['status'] == 'paid' ? I18n.t('Settled') : '${I18n.t('Due')} ${inr((i['total'] as num? ?? 0) - (i['paid'] as num? ?? 0))}', style: Tx.tiny.copyWith(color: i['status'] == 'paid' ? T.green : T.red)),
+                      ]),
+                      const SizedBox(width: 8),
+                      const Icon(Icons.chevron_right_rounded, color: T.faint),
+                    ]),
+                  ),
+                ),
+              ),
         ]);
       });
+
+  Widget _heroLine(String label, String value) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(children: [
+          SizedBox(width: 96, child: Text(label.toUpperCase(), style: TextStyle(color: Colors.white.withValues(alpha: .62), fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: .7))),
+          Text(value, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+        ]),
+      );
 }
 
 class ExportSheet extends StatelessWidget {

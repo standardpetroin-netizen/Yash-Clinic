@@ -1,0 +1,728 @@
+import 'dart:math' as math;
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+import '../core.dart';
+
+/// Yash Clinic design system.
+///
+/// One place for colour, type, spacing and the shapes the whole product uses, so
+/// every screen (reception, doctor, pharmacy, billing, admin) reads as one
+/// professional product instead of a set of forms.
+class T {
+  // ink + surfaces
+  static const ink = Color(0xFF0B1B3A);
+  static const ink2 = Color(0xFF233754);
+  static const muted = Color(0xFF66789A);
+  static const faint = Color(0xFF93A3BE);
+  static const line = Color(0xFFE6EDF9);
+  static const line2 = Color(0xFFF0F5FD);
+  static const page = Color(0xFFF6F9FE);
+  static const surface = Colors.white;
+
+  // brand
+  static const brand = Color(0xFF1463F3);
+  static const brandDark = Color(0xFF0B3FA8);
+  static const brandSoft = Color(0xFFEAF1FF);
+  static const brandSofter = Color(0xFFF4F8FF);
+
+  // semantics
+  static const green = Color(0xFF0E9F6E);
+  static const greenSoft = Color(0xFFE6F7F0);
+  static const amber = Color(0xFFC77700);
+  static const amberSoft = Color(0xFFFFF4E2);
+  static const red = Color(0xFFD93025);
+  static const redSoft = Color(0xFFFDECEA);
+  static const violet = Color(0xFF6B4EFF);
+  static const violetSoft = Color(0xFFEFEBFF);
+  static const cyan = Color(0xFF0088A9);
+  static const cyanSoft = Color(0xFFE2F5FA);
+
+  static const grad = LinearGradient(colors: [Color(0xFF1463F3), Color(0xFF4F8BFF)], begin: Alignment.topLeft, end: Alignment.bottomRight);
+  static const gradDeep = LinearGradient(colors: [Color(0xFF0B2C74), Color(0xFF1456D8), Color(0xFF2C7BF6)], begin: Alignment.topLeft, end: Alignment.bottomRight);
+  static const gradMint = LinearGradient(colors: [Color(0xFF0E9F6E), Color(0xFF3FD1A0)], begin: Alignment.topLeft, end: Alignment.bottomRight);
+  static const gradAmber = LinearGradient(colors: [Color(0xFFC77700), Color(0xFFF5B23C)], begin: Alignment.topLeft, end: Alignment.bottomRight);
+
+  static const rSm = 12.0;
+  static const r = 16.0;
+  static const rLg = 22.0;
+  static const rXl = 28.0;
+
+  static List<BoxShadow> get soft => [BoxShadow(color: const Color(0xFF0B1B3A).withValues(alpha: .05), blurRadius: 24, offset: const Offset(0, 8))];
+  static List<BoxShadow> get lift => [BoxShadow(color: const Color(0xFF0B1B3A).withValues(alpha: .10), blurRadius: 40, offset: const Offset(0, 18))];
+
+  static BoxDecoration card({Color? color, double radius = rLg, bool border = true, List<BoxShadow>? shadow}) => BoxDecoration(
+        color: color ?? surface,
+        borderRadius: BorderRadius.circular(radius),
+        border: border ? Border.all(color: line) : null,
+        boxShadow: shadow ?? soft,
+      );
+}
+
+/// Type scale. Sizes are deliberately few so screens stay consistent.
+class Tx {
+  static const display = TextStyle(fontSize: 30, height: 1.15, fontWeight: FontWeight.w800, color: T.ink, letterSpacing: -0.8);
+  static const h1 = TextStyle(fontSize: 22, height: 1.2, fontWeight: FontWeight.w800, color: T.ink, letterSpacing: -0.4);
+  static const h2 = TextStyle(fontSize: 17, height: 1.25, fontWeight: FontWeight.w800, color: T.ink, letterSpacing: -0.2);
+  static const h3 = TextStyle(fontSize: 14.5, height: 1.3, fontWeight: FontWeight.w700, color: T.ink);
+  static const body = TextStyle(fontSize: 13.5, height: 1.5, color: T.ink2);
+  static const small = TextStyle(fontSize: 12.5, height: 1.45, color: T.muted);
+  static const tiny = TextStyle(fontSize: 11.5, height: 1.4, color: T.muted);
+  static const label = TextStyle(fontSize: 10.8, height: 1.3, fontWeight: FontWeight.w800, color: T.faint, letterSpacing: .9);
+  static const num = TextStyle(fontSize: 26, height: 1.05, fontWeight: FontWeight.w800, color: T.ink, letterSpacing: -1);
+  static const money = TextStyle(fontSize: 19, height: 1.1, fontWeight: FontWeight.w800, color: T.ink, letterSpacing: -0.5);
+}
+
+/// Centred, readable column for wide (web / tablet) screens.
+class PageScroll extends StatelessWidget {
+  final List<Widget> children;
+  final double maxWidth;
+  final EdgeInsets padding;
+  const PageScroll({super.key, required this.children, this.maxWidth = 1280, this.padding = const EdgeInsets.fromLTRB(20, 18, 20, 32)});
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        padding: padding,
+        child: Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children))),
+      );
+}
+
+/// Page title block with breadcrumb, subtitle and actions.
+class PageHead extends StatelessWidget {
+  final String title;
+  final String? sub;
+  final String? crumb;
+  final List<Widget> actions;
+  final Widget? leading;
+  const PageHead({super.key, required this.title, this.sub, this.crumb, this.actions = const [], this.leading});
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width > 720;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (crumb != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(crumb!.toUpperCase(), style: Tx.label)),
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 14)],
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: wide ? Tx.display : Tx.h1),
+              if (sub != null) Padding(padding: const EdgeInsets.only(top: 5), child: Text(sub!, style: Tx.small)),
+            ]),
+          ),
+          if (actions.isNotEmpty && wide) Wrap(spacing: 10, children: actions),
+        ]),
+        if (actions.isNotEmpty && !wide) Padding(padding: const EdgeInsets.only(top: 12), child: Wrap(spacing: 10, runSpacing: 8, children: actions)),
+      ]),
+    );
+  }
+}
+
+/// Plain white surface with an optional header row.
+class Surface extends StatelessWidget {
+  final Widget child;
+  final String? title;
+  final String? sub;
+  final Widget? action;
+  final EdgeInsets padding;
+  final Color? color;
+  final double radius;
+  final bool border;
+  final bool shadow;
+  const Surface({super.key, required this.child, this.title, this.sub, this.action, this.padding = const EdgeInsets.all(18), this.color, this.radius = T.rLg, this.border = true, this.shadow = true});
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: T.card(color: color, radius: radius, border: border, shadow: shadow ? T.soft : const []),
+        child: Padding(
+          padding: padding,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (title != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Row(children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title!, style: Tx.h2),
+                    if (sub != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(sub!, style: Tx.tiny)),
+                  ])),
+                  if (action != null) action!,
+                ]),
+              ),
+            child,
+          ]),
+        ),
+      );
+}
+
+/// KPI tile: label, big value, optional delta, icon chip and a sparkline.
+class StatTile extends StatelessWidget {
+  final String label;
+  final String value;
+  final String? sub;
+  final IconData icon;
+  final Color color;
+  final List<double> spark;
+  final String? delta;
+  final bool deltaGood;
+  final VoidCallback? onTap;
+  final bool dark;
+  const StatTile({super.key, required this.label, required this.value, required this.icon, this.sub, this.color = T.brand, this.spark = const [], this.delta, this.deltaGood = true, this.onTap, this.dark = false});
+  @override
+  Widget build(BuildContext context) {
+    final bg = dark ? Colors.white.withValues(alpha: .14) : color.withValues(alpha: .10);
+    final fg = dark ? Colors.white : color;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(T.rLg),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: T.card(color: dark ? null : T.surface, shadow: T.soft).copyWith(gradient: dark ? T.grad : null, border: dark ? null : Border.all(color: T.line)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(width: 34, height: 34, decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(11)), child: Icon(icon, size: 18, color: fg)),
+            const SizedBox(width: 9),
+            Expanded(child: Text(label.toUpperCase(), style: Tx.label.copyWith(color: dark ? Colors.white.withValues(alpha: .72) : T.faint), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            if (delta != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(color: dark ? Colors.white.withValues(alpha: .16) : (deltaGood ? T.greenSoft : T.redSoft), borderRadius: BorderRadius.circular(20)),
+                child: Text(delta!, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: dark ? Colors.white : (deltaGood ? T.green : T.red))),
+              ),
+          ]),
+          const SizedBox(height: 12),
+          Text(value, style: Tx.num.copyWith(color: dark ? Colors.white : T.ink, fontSize: 25)),
+          if (sub != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(sub!, style: Tx.tiny.copyWith(color: dark ? Colors.white.withValues(alpha: .72) : T.muted))),
+          if (spark.length > 1) ...[
+            const SizedBox(height: 10),
+            SizedBox(height: 30, child: Spark(data: spark, color: dark ? Colors.white : color)),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+/// Rounded status pill. Semantic by default, or pass a colour.
+class Tag extends StatelessWidget {
+  final String text;
+  final Color? color;
+  final IconData? icon;
+  final bool dot;
+  const Tag(this.text, {super.key, this.color, this.icon, this.dot = false});
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? T.brand;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(color: c.withValues(alpha: .10), borderRadius: BorderRadius.circular(30), border: Border.all(color: c.withValues(alpha: .18))),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (dot) ...[Container(width: 6, height: 6, decoration: BoxDecoration(color: c, shape: BoxShape.circle)), const SizedBox(width: 5)],
+        if (icon != null) ...[Icon(icon, size: 12, color: c), const SizedBox(width: 4)],
+        Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: c, letterSpacing: .1)),
+      ]),
+    );
+  }
+}
+
+/// Initials avatar with a soft gradient ring.
+class Avatar extends StatelessWidget {
+  final String name;
+  final double size;
+  final bool ring;
+  final Color? color;
+  const Avatar(this.name, {super.key, this.size = 44, this.ring = true, this.color});
+  @override
+  Widget build(BuildContext context) {
+    final initials = name.trim().isEmpty ? '?' : name.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join();
+    final c = color ?? T.brand;
+    return Container(
+      width: size, height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(colors: [c.withValues(alpha: .95), c.withValues(alpha: .62)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        border: ring ? Border.all(color: Colors.white, width: 2) : null,
+        boxShadow: ring ? [BoxShadow(color: c.withValues(alpha: .28), blurRadius: 12, offset: const Offset(0, 4))] : null,
+      ),
+      alignment: Alignment.center,
+      child: Text(initials, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * .36, letterSpacing: .5)),
+    );
+  }
+}
+
+/// Small label + value pair used in patient headers and summaries.
+class KV extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final IconData? icon;
+  const KV(this.label, this.value, {super.key, this.valueColor, this.icon});
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label.toUpperCase(), style: Tx.label),
+        const SizedBox(height: 3),
+        Row(children: [
+          if (icon != null) ...[Icon(icon, size: 13, color: T.muted), const SizedBox(width: 4)],
+          Flexible(child: Text(value, style: Tx.h3.copyWith(color: valueColor ?? T.ink), maxLines: 2, overflow: TextOverflow.ellipsis)),
+        ]),
+      ]);
+}
+
+/// Empty state with a soft illustration circle.
+class Blank extends StatelessWidget {
+  final String title;
+  final String? body;
+  final IconData icon;
+  final Widget? action;
+  const Blank({super.key, required this.title, this.body, this.icon = Icons.inbox_rounded, this.action});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 16),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 68, height: 68,
+            decoration: BoxDecoration(gradient: const LinearGradient(colors: [T.brandSoft, Color(0xFFF7FAFF)], begin: Alignment.topLeft, end: Alignment.bottomRight), shape: BoxShape.circle, border: Border.all(color: T.line)),
+            child: Icon(icon, size: 30, color: T.brand.withValues(alpha: .8)),
+          ),
+          const SizedBox(height: 14),
+          Text(title, textAlign: TextAlign.center, style: Tx.h3),
+          if (body != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(body!, textAlign: TextAlign.center, style: Tx.small)),
+          if (action != null) Padding(padding: const EdgeInsets.only(top: 14), child: action!),
+        ]),
+      );
+}
+
+/// Thin area sparkline, no axes.
+class Spark extends StatelessWidget {
+  final List<double> data;
+  final Color color;
+  final bool fill;
+  const Spark({super.key, required this.data, this.color = T.brand, this.fill = true});
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _SparkPainter(data, color, fill), size: Size.infinite);
+}
+
+class _SparkPainter extends CustomPainter {
+  final List<double> data;
+  final Color color;
+  final bool fill;
+  _SparkPainter(this.data, this.color, this.fill);
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (data.length < 2) return;
+    final min = data.reduce(math.min), max = data.reduce(math.max);
+    final span = (max - min).abs() < 0.001 ? 1.0 : (max - min);
+    final dx = size.width / (data.length - 1);
+    final pts = <Offset>[
+      for (var i = 0; i < data.length; i++) Offset(i * dx, size.height - ((data[i] - min) / span) * (size.height - 6) - 3),
+    ];
+    final path = Path()..moveTo(pts.first.dx, pts.first.dy);
+    for (var i = 1; i < pts.length; i++) {
+      final prev = pts[i - 1], cur = pts[i];
+      final mid = (prev.dx + cur.dx) / 2;
+      path.cubicTo(mid, prev.dy, mid, cur.dy, cur.dx, cur.dy);
+    }
+    if (fill) {
+      final area = Path.from(path)
+        ..lineTo(pts.last.dx, size.height)
+        ..lineTo(pts.first.dx, size.height)
+        ..close();
+      canvas.drawPath(area, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color.withValues(alpha: .26), color.withValues(alpha: .02)]).createShader(Offset.zero & size));
+    }
+    canvas.drawPath(path, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 2.2..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round);
+    canvas.drawCircle(pts.last, 3.2, Paint()..color = color);
+    canvas.drawCircle(pts.last, 6, Paint()..color = color.withValues(alpha: .18));
+  }
+
+  @override
+  bool shouldRepaint(covariant _SparkPainter old) => old.data != data || old.color != color;
+}
+
+/// Donut with a centre value. Used for occupancy, stock health, device uptime.
+class Donut extends StatelessWidget {
+  final double value; // 0..1
+  final String centre;
+  final String label;
+  final Color color;
+  final double size;
+  const Donut({super.key, required this.value, required this.centre, this.label = '', this.color = T.brand, this.size = 118});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size, height: size,
+        child: Stack(alignment: Alignment.center, children: [
+          CustomPaint(size: Size.square(size), painter: _DonutPainter(value.clamp(0, 1), color)),
+          Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(centre, style: Tx.num.copyWith(fontSize: size * .2)),
+            if (label.isNotEmpty) Text(label.toUpperCase(), style: Tx.label.copyWith(fontSize: 9.5)),
+          ]),
+        ]),
+      );
+}
+
+class _DonutPainter extends CustomPainter {
+  final double v;
+  final Color color;
+  _DonutPainter(this.v, this.color);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final stroke = size.width * .11;
+    final arcRect = rect.deflate(stroke / 2 + 2);
+    canvas.drawArc(arcRect, 0, math.pi * 2, false, Paint()..color = T.line2..style = PaintingStyle.stroke..strokeWidth = stroke);
+    if (v > 0) {
+      canvas.drawArc(arcRect, -math.pi / 2, math.pi * 2 * v, false, Paint()
+        ..shader = SweepGradient(colors: [color.withValues(alpha: .55), color], startAngle: -math.pi / 2, endAngle: math.pi * 1.5).createShader(arcRect)
+        ..style = PaintingStyle.stroke..strokeWidth = stroke..strokeCap = StrokeCap.round);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutPainter old) => old.v != v || old.color != color;
+}
+
+/// Horizontal progress bar with label and value.
+class Meter extends StatelessWidget {
+  final String label;
+  final String value;
+  final double pct;
+  final Color color;
+  const Meter({super.key, required this.label, required this.value, required this.pct, this.color = T.brand});
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(label, style: Tx.small.copyWith(color: T.ink2, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis)),
+          Text(value, style: Tx.tiny.copyWith(fontWeight: FontWeight.w800, color: T.ink)),
+        ]),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Stack(children: [
+            Container(height: 7, color: T.line2),
+            FractionallySizedBox(widthFactor: pct.clamp(0, 1), child: Container(height: 7, decoration: BoxDecoration(gradient: LinearGradient(colors: [color.withValues(alpha: .7), color]), borderRadius: BorderRadius.circular(8)))),
+          ]),
+        ),
+      ]);
+}
+
+/// Vertical event timeline (patient history, audit trail, visit record).
+class TimelineRow {
+  final String title;
+  final String? sub;
+  final String? meta;
+  final IconData icon;
+  final Color color;
+  final Widget? body;
+  final VoidCallback? onTap;
+  TimelineRow({required this.title, this.sub, this.meta, this.icon = Icons.circle, this.color = T.brand, this.body, this.onTap});
+}
+
+class Timeline extends StatelessWidget {
+  final List<TimelineRow> rows;
+  final bool dense;
+  const Timeline({super.key, required this.rows, this.dense = false});
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) return const Blank(title: 'No history yet', body: 'Visits, prescriptions and reports will appear here.', icon: Icons.timeline);
+    return Column(children: [
+      for (var i = 0; i < rows.length; i++)
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(
+              width: 42,
+              child: Column(children: [
+                Container(
+                  width: 30, height: 30,
+                  decoration: BoxDecoration(color: rows[i].color.withValues(alpha: .12), shape: BoxShape.circle, border: Border.all(color: rows[i].color.withValues(alpha: .28))),
+                  child: Icon(rows[i].icon, size: 15, color: rows[i].color),
+                ),
+                if (i != rows.length - 1) Expanded(child: Container(width: 2, color: T.line)),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: dense ? 14 : 18),
+                child: InkWell(
+                  onTap: rows[i].onTap,
+                  borderRadius: BorderRadius.circular(T.r),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text(rows[i].title, style: Tx.h3)),
+                      if (rows[i].meta != null) Text(rows[i].meta!, style: Tx.tiny),
+                    ]),
+                    if (rows[i].sub != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(rows[i].sub!, style: Tx.small)),
+                    if (rows[i].body != null) Padding(padding: const EdgeInsets.only(top: 8), child: rows[i].body!),
+                  ]),
+                ),
+              ),
+            ),
+          ]),
+        ),
+    ]);
+  }
+}
+
+/// Line chart for vitals with an optional healthy band.
+class VitalsChart extends StatelessWidget {
+  final List<FlSpot> spots;
+  final Color color;
+  final double? bandLow;
+  final double? bandHigh;
+  final String? unit;
+  final double height;
+  const VitalsChart({super.key, required this.spots, this.color = T.brand, this.bandLow, this.bandHigh, this.unit, this.height = 170});
+  @override
+  Widget build(BuildContext context) {
+    if (spots.length < 2) {
+      return SizedBox(height: height, child: const Blank(title: 'Not enough readings', body: 'Two or more readings draw the trend.', icon: Icons.show_chart));
+    }
+    final ys = spots.map((s) => s.y);
+    final lo = math.min(ys.reduce(math.min), bandLow ?? ys.reduce(math.min)) - 6;
+    final hi = math.max(ys.reduce(math.max), bandHigh ?? ys.reduce(math.max)) + 6;
+    return SizedBox(
+      height: height,
+      child: LineChart(LineChartData(
+        minY: lo, maxY: hi,
+        minX: spots.first.x, maxX: spots.last.x,
+        gridData: FlGridData(show: true, drawVerticalLine: false, horizontalInterval: (hi - lo) / 3, getDrawingHorizontalLine: (_) => FlLine(color: T.line2, strokeWidth: 1)),
+        borderData: FlBorderData(show: false),
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(), rightTitles: const AxisTitles(),
+          leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 34, getTitlesWidget: (v, _) => Text(v.toStringAsFixed(0), style: const TextStyle(fontSize: 9.5, color: T.faint)))),
+          bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 20, interval: math.max(1, (spots.length / 4).ceilToDouble()), getTitlesWidget: (v, _) => Text(v.toInt().toString(), style: const TextStyle(fontSize: 9.5, color: T.faint)))),
+        ),
+        lineTouchData: LineTouchData(enabled: true, touchTooltipData: LineTouchTooltipData(getTooltipColor: (_) => T.ink, getTooltipItems: (items) => [for (final it in items) LineTooltipItem('${it.y.toStringAsFixed(0)}${unit ?? ''}', const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 11))])),
+        rangeAnnotations: (bandLow != null && bandHigh != null)
+            ? RangeAnnotations(horizontalRangeAnnotations: [HorizontalRangeAnnotation(y1: bandLow!, y2: bandHigh!, color: T.green.withValues(alpha: .08))])
+            : const RangeAnnotations(),
+        lineBarsData: [
+          LineChartBarData(
+            spots: spots, isCurved: true, curveSmoothness: .25, color: color, barWidth: 2.6,
+            dotData: FlDotData(show: spots.length < 12, getDotPainter: (s, p, b, i) => FlDotCirclePainter(radius: 2.6, color: Colors.white, strokeWidth: 2, strokeColor: color)),
+            belowBarData: BarAreaData(show: true, gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color.withValues(alpha: .18), color.withValues(alpha: .0)])),
+          ),
+        ],
+      )),
+    );
+  }
+}
+
+/// Compact bar chart used for weekly collection.
+class BarsMini extends StatelessWidget {
+  final List<double> values;
+  final List<String> labels;
+  final Color color;
+  final double height;
+  const BarsMini({super.key, required this.values, required this.labels, this.color = T.brand, this.height = 160});
+  @override
+  Widget build(BuildContext context) {
+    if (values.isEmpty) return SizedBox(height: height, child: const Blank(title: 'No collection yet', icon: Icons.bar_chart));
+    final maxV = math.max(values.reduce(math.max), 1);
+    return SizedBox(
+      height: height,
+      child: BarChart(BarChartData(
+        maxY: maxV * 1.25,
+        gridData: FlGridData(show: true, drawVerticalLine: false, horizontalInterval: maxV / 2, getDrawingHorizontalLine: (_) => FlLine(color: T.line2, strokeWidth: 1)),
+        borderData: FlBorderData(show: false),
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(), rightTitles: const AxisTitles(), leftTitles: const AxisTitles(),
+          bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, getTitlesWidget: (v, _) => Padding(padding: const EdgeInsets.only(top: 6), child: Text(labels.length > v.toInt() ? labels[v.toInt()] : '', style: const TextStyle(fontSize: 10, color: T.faint, fontWeight: FontWeight.w600))))),
+        ),
+        barTouchData: BarTouchData(enabled: true, touchTooltipData: BarTouchTooltipData(getTooltipColor: (_) => T.ink, getTooltipItem: (g, i, rod, _) => BarTooltipItem(inr(rod.toY), const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 11)))),
+        barGroups: [
+          for (var i = 0; i < values.length; i++)
+            BarChartGroupData(x: i, barRods: [
+              BarChartRodData(
+                toY: values[i], width: 16, borderRadius: BorderRadius.circular(6),
+                gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [color.withValues(alpha: .55), color]),
+              ),
+            ]),
+        ],
+      )),
+    );
+  }
+}
+
+/// Soft horizontal section label.
+class SectionHead extends StatelessWidget {
+  final String text;
+  final String? sub;
+  final Widget? action;
+  const SectionHead(this.text, {super.key, this.sub, this.action});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 22, bottom: 10),
+        child: Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(text, style: Tx.h2),
+            if (sub != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub!, style: Tx.tiny)),
+          ])),
+          if (action != null) action!,
+        ]),
+      );
+}
+
+/// Segmented control (tabs that look like a pill switch).
+class SegTabs extends StatelessWidget {
+  final List<String> items;
+  final int index;
+  final ValueChanged<int> onChanged;
+  final bool scroll;
+  const SegTabs({super.key, required this.items, required this.index, required this.onChanged, this.scroll = true});
+  @override
+  Widget build(BuildContext context) {
+    final row = Row(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < items.length; i++)
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: GestureDetector(
+            onTap: () => onChanged(i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              decoration: BoxDecoration(
+                color: i == index ? T.brand : Colors.transparent,
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: i == index ? T.brand : T.line),
+                boxShadow: i == index ? [BoxShadow(color: T.brand.withValues(alpha: .25), blurRadius: 12, offset: const Offset(0, 4))] : null,
+              ),
+              child: Text(items[i], style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: i == index ? Colors.white : T.ink2)),
+            ),
+          ),
+        ),
+    ]);
+    return scroll
+        ? SingleChildScrollView(scrollDirection: Axis.horizontal, child: row)
+        : row;
+  }
+}
+
+/// Tinted banner for warnings, alerts and hints.
+class Banner2 extends StatelessWidget {
+  final String text;
+  final String? title;
+  final IconData icon;
+  final Color color;
+  final Widget? action;
+  const Banner2({super.key, required this.text, this.title, this.icon = Icons.info_outline_rounded, this.color = T.brand, this.action});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: color.withValues(alpha: .07), borderRadius: BorderRadius.circular(T.r), border: Border.all(color: color.withValues(alpha: .20))),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(width: 30, height: 30, decoration: BoxDecoration(color: color.withValues(alpha: .14), borderRadius: BorderRadius.circular(9)), child: Icon(icon, size: 17, color: color)),
+          const SizedBox(width: 11),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (title != null) Text(title!, style: Tx.h3.copyWith(color: color)),
+            Text(text, style: Tx.small.copyWith(color: T.ink2)),
+          ])),
+          if (action != null) action!,
+        ]),
+      );
+}
+
+/// Row used inside lists: leading icon/avatar, two lines, trailing.
+class RowTile extends StatelessWidget {
+  final Widget leading;
+  final String title;
+  final String? sub;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final Color? tint;
+  const RowTile({super.key, required this.leading, required this.title, this.sub, this.trailing, this.onTap, this.tint});
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(T.r),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(color: tint ?? Colors.transparent, borderRadius: BorderRadius.circular(T.r)),
+          child: Row(children: [
+            leading,
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: Tx.h3, maxLines: 1, overflow: TextOverflow.ellipsis),
+              if (sub != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub!, style: Tx.tiny, maxLines: 2, overflow: TextOverflow.ellipsis)),
+            ])),
+            if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+          ]),
+        ),
+      );
+}
+
+/// Square icon chip used in lists and headers.
+class IconChip extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final double size;
+  final bool solid;
+  const IconChip(this.icon, {super.key, this.color = T.brand, this.size = 40, this.solid = false});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size, height: size,
+        decoration: BoxDecoration(
+          color: solid ? color : color.withValues(alpha: .10),
+          borderRadius: BorderRadius.circular(size * .3),
+          border: solid ? null : Border.all(color: color.withValues(alpha: .18)),
+        ),
+        child: Icon(icon, size: size * .48, color: solid ? Colors.white : color),
+      );
+}
+
+/// Modal shell: rounded sheet on mobile, centred dialog card on wide screens.
+Future<R?> showSheet<R>(BuildContext context, Widget child, {bool wide = false}) => showModalBottomSheet<R>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (c) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+        child: Align(
+          alignment: wide ? Alignment.center : Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: wide ? 760 : 620, maxHeight: MediaQuery.sizeOf(c).height * .92),
+            child: Container(
+              decoration: const BoxDecoration(color: T.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(26), bottom: Radius.circular(26))),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+
+/// Standard sheet header with a grab handle, title and close button.
+class SheetHead extends StatelessWidget {
+  final String title;
+  final String? sub;
+  final Widget? action;
+  const SheetHead({super.key, required this.title, this.sub, this.action});
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        const SizedBox(height: 10),
+        Container(width: 44, height: 4, decoration: BoxDecoration(color: T.line, borderRadius: BorderRadius.circular(4))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 10, 12),
+          child: Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: Tx.h1),
+              if (sub != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(sub!, style: Tx.small)),
+            ])),
+            if (action != null) action!,
+            IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded)),
+          ]),
+        ),
+        const Divider(height: 1, color: T.line),
+      ]);
+}
+
+/// Label above a form field, with an optional hint.
+class Field extends StatelessWidget {
+  final String label;
+  final Widget child;
+  final String? hint;
+  const Field({super.key, required this.label, required this.child, this.hint});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(bottom: 6, left: 2), child: Text(label.toUpperCase(), style: Tx.label)),
+          child,
+          if (hint != null) Padding(padding: const EdgeInsets.only(top: 4, left: 2), child: Text(hint!, style: Tx.tiny)),
+        ]),
+      );
+}

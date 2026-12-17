@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../i18n.dart';
 import '../core.dart';
 import 'common.dart';
+import '../design.dart';
 
 class DoctorHome extends StatefulWidget {
   const DoctorHome({super.key});
@@ -67,26 +68,36 @@ class ConsultScreen extends StatefulWidget {
   State<ConsultScreen> createState() => _ConsultScreenState();
 }
 
-class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProviderStateMixin {
-  late TabController tab; Map? timeline; Map? visit; bool busy = false;
-  final notes = TextEditingController(), advice = TextEditingController(), dx = TextEditingController(); String? icd; String? followUp; String lang = 'en';
+class _ConsultScreenState extends State<ConsultScreen> {
+  Map? timeline; Map? visit; bool busy = false;
+  final notes = TextEditingController(), advice = TextEditingController(), dx = TextEditingController();
+  String? icd; String? followUp; String lang = 'en';
   final exam = <String, dynamic>{}; String template = 'general';
   final rx = <Map>[]; final labIds = <int>{}; List alerts = []; List<Map> tests = [];
-  bool speaking = false;
+  int tab = 0;
+
+  static const _tabs = ['Examination', 'Prescription', 'Diagnosis', 'Lab & reports', 'History'];
 
   @override
-  void initState() {
-    super.initState(); tab = TabController(length: 5, vsync: this);
-    _init();
-  }
+  void initState() { super.initState(); _init(); }
+
   Future<void> _init() async {
     try {
-      final v = await Api.get('/api/visits/${widget.visitId}'); final t = await Api.get('/api/patients/${widget.appt['patient_id']}/timeline'); final lt = await Api.get('/api/lab/tests');
-      if (!mounted) return; setState(() { visit = v; timeline = t; template = v['template'] ?? 'general'; tests = List<Map>.from(lt); });
+      final v = await Api.get('/api/visits/${widget.visitId}');
+      final t = await Api.get('/api/patients/${widget.appt['patient_id']}/timeline');
+      final lt = await Api.get('/api/lab/tests');
+      if (!mounted) return;
+      setState(() {
+        visit = v; timeline = t; template = v['template'] ?? 'general'; tests = List<Map>.from(lt);
+        if ((v['notes'] ?? '').toString().isNotEmpty) notes.text = v['notes'];
+        if ((v['advice'] ?? '').toString().isNotEmpty) advice.text = v['advice'];
+        if ((v['diagnosis'] ?? '').toString().isNotEmpty) dx.text = v['diagnosis'];
+        icd = v['icd10'];
+        followUp = v['follow_up_date'];
+        if (v['exam'] is Map) exam.addAll(Map.from(v['exam']));
+      });
     } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
   }
-  @override
-  void dispose() { tab.dispose(); super.dispose(); }
 
   Future<void> _checkCdss() async {
     if (rx.isEmpty) { setState(() => alerts = []); return; }
@@ -94,28 +105,31 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
   }
 
   Future<void> _complete({bool override = false}) async {
-    if (dx.text.trim().isEmpty) { toast(context, 'Diagnosis likhein', error: true); tab.animateTo(3); return; }
+    if (dx.text.trim().isEmpty) { toast(context, I18n.t('Write a diagnosis first'), error: true); setState(() => tab = 2); return; }
     setState(() => busy = true);
     try {
       final r = await Api.post('/api/visits/${widget.visitId}/complete', {
-        'items': rx.map((e) => {'drug_id': e['drug_id'], 'dosage': e['dosage'], 'days': e['days'], 'timing': e['timing']}).toList(), 'lab_test_ids': labIds.toList(), 'language': lang, 'override': override,
+        'items': rx.map((e) => {'drug_id': e['drug_id'], 'dosage': e['dosage'], 'days': e['days'], 'timing': e['timing']}).toList(),
+        'lab_test_ids': labIds.toList(), 'language': lang, 'override': override,
         'diagnosis': dx.text.trim(), 'icd10': icd, 'advice': advice.text, 'notes': notes.text, 'follow_up_date': followUp, 'exam': exam,
       });
       if (!mounted) return;
-      toast(context, 'Visit complete: Rx pharmacy aur lab ko bhej di gayi');
-      Navigator.pop(context);
-      if (r['prescription_id'] != null) { /* patient can open Rx from timeline */ }
+      toast(context, I18n.t('Visit complete. Prescription sent to pharmacy and lab.'));
+      Navigator.pop(context, r);
     } on ApiError catch (e) {
       if (e.status == 409 && e.body is Map && e.body['alerts'] != null) {
         setState(() => alerts = e.body['alerts']);
         if (!mounted) return;
         final go = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-          icon: const Icon(Icons.warning_amber_rounded, color: Color(0xFFB3261E), size: 40), title: const Text('Clinical alert'),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [for (final a in alerts) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('• ${a['message']}', style: const TextStyle(fontWeight: FontWeight.w600)))]),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(I18n.t('Change medicine'))), TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(I18n.t('Write anyway'), style: TextStyle(color: Color(0xFFB3261E))))],
+          icon: const Icon(Icons.warning_amber_rounded, color: T.red, size: 40),
+          title: Text(I18n.t('Clinical alert')),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final a in alerts) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('• ${a['message']}', style: const TextStyle(fontWeight: FontWeight.w600))),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(I18n.t('Change medicine'))), TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(I18n.t('Write anyway'), style: const TextStyle(color: T.red)))],
         ));
         if (go == true) { await _complete(override: true); return; }
-        tab.animateTo(2);
+        setState(() => tab = 1);
       } else if (mounted) { toast(context, e.message, error: true); }
     }
     if (mounted) setState(() => busy = false);
@@ -123,21 +137,183 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    final a = widget.appt; final p = timeline?['patient'] as Map?;
+    final a = widget.appt;
+    final p = Map.from((timeline?['patient'] as Map?) ?? {});
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    final name = '${a['patient_name'] ?? p['name'] ?? 'Patient'}';
+    final vitals = List.from((timeline?['vitals'] as List?) ?? []);
+    final latest = vitals.isEmpty ? null : Map.from(vitals.last);
+
+    final content = timeline == null
+        ? const Center(child: CircularProgressIndicator())
+        : Column(children: [
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+              child: Row(children: [
+                Expanded(child: SegTabs(items: [for (final t in _tabs) I18n.t(t)], index: tab, onChanged: (i) => setState(() => tab = i))),
+                const SizedBox(width: 10),
+                Tag('${rx.length} ${I18n.t('medicines')}', color: T.violet, icon: Icons.medication_outlined),
+                const SizedBox(width: 6),
+                Tag('${labIds.length} ${I18n.t('tests')}', color: T.cyan, icon: Icons.biotech_outlined),
+              ]),
+            ),
+            const Divider(height: 1, color: T.line),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(18),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 900),
+                    child: switch (tab) {
+                      0 => _examTab(),
+                      1 => _rxTab(),
+                      2 => _dxTab(),
+                      3 => _labTab(),
+                      _ => _historyTab(),
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ]);
+
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0, title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('#${a['token']} ${a['patient_name']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)), Text('${a['age'] ?? '-'}y ${a['gender'] ?? ''} • ${p?['uhid'] ?? ''}', style: const TextStyle(fontSize: 11, color: Colors.white70))]),
-        bottom: TabBar(controller: tab, isScrollable: true, labelColor: Colors.white, unselectedLabelColor: Colors.white60, indicatorColor: kAccent, tabs: [Tab(text: 'Timeline'), Tab(text: 'Exam'), Tab(text: 'Rx'), Tab(text: I18n.t('Diagnosis')), Tab(text: 'Lab & Docs')]),
-      ),
-      bottomNavigationBar: SafeArea(child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
-        if (alerts.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 10), child: Badge(label: Text('${alerts.length}'), child: const Icon(Icons.warning_amber_rounded, color: Color(0xFFB3261E), size: 30))),
-        Expanded(child: FilledButton.icon(onPressed: busy || timeline == null ? null : () => _complete(), icon: const Icon(Icons.done_all), label: const Text('Visit complete & Rx bhejein'))),
-      ]))),
-      body: timeline == null ? const Center(child: CircularProgressIndicator()) : TabBarView(controller: tab, children: [
-        TimelineBody(d: timeline!), _examTab(), _rxTab(), _dxTab(), _labTab(),
+      backgroundColor: T.page,
+      body: Column(children: [
+        _topBar(a, p, name),
+        Expanded(
+          child: wide
+              ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  SizedBox(width: 320, child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: _sidePanel(p, latest, vitals))),
+                  const VerticalDivider(width: 1, color: T.line),
+                  Expanded(child: content),
+                ])
+              : content,
+        ),
+        _footer(),
       ]),
     );
   }
+
+  Widget _topBar(Map a, Map p, String name) => Container(
+        color: Colors.white,
+        padding: const EdgeInsets.fromLTRB(8, 10, 16, 10),
+        child: Row(children: [
+          IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_rounded)),
+          Avatar(name, size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(child: Text(name, style: Tx.h2, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                const SizedBox(width: 8),
+                Tag('#${a['token'] ?? ''}', color: T.brand),
+                if (a['priority'] != null) ...[const SizedBox(width: 6), Priority(a['priority'])],
+              ]),
+              const SizedBox(height: 2),
+              Text('${a['age'] ?? '-'} ${I18n.t('yrs')} • ${a['gender'] ?? ''} • ${p['uhid'] ?? ''} • ${a['reason'] ?? I18n.t('Consultation')}', style: Tx.tiny),
+            ]),
+          ),
+          if ((p['allergies_list'] as List?)?.isNotEmpty == true)
+            Padding(padding: const EdgeInsets.only(right: 8), child: Tag('${I18n.t('Allergy')}: ${(p['allergies_list'] as List).join(', ')}', color: T.red, icon: Icons.warning_amber_rounded)),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PatientTimeline(patientId: widget.appt['patient_id'] as int))),
+            icon: const Icon(Icons.person_search_outlined, size: 17),
+            label: Text(I18n.t('Patient 360')),
+          ),
+        ]),
+      );
+
+  Widget _sidePanel(Map p, Map? latest, List vitals) {
+    Widget cell(String label, String value, Color color) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
+            decoration: BoxDecoration(color: color.withValues(alpha: .07), borderRadius: BorderRadius.circular(11), border: Border.all(color: color.withValues(alpha: .16))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label.toUpperCase(), style: Tx.label.copyWith(fontSize: 9, color: color)),
+              const SizedBox(height: 2),
+              Text(value, style: Tx.h3.copyWith(fontSize: 13.5)),
+            ]),
+          ),
+        );
+    final visits = List.from((timeline?['visits'] as List?) ?? []);
+    final meds = List.from((timeline?['active_medications'] as List?) ?? []);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Surface(
+        padding: const EdgeInsets.all(14),
+        title: I18n.t('At a glance'),
+        child: Column(children: [
+          Row(children: [cell('BP', '${latest?['bp_sys'] ?? '—'}/${latest?['bp_dia'] ?? '—'}', T.red), const SizedBox(width: 8), cell('Pulse', '${latest?['pulse'] ?? '—'}', T.violet)]),
+          const SizedBox(height: 8),
+          Row(children: [cell('SpO2', '${latest?['spo2'] ?? '—'}%', T.cyan), const SizedBox(width: 8), cell('Temp', '${latest?['temp'] ?? '—'}°F', T.amber)]),
+          const SizedBox(height: 8),
+          Row(children: [cell('Weight', '${latest?['weight'] ?? '—'} kg', T.green), const SizedBox(width: 8), cell('Visits', '${visits.length}', T.brand)]),
+          if (latest == null) Padding(padding: const EdgeInsets.only(top: 10), child: Banner2(text: I18n.t('No vitals captured yet. Ask the nurse or use a connected machine.'), icon: Icons.sensors_off_rounded, color: T.amber)),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      Surface(
+        padding: const EdgeInsets.all(14),
+        title: I18n.t('Patient flags'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _flag(I18n.t('Chronic'), (p['chronic'] ?? '').toString().isEmpty ? I18n.t('None') : '${p['chronic']}', T.violet),
+          const SizedBox(height: 8),
+          _flag(I18n.t('Allergies'), (p['allergies_list'] as List?)?.isEmpty ?? true ? I18n.t('None known') : '${(p['allergies_list'] as List).join(', ')}', T.red),
+          const SizedBox(height: 8),
+          _flag(I18n.t('On medicines'), meds.isEmpty ? I18n.t('None') : '${meds.length}', T.brand),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      Surface(
+        padding: const EdgeInsets.all(14),
+        title: I18n.t('Previous visits'),
+        child: visits.isEmpty
+            ? Text(I18n.t('This is the first visit.'), style: Tx.small)
+            : Column(children: [
+                for (final v in visits.take(4))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Container(width: 6, height: 6, margin: const EdgeInsets.only(top: 5, right: 8), decoration: const BoxDecoration(color: T.brand, shape: BoxShape.circle)),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${v['diagnosis'] ?? I18n.t('Consultation')}', style: Tx.h3.copyWith(fontSize: 12.5), maxLines: 2),
+                        Text('${(v['created_at'] ?? '').toString().substring(0, 10)} • ${v['doctor_name'] ?? ''}', style: Tx.tiny.copyWith(fontSize: 10.5)),
+                      ])),
+                    ]),
+                  ),
+              ]),
+      ),
+    ]);
+  }
+
+  Widget _flag(String label, String value, Color color) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(width: 8, height: 8, margin: const EdgeInsets.only(top: 4, right: 8), decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        SizedBox(width: 74, child: Text(label, style: Tx.tiny.copyWith(fontWeight: FontWeight.w700))),
+        Expanded(child: Text(value, style: Tx.small.copyWith(color: T.ink, fontWeight: FontWeight.w600))),
+      ]);
+
+  Widget _footer() => Container(
+        decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: T.line))),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+        child: SafeArea(
+          top: false,
+          child: Row(children: [
+            if (alerts.isNotEmpty)
+              Padding(padding: const EdgeInsets.only(right: 12), child: Tag('${alerts.length} ${I18n.t('alerts')}', color: T.red, icon: Icons.warning_amber_rounded)),
+            Expanded(child: Text('${I18n.t('Diagnosis')}: ${dx.text.isEmpty ? '—' : dx.text}  •  ${I18n.t('Medicines')}: ${rx.length}  •  ${I18n.t('Tests')}: ${labIds.length}', style: Tx.tiny, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            const SizedBox(width: 10),
+            OutlinedButton.icon(onPressed: () => setState(() => tab = 1), icon: const Icon(Icons.medication_outlined, size: 17), label: Text(I18n.t('Prescription'))),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: busy || timeline == null ? null : () => _complete(),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+              icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.done_all_rounded, size: 18),
+              label: Text(I18n.t('Complete visit')),
+            ),
+          ]),
+        ),
+      );
 
   // ---- Exam (specialty templates) ----
   static const templates = {
@@ -148,75 +324,291 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
     'ophthal': ['Visual acuity R/L', 'Anterior segment', 'Fundus', 'IOP'],
     'derma': ['Lesion morphology', 'Distribution', 'Duration / Itch', 'Diagnosis support'],
   };
-  Widget _examTab() => ListView(padding: const EdgeInsets.all(14), children: [
-        Wrap(spacing: 8, children: [for (final t in const {'general': 'General', 'pediatric': 'Pediatric', 'dental': 'Dental', 'gynae': 'Gynae', 'ophthal': 'Eye', 'derma': 'Skin'}.entries) ChoiceChip(label: Text(t.value), selected: template == t.key, onSelected: (_) => setState(() => template = t.key))]),
-        const SizedBox(height: 10),
-        if (template == 'pediatric') Card(color: const Color(0xFFFFF8E1), child: Padding(padding: const EdgeInsets.all(12), child: Text(_pedHint(), style: const TextStyle(fontSize: 13)))),
-        if (template == 'dental') const OdontogramCard(),
-        for (final f in templates[template]!) Padding(padding: const EdgeInsets.only(bottom: 10), child: TextFormField(initialValue: exam['$template.$f'] ?? '', onChanged: (v) => exam['$template.$f'] = v, maxLines: 2, decoration: InputDecoration(labelText: f, suffixIcon: IconButton(icon: const Icon(Icons.mic_none), tooltip: I18n.t('Voice to text: use the keyboard mic'), onPressed: () => toast(context, I18n.t('Use the keyboard mic button and speak'))) ))),
-        TextField(controller: notes, maxLines: 4, decoration: InputDecoration(labelText: I18n.t('Clinical notes'), alignLabelWithHint: true)),
+
+  Widget _examTab() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Surface(
+          title: I18n.t('Examination'),
+          sub: I18n.t('Pick a template, then type or dictate each finding'),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SegTabs(
+              items: const ['General', 'Pediatric', 'Dental', 'Gynae', 'Eye', 'Skin'],
+              index: const ['general', 'pediatric', 'dental', 'gynae', 'ophthal', 'derma'].indexOf(template).clamp(0, 5),
+              onChanged: (i) => setState(() => template = const ['general', 'pediatric', 'dental', 'gynae', 'ophthal', 'derma'][i]),
+            ),
+            const SizedBox(height: 14),
+            if (template == 'pediatric') ...[Banner2(text: _pedHint(), icon: Icons.child_care_rounded, color: T.amber), const SizedBox(height: 12)],
+            if (template == 'dental') ...[const OdontogramCard(), const SizedBox(height: 12)],
+            for (final f in templates[template]!)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: TextFormField(
+                  initialValue: exam['$template.$f'] ?? '',
+                  onChanged: (v) => exam['$template.$f'] = v,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: f,
+                    suffixIcon: IconButton(icon: const Icon(Icons.mic_none_rounded), tooltip: I18n.t('Voice to text: use the keyboard mic'), onPressed: () => toast(context, I18n.t('Use the keyboard mic button and speak'))),
+                  ),
+                ),
+              ),
+            TextField(controller: notes, maxLines: 4, decoration: InputDecoration(labelText: I18n.t('Clinical notes'), alignLabelWithHint: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(T.rSm)))),
+          ]),
+        ),
       ]);
+
   String _pedHint() {
-    final age = widget.appt['age'] ?? 0; final w = (timeline?['vitals'] as List?)?.reversed.firstWhere((v) => v['weight'] != null, orElse: () => null);
+    final age = widget.appt['age'] ?? 0;
+    final w = (timeline?['vitals'] as List?)?.reversed.firstWhere((v) => v['weight'] != null, orElse: () => null);
     final exp = age < 1 ? 9.0 : (age * 2 + 8).toDouble();
-    return 'WHO reference: ${age}y bachche ka expected weight ≈ ${exp.toStringAsFixed(1)} kg. ${w != null ? 'Recorded: ${w['weight']} kg.' : ''}\nImmunization: UIP schedule ke hisaab se due vaccines check karein (BCG, OPV, Penta, MR, DPT booster).';
+    return 'WHO reference: at ${age}y the expected weight is about ${exp.toStringAsFixed(1)} kg. ${w != null ? 'Recorded: ${w['weight']} kg.' : ''} Check the UIP schedule for due vaccines (BCG, OPV, Penta, MR, DPT booster).';
   }
 
   // ---- Rx builder ----
-  Widget _rxTab() => ListView(padding: const EdgeInsets.all(14), children: [
-        if (alerts.isNotEmpty) for (final a in alerts) Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: a['severity'] == 'critical' ? const Color(0xFFFDECEA) : const Color(0xFFFFF4E5), borderRadius: BorderRadius.circular(10), border: Border.all(color: a['severity'] == 'critical' ? const Color(0xFFB3261E) : kAccent)), child: Row(children: [Icon(Icons.warning_amber_rounded, color: a['severity'] == 'critical' ? const Color(0xFFB3261E) : kAccent), const SizedBox(width: 8), Expanded(child: Text(a['message'], style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)))])),
-        FilledButton.tonalIcon(onPressed: () async { final d = await sheet<Map>(context, (c) => const DrugPicker(), full: true); if (d != null) { setState(() => rx.add({'drug_id': d['id'], 'name': d['name'], 'generic': d['generic'], 'strength': d['strength'], 'dosage': '1-0-1', 'days': 5, 'timing': 'after food'})); _checkCdss(); } }, icon: const Icon(Icons.add), label: Text(I18n.t('Add medicine'))),
-        const SizedBox(height: 8),
-        if (rx.isEmpty) Padding(padding: EdgeInsets.all(30), child: Empty(I18n.t('No medicines yet'), icon: Icons.medication_outlined)),
-        for (var i = 0; i < rx.length; i++) Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Expanded(child: Text('${rx[i]['name']} ${rx[i]['strength'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))), IconButton(icon: const Icon(Icons.close), onPressed: () { setState(() => rx.removeAt(i)); _checkCdss(); })]),
-          Text(rx[i]['generic'] ?? '', style: const TextStyle(color: kMuted, fontSize: 12)), const SizedBox(height: 8),
-          Wrap(spacing: 6, children: [for (final d in const ['1-0-0', '0-0-1', '1-0-1', '1-1-1', '0-1-0', 'SOS']) ChoiceChip(label: Text(d), selected: rx[i]['dosage'] == d, onSelected: (_) => setState(() => rx[i]['dosage'] = d == 'SOS' ? '1-0-0' : d))]),
-          const SizedBox(height: 6),
-          Row(children: [
-            const Text('Din: '), IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.remove_circle_outline), onPressed: () => setState(() => rx[i]['days'] = ((rx[i]['days'] as int) - 1).clamp(1, 90))), Text('${rx[i]['days']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)), IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.add_circle_outline), onPressed: () => setState(() => rx[i]['days'] = (rx[i]['days'] as int) + 1)),
-            const Spacer(), DropdownButton<String>(value: rx[i]['timing'], underline: SizedBox(), items: [DropdownMenuItem(value: 'after food', child: Text(I18n.t('After food'))), DropdownMenuItem(value: 'before food', child: Text(I18n.t('Before food'))), DropdownMenuItem(value: 'bedtime', child: Text('Sote waqt'))], onChanged: (v) => setState(() => rx[i]['timing'] = v)),
-          ]),
-        ]))),
-        if (rx.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [const Text('Rx language: ', style: TextStyle(fontWeight: FontWeight.w700)), const SizedBox(width: 8), SegmentedButton<String>(segments: const [ButtonSegment(value: 'en', label: Text('English')), ButtonSegment(value: 'hi', label: Text('हिन्दी'))], selected: {lang}, onSelectionChanged: (s) => setState(() => lang = s.first))])),
+  Widget _rxTab() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (alerts.isNotEmpty) ...[
+          for (final a in alerts)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Banner2(
+                title: '${a['severity'] ?? ''}'.toUpperCase(),
+                text: '${a['message']}',
+                icon: Icons.warning_amber_rounded,
+                color: a['severity'] == 'critical' ? T.red : T.amber,
+              ),
+            ),
+        ],
+        Surface(
+          title: I18n.t('Prescription'),
+          sub: '${rx.length} ${I18n.t('medicines')} • ${I18n.t('interaction check runs on every add')}',
+          action: FilledButton.icon(
+            onPressed: () async {
+              final d = await sheet<Map>(context, (c) => const DrugPicker(), full: true);
+              if (d != null) {
+                setState(() => rx.add({'drug_id': d['id'], 'name': d['name'], 'generic': d['generic'], 'strength': d['strength'], 'dosage': '1-0-1', 'days': 5, 'timing': 'after food'}));
+                _checkCdss();
+              }
+            },
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: Text(I18n.t('Add medicine')),
+          ),
+          child: rx.isEmpty
+              ? Blank(title: I18n.t('No medicines yet'), body: I18n.t('Search by brand or generic name.'), icon: Icons.medication_outlined)
+              : Column(children: [
+                  for (var i = 0; i < rx.length; i++) _rxCard(i),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Text(I18n.t('Rx language'), style: Tx.small.copyWith(fontWeight: FontWeight.w700)),
+                    const SizedBox(width: 10),
+                    SegTabs(items: const ['English', 'हिन्दी'], index: lang == 'en' ? 0 : 1, onChanged: (v) => setState(() => lang = v == 0 ? 'en' : 'hi'), scroll: false),
+                  ]),
+                ]),
+        ),
       ]);
 
-  // ---- Diagnosis + ICD-10 + certificates ----
-  Widget _dxTab() => ListView(padding: const EdgeInsets.all(14), children: [
-        TextField(controller: dx, decoration: const InputDecoration(labelText: 'Diagnosis *')),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(onPressed: () async { final r = await sheet<Map>(context, (c) => const IcdPicker(), full: true); if (r != null) setState(() { icd = r['code']; if (dx.text.isEmpty) dx.text = r['name']; }); }, icon: const Icon(Icons.manage_search), label: Text(icd == null ? 'ICD-10 code search' : 'ICD-10: $icd')),
-        const SizedBox(height: 12), TextField(controller: advice, maxLines: 3, decoration: const InputDecoration(labelText: 'Advice / Diet / Precautions', alignLabelWithHint: true)),
-        const SizedBox(height: 12),
-        ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.event_repeat, color: kBrand), title: Text(followUp == null ? I18n.t('Set the follow-up date') : 'Follow-up: $followUp'), trailing: const Icon(Icons.chevron_right), onTap: () async { final d = await showDatePicker(context: context, initialDate: DateTime.now().add(const Duration(days: 7)), firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365))); if (d != null) setState(() => followUp = d.toIso8601String().substring(0, 10)); }),
-        Section('Certificates & letters', [
-          Wrap(spacing: 8, children: [for (final t in const {'fitness': 'Fitness certificate', 'sick': 'Sick leave', 'referral': 'Referral letter'}.entries) ActionChip(avatar: const Icon(Icons.description_outlined, size: 18), label: Text(t.value), onPressed: () => _cert(t.key))]),
+  Widget _rxCard(int i) {
+    final m = rx[i];
+    Widget dose(String d) => GestureDetector(
+          onTap: () => setState(() => m['dosage'] = d),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: m['dosage'] == d ? T.brand : Colors.white,
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: m['dosage'] == d ? T.brand : T.line),
+            ),
+            child: Text(d, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: m['dosage'] == d ? Colors.white : T.ink2)),
+          ),
+        );
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: T.brandSofter, borderRadius: BorderRadius.circular(T.r), border: Border.all(color: T.line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const IconChip(Icons.medication_outlined, color: T.violet, size: 38),
+          const SizedBox(width: 11),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${m['name']} ${m['strength'] ?? ''}', style: Tx.h3),
+            Text('${m['generic'] ?? ''}', style: Tx.tiny),
+          ])),
+          IconButton(onPressed: () { setState(() => rx.removeAt(i)); _checkCdss(); }, icon: const Icon(Icons.close_rounded, size: 18, color: T.faint)),
         ]),
+        const SizedBox(height: 10),
+        Wrap(spacing: 6, runSpacing: 6, children: [for (final d in const ['1-0-0', '0-0-1', '1-0-1', '1-1-1', '0-1-0', 'SOS']) dose(d)]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Container(
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), border: Border.all(color: T.line)),
+            child: Row(children: [
+              IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() => m['days'] = ((m['days'] as int) - 1).clamp(1, 90)), icon: const Icon(Icons.remove_rounded, size: 16)),
+              Text('${m['days']} ${I18n.t('days')}', style: Tx.h3.copyWith(fontSize: 12.5)),
+              IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() => m['days'] = (m['days'] as int) + 1), icon: const Icon(Icons.add_rounded, size: 16)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              initialValue: m['timing'],
+              decoration: const InputDecoration(isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+              items: [
+                DropdownMenuItem(value: 'after food', child: Text(I18n.t('After food'))),
+                DropdownMenuItem(value: 'before food', child: Text(I18n.t('Before food'))),
+                DropdownMenuItem(value: 'bedtime', child: Text(I18n.t('At bedtime'))),
+              ],
+              onChanged: (v) => setState(() => m['timing'] = v),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  // ---- Diagnosis + ICD-10 + certificates ----
+  Widget _dxTab() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Surface(
+          title: I18n.t('Diagnosis'),
+          sub: I18n.t('Required before the visit can be completed'),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextField(controller: dx, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: '${I18n.t('Diagnosis')} *', border: OutlineInputBorder(borderRadius: BorderRadius.circular(T.rSm)))),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final r = await sheet<Map>(context, (c) => const IcdPicker(), full: true);
+                if (r != null) setState(() { icd = r['code']; if (dx.text.isEmpty) dx.text = r['name']; });
+              },
+              icon: const Icon(Icons.manage_search_rounded, size: 18),
+              label: Text(icd == null ? I18n.t('Search ICD-10 code') : 'ICD-10: $icd'),
+            ),
+            const SizedBox(height: 12),
+            TextField(controller: advice, maxLines: 3, decoration: InputDecoration(labelText: I18n.t('Advice, diet and precautions'), alignLabelWithHint: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(T.rSm)))),
+            const SizedBox(height: 12),
+            InkWell(
+              onTap: () async {
+                final d = await showDatePicker(context: context, initialDate: DateTime.now().add(const Duration(days: 7)), firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365)));
+                if (d != null) setState(() => followUp = d.toIso8601String().substring(0, 10));
+              },
+              borderRadius: BorderRadius.circular(T.r),
+              child: Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(color: T.brandSofter, borderRadius: BorderRadius.circular(T.r), border: Border.all(color: T.line)),
+                child: Row(children: [
+                  const IconChip(Icons.event_repeat_rounded, color: T.brand, size: 34),
+                  const SizedBox(width: 11),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(I18n.t('Follow-up'), style: Tx.label),
+                    Text(followUp ?? I18n.t('Set the follow-up date'), style: Tx.h3),
+                  ])),
+                  const Icon(Icons.chevron_right_rounded, color: T.faint),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Surface(
+          title: I18n.t('Certificates and letters'),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final t in const {'fitness': 'Fitness certificate', 'sick': 'Sick leave', 'referral': 'Referral letter'}.entries)
+              OutlinedButton.icon(onPressed: () => _cert(t.key), icon: const Icon(Icons.description_outlined, size: 16), label: Text(I18n.t(t.value))),
+          ]),
+        ),
       ]);
+
   Future<void> _cert(String type) async {
     final days = TextEditingController(text: '3'), note = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: const Text('Certificate'), content: Column(mainAxisSize: MainAxisSize.min, children: [if (type == 'sick') TextField(controller: days, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: I18n.t('Rest days'))), const SizedBox(height: 8), TextField(controller: note, decoration: InputDecoration(labelText: type == 'referral' ? 'Kisko / kyun refer' : 'Note (optional)'))]), actions: [FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Generate'))]));
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(I18n.t('Certificate')),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (type == 'sick') TextField(controller: days, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: I18n.t('Rest days'))),
+        const SizedBox(height: 8),
+        TextField(controller: note, decoration: InputDecoration(labelText: type == 'referral' ? I18n.t('Who and why to refer') : I18n.t('Note (optional)'))),
+      ]),
+      actions: [FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(I18n.t('Generate')))],
+    ));
     if (ok != true) return;
     try {
       final r = await Api.post('/api/certificates', {'patient_id': widget.appt['patient_id'], 'visit_id': widget.visitId, 'type': type, 'days': int.tryParse(days.text), 'note': note.text});
       if (!mounted) return;
-      showDialog(context: context, builder: (ctx) => AlertDialog(title: Text(r['title']), content: Text('${r['text']}\n\n${r['doctor']}\nReg. ${r['reg_no']}\n${r['date']}'), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))]));
+      showDialog(context: context, builder: (ctx) => AlertDialog(title: Text('${r['title']}'), content: Text('${r['text']}\n\n${r['doctor']}\nReg. ${r['reg_no']}\n${r['date']}'), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))]));
     } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
   }
 
   // ---- Lab orders + docs ----
-  Widget _labTab() => ListView(padding: const EdgeInsets.all(14), children: [
-        Text(I18n.t('Order lab tests'), style: TextStyle(fontWeight: FontWeight.w800)),
-        Wrap(spacing: 8, children: [for (final t in tests) FilterChip(label: Text('${t['name']} ${inr(t['price'])}'), selected: labIds.contains(t['id']), onSelected: (v) => setState(() => v ? labIds.add(t['id']) : labIds.remove(t['id'])))]),
-        if (labIds.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${labIds.length} test(s): visit complete par seedha lab desk par jayenge.', style: const TextStyle(color: kMuted, fontSize: 12))),
-        Section(I18n.t('Documents for this patient'), [
-          for (final d in ((timeline?['documents'] as List?) ?? [])) Card(child: ListTile(dense: true, leading: Icon(d['kind'] == 'ecg' ? Icons.monitor_heart : d['kind'] == 'dicom' ? Icons.image_search : Icons.description, color: kBrand), title: Text(d['title'] ?? d['kind']), subtitle: Text('${d['kind']} • ${d['created_at'].toString().substring(0, 10)} • ${d['source'] ?? ''}'))),
-          if (((timeline?['documents'] as List?) ?? []).isEmpty) const Text('ECG / imaging / external reports yahan dikhenge', style: TextStyle(color: kMuted)),
+  Widget _labTab() {
+    final docs = List.from((timeline?['documents'] as List?) ?? []);
+    final labs = List.from((timeline?['labs'] as List?) ?? []);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Surface(
+        title: I18n.t('Order lab tests'),
+        sub: I18n.t('Selected tests go straight to the lab desk on completion'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final t in tests)
+              GestureDetector(
+                onTap: () => setState(() => labIds.contains(t['id']) ? labIds.remove(t['id']) : labIds.add(t['id'])),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: labIds.contains(t['id']) ? T.brand : Colors.white,
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: labIds.contains(t['id']) ? T.brand : T.line),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(labIds.contains(t['id']) ? Icons.check_circle_rounded : Icons.add_circle_outline_rounded, size: 15, color: labIds.contains(t['id']) ? Colors.white : T.faint),
+                    const SizedBox(width: 6),
+                    Text('${t['name']}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: labIds.contains(t['id']) ? Colors.white : T.ink2)),
+                    const SizedBox(width: 6),
+                    Text(inr(t['price']), style: TextStyle(fontSize: 11, color: labIds.contains(t['id']) ? Colors.white70 : T.faint)),
+                  ]),
+                ),
+              ),
+          ]),
+          if (labIds.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Banner2(text: '${labIds.length} ${I18n.t('tests selected')} • ${inr(labIds.fold<double>(0, (a, id) => a + ((tests.firstWhere((t) => t['id'] == id, orElse: () => {'price': 0})['price'] as num?)?.toDouble() ?? 0)))}', icon: Icons.science_outlined, color: T.cyan),
+          ],
         ]),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(onPressed: () async { try { await Api.post('/api/devices/simulate', {'kind': 'ecg', 'uhid': (timeline!['patient'] as Map)['uhid']}); await _init(); if (mounted) toast(context, I18n.t('Captured from the ECG machine and linked to this visit')); } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); } }, icon: const Icon(Icons.monitor_heart), label: const Text('ECG capture (device test)')),
-      ]);
+      ),
+      const SizedBox(height: 12),
+      Surface(
+        title: I18n.t('Earlier reports'),
+        child: labs.isEmpty
+            ? Blank(title: I18n.t('No reports yet'), icon: Icons.biotech_outlined)
+            : Column(children: [
+                for (final l in labs.take(6))
+                  RowTile(
+                    leading: IconChip(Icons.science_outlined, color: l['status'] == 'reported' ? T.green : T.amber, size: 34),
+                    title: '${l['test_name']}',
+                    sub: '${(l['created_at'] ?? '').toString().substring(0, 10)} • ${l['barcode'] ?? ''}',
+                    trailing: Tag('${l['status']}', color: l['status'] == 'reported' ? T.green : T.amber, dot: true),
+                  ),
+              ]),
+      ),
+      const SizedBox(height: 12),
+      Surface(
+        title: I18n.t('Documents for this patient'),
+        child: docs.isEmpty
+            ? Blank(title: I18n.t('No documents'), icon: Icons.folder_open_rounded)
+            : Column(children: [
+                for (final d in docs.take(8))
+                  RowTile(
+                    leading: IconChip(d['kind'] == 'ecg' ? Icons.monitor_heart_outlined : d['kind'] == 'dicom' ? Icons.image_search_rounded : Icons.description_outlined, color: T.cyan, size: 34),
+                    title: '${d['title'] ?? d['kind'] ?? I18n.t('Document')}',
+                    sub: '${d['kind'] ?? ''} • ${(d['created_at'] ?? '').toString().substring(0, 10)}',
+                  ),
+              ]),
+      ),
+    ]);
+  }
+
+  Widget _historyTab() => Surface(
+        title: I18n.t('Visit history'),
+        sub: I18n.t('The full case record for this patient'),
+        padding: const EdgeInsets.all(10),
+        child: TimelineBody(d: timeline ?? {}),
+      );
 }
+
 
 class DrugPicker extends StatefulWidget {
   const DrugPicker({super.key});

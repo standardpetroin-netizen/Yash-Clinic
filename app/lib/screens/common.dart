@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import '../i18n.dart';
 import '../core.dart';
+import '../design.dart';
+import 'patient360.dart';
 
 // ======== Patient search (used by doctor/reception/nurse) ========
 class PatientSearchScreen extends StatefulWidget {
@@ -54,8 +56,10 @@ class PatientTimeline extends StatelessWidget {
   const PatientTimeline({super.key, required this.patientId});
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Patient 360°')),
-        body: Loader<Map>(load: () async => Map.from(await Api.get('/api/patients/$patientId/timeline')), builder: (c, d, r) => TimelineBody(d: d)),
+        appBar: AppBar(title: const Text('Patient 360°'), actions: [
+          IconButton(tooltip: 'Refresh', onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => PatientTimeline(patientId: patientId))), icon: const Icon(Icons.refresh)),
+        ]),
+        body: Patient360(patientId: patientId),
       );
 }
 
