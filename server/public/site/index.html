@@ -308,7 +308,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   .hero{padding:48px 0 56px}
   .strip-in div{border-right:0;border-bottom:1px solid var(--line)}
 }
-@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.ecg-svg .tr-live{animation:none;stroke-dasharray:none}.ecg-label i,.emerg-art .em-live i{animation:none}}
 
 /* ---------- transparency band: the heart fills the space, the copy sits on paper ---------- */
 .heart-band{padding:0 0 76px}
@@ -342,13 +342,13 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
 .art .art-top{position:absolute;left:16px;top:16px;z-index:2;display:inline-flex;align-items:center;gap:8px;background:rgba(8,23,51,.62);backdrop-filter:blur(8px);color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.08em;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18)}
 
 /* ---------- live ECG strip: a heartbeat drawn across the band ---------- */
-.ecg-band{position:relative;overflow:hidden;background:linear-gradient(112deg,#07152F 0%,#0A204B 46%,#0C4EA2 100%);color:#fff;padding:30px 0}
+.ecg-band{position:relative;overflow:hidden;background:linear-gradient(112deg,#07152F 0%,#0A204B 46%,#0C4EA2 100%);color:#fff;padding:36px 0}
 .ecg-band:before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);background-size:44px 44px;opacity:.7;pointer-events:none}
 .ecg-in{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:26px;align-items:center}
 .ecg-label{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.86)}
 .ecg-label i{width:9px;height:9px;border-radius:50%;background:var(--heart);box-shadow:0 0 0 5px rgba(227,28,45,.22);animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.86)}}
-.ecg-svg{width:100%;height:74px;display:block}
+.ecg-svg{width:100%;height:82px;display:block}
 .ecg-svg .tr-base{fill:none;stroke:rgba(255,255,255,.16);stroke-width:2;vector-effect:non-scaling-stroke}
 .ecg-svg .tr-live{fill:none;stroke:#FF5A66;stroke-width:2.6;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-dasharray:280 1600;animation:trace 5.2s linear infinite;filter:drop-shadow(0 0 6px rgba(255,90,102,.75))}
 @keyframes trace{from{stroke-dashoffset:1880}to{stroke-dashoffset:0}}
