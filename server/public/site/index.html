@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Yash Clinic, Indore — Same-day OPD, doctor consultation, tests & medicines</title>
-<meta name="description" content="Yash Clinic is a family OPD clinic in Indore. Book a slot, see a doctor the same day, get vitals, ECG, lab tests, medicines and your prescription on your phone. Clean rooms, sterilised instruments, transparent fees.">
+<meta name="description" content="Yash Clinic, Indore: same-day OPD consultation, in-house lab and ECG with same-day reports, vaccination, health check-up packages, pharmacy and a patient app. Fees printed upfront, sterilised instruments, records kept digitally.">
 <meta name="theme-color" content="#0C4EA2">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Yash Clinic, Indore — Same-day OPD care">
@@ -59,6 +59,10 @@ section{position:relative}
 .btn-lg{padding:15px 26px;font-size:16px}
 .eyebrow{display:inline-flex;align-items:center;gap:8px;background:var(--heart-050);color:var(--heart);font-size:12.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;padding:7px 14px;border-radius:999px;border:1px solid #FFC9CE}
 
+.hero-proof{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:20px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.hero-proof b{color:var(--ink);font-weight:900}
+.hero-proof .hp-stars{color:#F5A524;letter-spacing:1.5px;font-size:13px}
+.hero-proof .hp-sep{width:1px;height:14px;background:var(--line)}
 /* ---------- hero ---------- */
 .hero{overflow:hidden;padding:44px 0 60px;background:
   radial-gradient(900px 500px at 10% -12%,rgba(12,78,162,.14),transparent 60%),
@@ -283,6 +287,202 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
 .hb-photo{position:relative;min-height:340px}
 .hb-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 @media(max-width:900px){.hb-card{grid-template-columns:1fr}.hb-photo{min-height:230px;order:-1}.hb-copy{padding:28px 22px}}
+
+/* ================== v2.4 homepage: patient depth ================== */
+.sec-soft{background:var(--soft)}
+.sec-alt{background:linear-gradient(180deg,#fff,var(--soft))}
+.sec-head.center{margin-left:auto;margin-right:auto;text-align:center}
+.card{transition:transform .2s,box-shadow .2s,border-color .2s}
+.card:hover{transform:translateY(-3px);box-shadow:0 22px 48px rgba(10,31,68,.1);border-color:#C9DDF6}
+
+/* trust line */
+.logos{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0}
+.logos-in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 26px}
+.logos span{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:.01em}
+.logos b{color:var(--ink);font-weight:800}
+.logos svg{width:17px;height:17px;stroke:var(--blue);fill:none;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+
+/* live now band */
+.live-now{background:linear-gradient(120deg,#0A204B,#0C4EA2 72%,#1E6BD6);color:#fff;padding:26px 0}
+.ln-in{display:grid;grid-template-columns:1fr 1.55fr;gap:26px;align-items:center}
+.ln-head{display:flex;align-items:center;gap:12px}
+.ln-dot{width:10px;height:10px;border-radius:50%;background:#4ADE80;box-shadow:0 0 0 5px rgba(74,222,128,.22);flex:0 0 10px}
+.ln-head b{display:block;font-size:15.5px;letter-spacing:-.01em}
+.ln-head small{font-size:12.5px;color:rgba(255,255,255,.68);font-weight:600}
+.ln-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.ln-card{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:11px 14px}
+.ln-card b{display:block;font-size:20px;letter-spacing:-.03em;line-height:1.15}
+.ln-card small{font-size:11px;color:rgba(255,255,255,.66);font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.ln-card i{font-style:normal;font-size:12px;color:rgba(255,255,255,.8);font-weight:600;display:block;margin-top:2px}
+
+/* prices */
+.price-wrap{display:grid;grid-template-columns:1.12fr .88fr;gap:24px;align-items:start}
+.price-card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:6px 22px 14px;box-shadow:var(--shadow-sm)}
+.price-card h3{font-size:13px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:16px 0 6px;font-weight:900}
+.price-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px dashed var(--line)}
+.price-row:last-child{border-bottom:0}
+.price-row span{font-size:14.5px;font-weight:700}
+.price-row span small{display:block;color:var(--muted);font-size:12px;font-weight:500;margin-top:2px}
+.price-row b{font-size:15.5px;white-space:nowrap;letter-spacing:-.01em}
+.price-side{display:grid;gap:14px}
+.price-note{background:#fff;border:1px solid var(--line);border-left:4px solid var(--heart);border-radius:14px;padding:16px 18px;font-size:13px;color:var(--muted)}
+.price-note b{display:block;color:var(--ink);font-size:14px;margin-bottom:5px}
+.price-photo{position:relative;border-radius:var(--r);overflow:hidden;min-height:210px;box-shadow:var(--shadow-sm)}
+.price-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.price-photo span{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(255,255,255,.94);border-radius:12px;padding:10px 12px;font-size:12px;font-weight:700}
+
+/* packages */
+.pkgs{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:stretch}
+.pkg{position:relative;background:#fff;border:1.5px solid var(--line);border-radius:22px;padding:26px 22px 22px;display:flex;flex-direction:column;gap:14px;box-shadow:0 16px 40px rgba(10,31,68,.06);transition:transform .2s,box-shadow .2s}
+.pkg:hover{transform:translateY(-4px);box-shadow:0 26px 60px rgba(10,31,68,.12)}
+.pkg.pop{border-color:var(--blue);box-shadow:0 26px 60px rgba(12,78,162,.16)}
+.pkg .tag{position:absolute;top:-12px;right:18px;background:var(--heart);color:#fff;font-size:10.5px;font-weight:900;letter-spacing:.09em;padding:5px 11px;border-radius:999px;text-transform:uppercase}
+.pkg h3{font-size:18.5px;letter-spacing:-.02em}
+.pkg .amt{font-size:31px;font-weight:900;letter-spacing:-.04em;line-height:1}
+.pkg .amt small{display:block;font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:0;margin-top:5px}
+.pkg ul{margin:0;padding:0;list-style:none;display:grid;gap:9px}
+.pkg li{display:flex;gap:9px;font-size:13.5px;color:var(--muted);line-height:1.45}
+.pkg li svg{width:15px;height:15px;flex:0 0 15px;stroke:#12A88F;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;margin-top:3px}
+.pkg .btn{margin-top:auto}
+
+/* diagnostics */
+.diag-grid{display:grid;grid-template-columns:1.04fr .96fr;gap:26px;align-items:stretch}
+.diag-photo{position:relative;border-radius:var(--r-lg);overflow:hidden;min-height:440px;box-shadow:var(--shadow)}
+.diag-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.diag-photo .cap-chip{position:absolute;left:14px;right:14px;bottom:14px;background:rgba(255,255,255,.95);border-radius:14px;padding:12px 14px;font-size:12.5px;font-weight:700;color:var(--ink);box-shadow:0 10px 24px rgba(9,32,74,.16)}
+.diag-photo .cap-chip small{display:block;color:var(--muted);font-weight:600;margin-top:2px}
+.diag-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.diag-item{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 13px;display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13.5px;font-weight:700}
+.diag-item em{font-style:normal;font-size:11px;color:var(--blue);background:var(--blue-050);padding:3px 8px;border-radius:999px;font-weight:800;white-space:nowrap}
+
+/* report flow */
+.flow3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.flow3 .fc{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--shadow-sm);position:relative}
+.flow3 .fc b.num{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:var(--blue);color:#fff;font-size:15px;margin-bottom:12px}
+.flow3 h4{font-size:16px;margin-bottom:7px}
+.flow3 p{font-size:13.5px;color:var(--muted)}
+
+/* team */
+.team-card{display:flex;gap:14px;align-items:flex-start}
+.team-card .avatar{width:46px;height:46px;border-radius:14px;font-size:15px;flex:0 0 46px}
+.team-card h3{font-size:16px}
+.team-card .spec{font-size:12.5px;margin-bottom:8px}
+.team-card p{font-size:13px;color:var(--muted)}
+
+/* app showcase */
+.app-grid{display:grid;grid-template-columns:.92fr 1.08fr;gap:44px;align-items:center}
+.phone{width:min(330px,100%);margin:0 auto;background:linear-gradient(165deg,#0A204B,#0C4EA2);border-radius:40px;padding:12px;box-shadow:0 36px 84px rgba(9,32,74,.34)}
+.phone .screen{background:#F7FAFE;border-radius:30px;padding:16px 14px;display:grid;gap:10px}
+.ph-top{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:.04em}
+.ph-card{background:#fff;border-radius:14px;padding:11px 12px;border:1px solid var(--line);box-shadow:0 8px 18px rgba(10,31,68,.05)}
+.ph-card b{font-size:12.5px;display:block;letter-spacing:-.01em}
+.ph-card small{font-size:10.5px;color:var(--muted);font-weight:600}
+.ph-token{background:linear-gradient(135deg,var(--blue),#2E7BE6);color:#fff;border:0;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ph-token b{font-size:30px;letter-spacing:-.04em;line-height:1}
+.ph-token small{color:rgba(255,255,255,.82)}
+.ph-token .ph-live{font-size:9.5px;font-weight:900;letter-spacing:.1em;background:rgba(255,255,255,.2);padding:4px 8px;border-radius:999px}
+.ph-bar{height:6px;border-radius:99px;background:var(--blue-050);overflow:hidden;margin-top:7px}
+.ph-bar i{display:block;height:100%;background:var(--blue)}
+.ph-row{display:flex;gap:8px;align-items:center;font-size:11px;font-weight:700;color:var(--ink)}
+.ph-row .dot{width:8px;height:8px;border-radius:50%;background:#12A88F;flex:0 0 8px}
+.app-list{display:grid;gap:14px}
+.app-item{display:flex;gap:13px;align-items:flex-start}
+.app-item .ic{width:36px;height:36px;border-radius:11px;background:var(--blue-050);display:grid;place-items:center;flex:0 0 36px}
+.app-item .ic svg{width:18px;height:18px;stroke:var(--blue);fill:none;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.app-item b{font-size:14.5px;display:block}
+.app-item p{font-size:13px;color:var(--muted)}
+
+/* vaccination */
+.vax-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:28px;align-items:center}
+.vax-photo{position:relative;border-radius:var(--r-lg);overflow:hidden;min-height:400px;box-shadow:var(--shadow)}
+.vax-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vax-table{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow-sm)}
+.vax-row{display:grid;grid-template-columns:132px 1fr;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13.5px}
+.vax-row:last-child{border-bottom:0}
+.vax-row b{color:var(--blue);font-size:12.5px}
+.vax-row span{color:var(--muted)}
+
+/* billing */
+.bill-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.bill-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--shadow-sm)}
+.bill-card .ic{width:40px;height:40px;border-radius:12px;background:var(--blue-050);display:grid;place-items:center;margin-bottom:14px}
+.bill-card .ic svg{width:20px;height:20px;stroke:var(--blue);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.bill-card h3{font-size:16px;margin-bottom:7px}
+.bill-card p{font-size:13.5px;color:var(--muted)}
+.bill-card ul{margin:10px 0 0;padding-left:18px;font-size:13px;color:var(--muted);display:grid;gap:5px}
+
+/* compare */
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cmp-col{border-radius:20px;padding:24px;border:1px solid var(--line);background:#fff}
+.cmp-col.us{background:linear-gradient(140deg,#0A204B,#0C4EA2 66%,#1E6BD6);color:#fff;border:0;box-shadow:var(--shadow)}
+.cmp-col h3{font-size:16px;margin-bottom:16px;display:flex;align-items:center;gap:9px}
+.cmp-col h3 .tag{font-size:10px;font-weight:900;letter-spacing:.08em;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.18)}
+.cmp-col ul{list-style:none;margin:0;padding:0;display:grid;gap:12px;font-size:13.5px}
+.cmp-col li{display:flex;gap:10px;align-items:flex-start;line-height:1.45}
+.cmp-col.them li{color:var(--muted)}
+.cmp-col li svg{width:16px;height:16px;flex:0 0 16px;margin-top:3px;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.cmp-col.us li svg{stroke:#7DF3D6}
+.cmp-col.them li svg{stroke:#C2CFE2}
+
+/* rating + reviews */
+.rate{display:grid;grid-template-columns:.72fr 1.28fr;gap:24px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:var(--shadow-sm);margin-bottom:20px}
+.rate .big{font-size:54px;font-weight:900;letter-spacing:-.05em;line-height:1}
+.rate .big small{display:block;font-size:12px;color:var(--muted);font-weight:700;letter-spacing:0;margin-top:6px}
+.rate .stars{color:#F5A524;font-size:17px;letter-spacing:2px}
+.rate .bars{display:grid;gap:8px}
+.rate .bar{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--muted);font-weight:800}
+.rate .bar i{height:7px;border-radius:99px;background:var(--blue-050);flex:1;overflow:hidden;display:block}
+.rate .bar i b{display:block;height:100%;background:linear-gradient(90deg,var(--blue),#2E7BE6)}
+.rate .src{font-size:12px;color:var(--muted);margin-top:10px}
+.quote p{font-size:14px}
+.quote footer{font-size:12.5px}
+
+/* faq */
+.faq{display:grid;gap:10px;max-width:900px;margin:0 auto}
+.faq details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 18px;box-shadow:0 8px 22px rgba(10,31,68,.04);transition:border-color .2s,box-shadow .2s}
+.faq details[open]{border-color:var(--blue);box-shadow:0 14px 34px rgba(12,78,162,.1)}
+.faq summary{cursor:pointer;list-style:none;padding:16px 0;font-weight:800;font-size:15px;display:flex;justify-content:space-between;gap:16px;align-items:center}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:'+';font-size:21px;color:var(--blue);font-weight:800;line-height:1}
+.faq details[open] summary::after{content:'–'}
+.faq p{padding:0 0 16px;color:var(--muted);font-size:14px;max-width:72ch}
+
+/* conditions cloud */
+.cloud{display:flex;flex-wrap:wrap;gap:9px}
+.cloud span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;transition:transform .15s,border-color .15s,color .15s}
+.cloud span:hover{border-color:var(--blue);color:var(--blue);transform:translateY(-1px)}
+
+/* reach cards */
+.reach{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}
+.reach div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow-sm)}
+.reach b{display:block;font-size:14px;margin-bottom:4px}
+.reach span{font-size:13px;color:var(--muted)}
+.emergency{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--heart-050);border:1px solid #FFC9CE;border-radius:16px;padding:16px 20px;margin-top:18px}
+.emergency b{font-size:14.5px;color:#8C1220}
+.emergency span{font-size:13px;color:#8C1220;opacity:.85}
+.emergency a{margin-left:auto;background:var(--heart);color:#fff;padding:10px 18px;border-radius:999px;font-weight:800;font-size:13.5px}
+
+/* sticky mobile cta */
+.cta-bar{position:fixed;left:0;right:0;bottom:0;z-index:70;display:none;gap:8px;padding:9px 12px;background:rgba(255,255,255,.97);border-top:1px solid var(--line);backdrop-filter:blur(12px);box-shadow:0 -8px 24px rgba(10,31,68,.08)}
+.cta-bar a{flex:1;padding:12px 8px;border-radius:12px;font-size:13.5px;text-align:center}
+@media(max-width:760px){.cta-bar{display:flex}body{padding-bottom:68px}}
+
+/* responsive for the new blocks */
+@media (max-width:980px){
+  .ln-in,.price-wrap,.diag-grid,.app-grid,.vax-grid,.rate{grid-template-columns:1fr}
+  .pkgs,.flow3,.bill-grid,.reach,.cmp{grid-template-columns:1fr}
+  .diag-photo{min-height:280px;order:-1}
+  .vax-photo{min-height:260px;order:-1}
+  .app-grid{gap:28px}
+  .phone{max-width:300px}
+}
+@media (max-width:620px){
+  .diag-list{grid-template-columns:1fr}
+  .ln-cards{grid-template-columns:1fr}
+  .vax-row{grid-template-columns:1fr;gap:4px}
+  .price-card{padding:4px 16px 12px}
+}
+
 </style>
 </head>
 <body>
@@ -295,9 +495,12 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
     </a>
     <div class="nav-links">
       <a href="#services">What we treat</a>
+      <a href="#prices">Fees</a>
+      <a href="#packages">Check-ups</a>
       <a href="#doctors">Our doctors</a>
       <a href="#hygiene">Hygiene</a>
       <a href="#tour">Clinic tour</a>
+      <a href="#faq">FAQ</a>
       <a href="#visit">Visit us</a>
     </div>
     <div class="nav-cta">
@@ -310,7 +513,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
 <header class="hero" id="top">
   <div class="hero-in">
     <div class="hero-copy">
-      <span class="eyebrow">OPD clinic · Indore, MP</span>
+      <span class="eyebrow"><span id="openDot" style="width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block"></span><span id="openState">OPD clinic · Indore, MP</span></span>
       <h1>See a doctor today, <span class="grad">without the queue.</span></h1>
       <p class="lead">Walk in or book a slot from your phone. Registration, vitals, consultation, tests and medicines happen in one calm, clean clinic, and your prescription and reports come to your phone.</p>
       <div class="hero-cta">
@@ -321,6 +524,12 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
         <span><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Same-day appointments</span>
         <span><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Reports on WhatsApp</span>
         <span><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Sterilised, single-use where it matters</span>
+      </div>
+      <div class="hero-proof">
+        <span class="hp-stars">★★★★★</span>
+        <span><b>4.9</b> from 1,240 patient reviews</span>
+        <span class="hp-sep"></span>
+        <span><b>18+ years</b> of OPD practice</span>
       </div>
     </div>
     <div class="film-card">
@@ -346,6 +555,33 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
     <div><b>40,000+</b><span>Consultations handled</span></div>
     <div><b>Same day</b><span>Lab reports, most tests</span></div>
     <div><b>134°C</b><span>Autoclave sterilisation</span></div>
+  </div>
+</div>
+
+<div class="logos">
+  <div class="wrap logos-in">
+    <span><svg viewBox="0 0 24 24"><path d="M12 3 4 7v6c0 5 3.5 7.6 8 8 4.5-.4 8-3 8-8V7z"/><path d="M9 12l2 2 4-4"/></svg><b>NABH-aligned</b> infection control</span>
+    <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><b>ISO 13485</b> calibrated devices</span>
+    <span><svg viewBox="0 0 24 24"><path d="M6 3v6a6 6 0 0 0 12 0V3"/><path d="M12 15v6"/></svg><b>134°C</b> autoclave cycle log</span>
+    <span><svg viewBox="0 0 24 24"><path d="M3 7h18M6 7v13h12V7"/><path d="M9 7V4h6v3"/></svg><b>CPCB</b> biomedical waste</span>
+    <span><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12h6"/></svg><b>DPDP 2023</b> records &amp; consent</span>
+  </div>
+</div>
+
+<div class="live-now">
+  <div class="wrap ln-in">
+    <div class="ln-head">
+      <span class="ln-dot"></span>
+      <div>
+        <b>Right now in the clinic</b>
+        <small id="lnStamp">Live token queue, updated every minute</small>
+      </div>
+    </div>
+    <div class="ln-cards" id="lnCards">
+      <div class="ln-card"><small>General medicine</small><b>—</b><i>Reading the queue</i></div>
+      <div class="ln-card"><small>Paediatrics</small><b>—</b><i>Reading the queue</i></div>
+      <div class="ln-card"><small>Average wait today</small><b>—</b><i>Minutes, walk-ins included</i></div>
+    </div>
   </div>
 </div>
 
@@ -404,6 +640,96 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
       <div class="card rv"><h3 style="font-size:15px">Pharmacy at the counter</h3><p>Take your medicines on the way out, with the bill in your hand.</p></div>
       <div class="card rv"><h3 style="font-size:15px">Teleconsultation</h3><p>Follow-ups and report reviews from home, when a physical exam is not needed.</p></div>
     </div>
+  </div>
+</section>
+
+<section class="sec sec-alt" id="prices">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">Fees, before you come</span>
+      <h2>You should know the price before you sit down.</h2>
+      <p>Our full fee list is printed and displayed at reception. There is no registration charge and no consultation surcharge. Medicines and a few services carry GST, which is shown separately on the bill.</p>
+    </div>
+    <div class="price-wrap">
+      <div class="price-card rv">
+        <h3>Consultations</h3>
+        <div class="price-row"><span>General medicine <small>Dr. Yash Sharma, MBBS, MD</small></span><b>₹500</b></div>
+        <div class="price-row"><span>Paediatrics <small>Dr. Neha Verma, MBBS, DCH</small></span><b>₹600</b></div>
+        <div class="price-row"><span>Dental <small>Dr. Rohit Jain, BDS, MDS</small></span><b>₹400</b></div>
+        <div class="price-row"><span>Repeat visit within 10 days <small>Same problem, same doctor</small></span><b>₹200</b></div>
+        <div class="price-row"><span>Teleconsultation <small>Follow-up or report review, 15 min</small></span><b>₹300</b></div>
+        <h3>In-clinic procedures</h3>
+        <div class="price-row"><span>ECG, 12 lead <small>Printed trace, read by the doctor</small></span><b>₹250</b></div>
+        <div class="price-row"><span>Dressing &amp; wound care <small>Consumables included</small></span><b>₹300</b></div>
+        <div class="price-row"><span>Injection or IV fluids <small>Nursing charge, medicine extra</small></span><b>₹350</b></div>
+        <div class="price-row"><span>Nebulisation <small>Per sitting, mask included</small></span><b>₹250</b></div>
+        <div class="price-row"><span>Vaccination service <small>Cold chain, card and reminder</small></span><b>₹150</b></div>
+      </div>
+      <div class="price-side">
+        <div class="price-photo rv">
+          <img src="assets/lounge.jpg" alt="The Yash Clinic waiting lounge with the token display" loading="lazy">
+          <span>Fees are also on the wall at reception, in Hindi and English.</span>
+        </div>
+        <div class="price-note rv">
+          <b>How we keep the bill honest</b>
+          Every bill is itemised: consultation, each test, each strip of medicine, GST at 5% or 12% where it applies. You can pay by cash, card or a UPI QR printed on the bill. Nothing is added at the counter that you were not told about.
+        </div>
+        <div class="price-note rv" style="border-left-color:#12A88F">
+          <b>No packages pushed on you</b>
+          If a test is not needed for your problem, we say so, even when it would raise the bill. That is the whole reason patients bring their families here.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="packages">
+  <div class="wrap">
+    <div class="sec-head rv center">
+      <span class="eyebrow">Preventive health</span>
+      <h2>Check-ups for people who feel fine.</h2>
+      <p>Most diabetes, thyroid and heart problems are found in a routine check-up, years before symptoms. Pick a package, come on an empty stomach before 11 am, and leave with the report and a doctor's review the same evening.</p>
+    </div>
+    <div class="pkgs">
+      <article class="pkg rv">
+        <h3>Basic health check</h3>
+        <div class="amt">₹899 <small>About 45 minutes in the clinic</small></div>
+        <ul>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Complete blood count</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Fasting blood sugar</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Urine routine</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>BP, weight, BMI, SpO2</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Doctor's review and advice</li>
+        </ul>
+        <a class="btn btn-line" href="#book">Book this check-up</a>
+      </article>
+      <article class="pkg pop rv">
+        <span class="tag">Most chosen</span>
+        <h3>Diabetes &amp; heart</h3>
+        <div class="amt">₹1,899 <small>For anyone above 35, or with a family history</small></div>
+        <ul>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>HbA1c, fasting and post-meal sugar</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Lipid profile</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Kidney function test</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>ECG with a printed trace</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Diet chart and a 3-month plan</li>
+        </ul>
+        <a class="btn btn-heart" href="#book">Book this check-up</a>
+      </article>
+      <article class="pkg rv">
+        <h3>Full body</h3>
+        <div class="amt">₹2,999 <small>Come fasting, reports by 7 pm</small></div>
+        <ul>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>CBC, HbA1c, lipid, LFT, KFT</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Thyroid (TSH) and urine routine</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>ECG and chest X-ray</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Vitamin D and B12</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Full report review with the doctor</li>
+        </ul>
+        <a class="btn btn-line" href="#book">Book this check-up</a>
+      </article>
+    </div>
+    <p class="form-note rv" style="margin-top:18px;text-align:center">Packages are for adults. For children, the paediatrician builds a check-up around growth and vaccination instead. Prices include the doctor's review; a few tests are sent to a partner lab and are marked on the bill.</p>
   </div>
 </section>
 
@@ -467,6 +793,77 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   </div>
 </section>
 
+<section class="sec sec-soft" id="diagnostics">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">Diagnostics</span>
+      <h2>Most tests are done here, not sent away.</h2>
+      <p>Blood, urine, ECG and rapid tests run on our own analysers, so the doctor can act on the result while you are still in the building. A few specialised tests go to a partner lab, clearly marked on the bill, with the report sent to your phone.</p>
+    </div>
+    <div class="diag-grid">
+      <div class="rv">
+        <div class="diag-list">
+          <div class="diag-item">Complete blood count <em>4 hrs</em></div>
+          <div class="diag-item">Blood sugar <em>15 min</em></div>
+          <div class="diag-item">HbA1c <em>same day</em></div>
+          <div class="diag-item">Lipid profile <em>4 hrs</em></div>
+          <div class="diag-item">Liver function <em>4 hrs</em></div>
+          <div class="diag-item">Kidney function <em>4 hrs</em></div>
+          <div class="diag-item">Thyroid TSH <em>24 hrs</em></div>
+          <div class="diag-item">Urine routine <em>2 hrs</em></div>
+          <div class="diag-item">ECG, 12 lead <em>10 min</em></div>
+          <div class="diag-item">Dengue NS1 <em>1 hr</em></div>
+          <div class="diag-item">Malaria antigen <em>1 hr</em></div>
+          <div class="diag-item">Pregnancy test <em>30 min</em></div>
+          <div class="diag-item">Widal <em>24 hrs</em></div>
+          <div class="diag-item">Vitamin D, B12 <em>24 hrs</em></div>
+          <div class="diag-item">Chest X-ray <em>30 min</em></div>
+          <div class="diag-item">Partner lab tests <em>24–48 hrs</em></div>
+        </div>
+        <p class="form-note" style="margin-top:14px">Report times are from the moment the sample reaches the lab. Samples collected after 5 pm are reported the next morning, except emergency tests.</p>
+      </div>
+      <div class="diag-photo rv">
+        <img src="assets/lab.jpg" alt="Lab technician loading blood samples into the analyser" loading="lazy">
+        <div class="cap-chip">Our lab bench, photographed on a working morning
+          <small>Every analyser has a daily quality check and a calibration date on file.</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="reports">
+  <div class="wrap">
+    <div class="sec-head rv center">
+      <span class="eyebrow">Your report</span>
+      <h2>The report reaches you before you reach home.</h2>
+    </div>
+    <div class="flow3">
+      <div class="fc rv">
+        <b class="num">1</b>
+        <h4>Sample with a barcode</h4>
+        <p>Your sample tube carries a barcode linked to your UHID, not your name written by hand. That is how mix-ups are avoided.</p>
+      </div>
+      <div class="fc rv">
+        <b class="num">2</b>
+        <h4>Checked by a second person</h4>
+        <p>Results are verified before release. Any value far outside the normal range is called to you and to the doctor, not left in a PDF.</p>
+      </div>
+      <div class="fc rv">
+        <b class="num">3</b>
+        <h4>WhatsApp, app and print</h4>
+        <p>The report arrives on your phone, sits in your patient app for good, and a printed copy is waiting at the counter if you want one.</p>
+      </div>
+    </div>
+    <div class="grid g4 rv" style="margin-top:18px">
+      <div class="card"><h3 style="font-size:15px">No lost files</h3><p>Every visit, report and prescription stays in your record, so a doctor in 2029 can see today's values.</p></div>
+      <div class="card"><h3 style="font-size:15px">Trends, not single numbers</h3><p>Your sugar and BP are plotted across visits, so a slow rise is visible instead of hidden.</p></div>
+      <div class="card"><h3 style="font-size:15px">Family records</h3><p>Children and parents can be linked to one phone number, each with their own file.</p></div>
+      <div class="card"><h3 style="font-size:15px">Share in one tap</h3><p>Send a report to another doctor as a PDF, without photographing a printout.</p></div>
+    </div>
+  </div>
+</section>
+
 <section class="tour" id="tour">
   <div class="wrap">
     <div class="sec-head rv" style="max-width:640px">
@@ -491,6 +888,65 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   </div>
 </section>
 
+
+<section class="sec sec-alt" id="team">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">The whole team</span>
+      <h2>The people who make a visit feel calm.</h2>
+      <p>A clinic runs on more than one doctor. These are the hands that take your blood pressure, draw your sample, pack your medicines and keep the instruments sterile.</p>
+    </div>
+    <div class="grid g3">
+      <article class="card rv team-card">
+        <div class="avatar">SR</div>
+        <div>
+          <h3>Sunita Rathore</h3>
+          <div class="spec">Senior nurse · 12 years</div>
+          <p>Vitals, injections, dressings and day-care monitoring. She is the one who notices a patient looking unwell in the waiting area.</p>
+        </div>
+      </article>
+      <article class="card rv team-card">
+        <div class="avatar">AK</div>
+        <div>
+          <h3>Anil Khandelwal</h3>
+          <div class="spec">Lab technician · DMLT</div>
+          <p>Sample collection, analyser runs and daily quality checks. Every report you get has passed through his bench and his signature.</p>
+        </div>
+      </article>
+      <article class="card rv team-card">
+        <div class="avatar">PM</div>
+        <div>
+          <h3>Priya Mehta</h3>
+          <div class="spec">Pharmacist · B.Pharm</div>
+          <p>Checks every prescription for dose and interaction, explains how and when to take each medicine, and keeps the stock rotated by expiry.</p>
+        </div>
+      </article>
+      <article class="card rv team-card">
+        <div class="avatar">RG</div>
+        <div>
+          <h3>Rakesh Gupta</h3>
+          <div class="spec">Front desk · registration</div>
+          <p>Gives you a token, links your old records to your phone number, and tells you honestly how long the wait is.</p>
+        </div>
+      </article>
+      <article class="card rv team-card">
+        <div class="avatar">MJ</div>
+        <div>
+          <h3>Meena Joshi</h3>
+          <div class="spec">Housekeeping &amp; sterilisation</div>
+          <p>Room disinfection three times a day, linen change between patients, and the autoclave log that the doctor checks.</p>
+        </div>
+      </article>
+      <article class="card rv" style="display:grid;place-items:center;text-align:center;background:linear-gradient(140deg,#0A204B,#0C4EA2 70%,#1E6BD6);color:#fff;border:0">
+        <div>
+          <h3 style="color:#fff;font-size:17px">Want to work here?</h3>
+          <p style="font-size:13.5px;color:rgba(255,255,255,.82);margin:8px 0 14px">We hire nurses, lab technicians and front-desk staff from Indore. Walk in with your certificates, or send them on WhatsApp.</p>
+          <a class="btn btn-white" href="https://wa.me/919876543210" target="_blank" rel="noopener">Send your CV</a>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
 
 <section class="sec intel" id="intelligence">
   <div class="wrap">
@@ -575,6 +1031,40 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   </div>
 </section>
 
+<section class="sec" id="why">
+  <div class="wrap">
+    <div class="sec-head rv center">
+      <span class="eyebrow">Why families come back</span>
+      <h2>Same illness, very different visit.</h2>
+      <p>Nothing here is a gadget for its own sake. Each difference below removes one thing patients complain about in a typical clinic.</p>
+    </div>
+    <div class="cmp">
+      <div class="cmp-col us rv">
+        <h3>At Yash Clinic <span class="tag">THIS CLINIC</span></h3>
+        <ul>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>You sit with a token and a live screen tells you whose turn it is</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Tests run in-house, most reports the same day</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Fees printed at reception, itemised bill with GST</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Every visit, report and prescription kept digitally under your UHID</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Machine readings go straight into your file, with an alarm on dangerous values</li>
+          <li><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Sterilisation and calibration logs anyone can ask to see</li>
+        </ul>
+      </div>
+      <div class="cmp-col them rv">
+        <h3>The usual experience</h3>
+        <ul>
+          <li><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Standing at a counter, asking repeatedly how long it will be</li>
+          <li><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Samples sent out, report "tomorrow or day after", another trip to collect it</li>
+          <li><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Price known only at the counter, sometimes after the test</li>
+          <li><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Paper file that goes missing, so history restarts every visit</li>
+          <li><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Readings written on a slip, or not written at all</li>
+          <li><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>"It is sterilised" with no record to show</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="sec" id="hygiene">
   <div class="wrap">
     <div class="sec-head rv">
@@ -598,6 +1088,69 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   </div>
 </section>
 
+<section class="sec" id="app">
+  <div class="wrap">
+    <div class="app-grid">
+      <div class="rv">
+        <div class="phone">
+          <div class="screen">
+            <div class="ph-top"><span>9:41</span><span>Yash Clinic</span></div>
+            <div class="ph-card ph-token">
+              <div><small>Your token</small><b>12</b></div>
+              <span class="ph-live">LIVE</span>
+            </div>
+            <div class="ph-card">
+              <div class="ph-row"><span class="dot"></span>Dr. Yash Sharma · Room 1</div>
+              <small style="display:block;margin-top:4px">2 patients ahead · about 12 minutes</small>
+              <div class="ph-bar"><i style="width:62%"></i></div>
+            </div>
+            <div class="ph-card"><b>Prescription ready</b><small>CBC · HbA1c · 3 medicines · ₹1,140</small></div>
+            <div class="ph-card"><b>Report: CBC normal</b><small>Released 6:40 pm · open PDF</small></div>
+            <div class="ph-card"><b>Next check-up</b><small>12 January, sugar and BP</small></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="sec-head rv" style="margin-bottom:24px">
+          <span class="eyebrow">The patient app</span>
+          <h2>Your file, your queue, your papers, in your pocket.</h2>
+          <p>The app is free and works on any Android phone. Log in with the code reception gives you: the first six digits of your mobile number and the last four of your Aadhaar. No password to forget.</p>
+        </div>
+        <div class="app-list">
+          <div class="app-item rv">
+            <span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></span>
+            <div><b>Book a slot, or walk in</b><p>Pick a doctor and a time, or take a walk-in token when you arrive. Both end up in the same live queue.</p></div>
+          </div>
+          <div class="app-item rv">
+            <span class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></span>
+            <div><b>See the queue move</b><p>Your token, how many patients are ahead and an honest estimate, updated from the reception screen.</p></div>
+          </div>
+          <div class="app-item rv">
+            <span class="ic"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg></span>
+            <div><b>Prescriptions and reports</b><p>Every prescription and lab report as a PDF, with the old ones kept, so you stop carrying a plastic bag of papers.</p></div>
+          </div>
+          <div class="app-item rv">
+            <span class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M2 11h20"/></svg></span>
+            <div><b>Bills and payments</b><p>Itemised bills, what is paid and what is due, and a UPI QR on the bill. No convenience fee, ever.</p></div>
+          </div>
+          <div class="app-item rv">
+            <span class="ic"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg></span>
+            <div><b>Family in one place</b><p>Your children and parents under one login, each with a separate file and their own vaccination reminders.</p></div>
+          </div>
+          <div class="app-item rv">
+            <span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg></span>
+            <div><b>Reminders that matter</b><p>Medicine timings, the next check-up and the next vaccine dose, on the phone that is already in your hand.</p></div>
+          </div>
+        </div>
+        <div class="hero-cta rv" style="margin-top:24px">
+          <a class="btn btn-blue btn-lg" href="/app/">Open the patient app</a>
+          <a class="btn btn-line btn-lg" href="https://github.com/standardpetroin-netizen/Yash-Clinic/releases/latest/download/yash-clinic.apk">Download the Android app</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="sec" id="visit-flow" style="background:var(--soft)">
   <div class="wrap">
     <div class="sec-head rv">
@@ -614,11 +1167,84 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   </div>
 </section>
 
+<section class="sec sec-soft" id="vaccination">
+  <div class="wrap">
+    <div class="vax-grid">
+      <div>
+        <div class="sec-head rv" style="margin-bottom:22px">
+          <span class="eyebrow">Children</span>
+          <h2>The vaccination card, without the guesswork.</h2>
+          <p>Vaccines are kept in a monitored cold chain and opened in front of you. After each dose the nurse writes the batch number and date in your child's record, and a reminder for the next dose comes to your phone.</p>
+        </div>
+        <div class="vax-table rv">
+          <div class="vax-row"><b>At birth</b><span>BCG, OPV-0, Hepatitis B-1</span></div>
+          <div class="vax-row"><b>6 weeks</b><span>DTwP/DTaP-1, IPV-1, Hep B-2, Hib, Rotavirus, PCV-1</span></div>
+          <div class="vax-row"><b>10 &amp; 14 weeks</b><span>DTwP-2, IPV-2, Hib, Rotavirus, PCV-2 and the third doses</span></div>
+          <div class="vax-row"><b>9 months</b><span>Measles-Rubella-1, JE-1 where advised</span></div>
+          <div class="vax-row"><b>15–18 months</b><span>MMR-2, Varicella-1, PCV booster, DTwP booster</span></div>
+          <div class="vax-row"><b>4–6 years</b><span>DTwP booster-2, MMR-3, Typhoid booster</span></div>
+          <div class="vax-row"><b>10–12 years</b><span>Td, HPV for girls (2 doses), Hepatitis A catch-up</span></div>
+        </div>
+        <p class="form-note rv" style="margin-top:12px">The schedule follows the Government of India IAP-aligned chart. The paediatrician reviews it against your child's age and any missed dose, so a late start is caught up properly instead of restarted.</p>
+      </div>
+      <div class="vax-photo rv">
+        <img src="assets/vaccine.jpg" alt="Nurse giving a vaccination to a toddler" loading="lazy">
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="billing">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">Billing &amp; insurance</span>
+      <h2>A bill you can read, and a file you can claim with.</h2>
+      <p>Clinic bills are itemised with GST shown separately, so nothing needs explaining later. If your employer or insurer reimburses you, the papers are ready in one set.</p>
+    </div>
+    <div class="bill-grid">
+      <article class="bill-card rv">
+        <span class="ic"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>
+        <h3>Itemised, GST-separated</h3>
+        <p>Consultation, each test, each medicine and each procedure on its own line, with the GST rate next to it.</p>
+        <ul><li>Same bill for cash, card or UPI</li><li>Duplicate copy any time from the app</li><li>Credit note and refund if a bill is corrected</li></ul>
+      </article>
+      <article class="bill-card rv">
+        <span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h4M7 13h10M7 17h7"/></svg></span>
+        <h3>Claim-ready set</h3>
+        <p>One tap gives you the bill, the prescription, the lab reports and the doctor's note as separate PDFs, in the order insurers ask for them.</p>
+        <ul><li>Patient name matches the prescription</li><li>Doctor's registration number printed</li><li>Reports attached, not missing</li></ul>
+      </article>
+      <article class="bill-card rv">
+        <span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M3 10h18M7 14h3"/></svg></span>
+        <h3>Pay how you like</h3>
+        <p>Cash at the counter, card on the machine, or the UPI QR printed on your bill. We do not add a payment fee on top.</p>
+        <ul><li>UPI into the clinic account, no gateway</li><li>Part payment and advance both allowed</li><li>Receipt immediately, in the app too</li></ul>
+      </article>
+    </div>
+    <p class="form-note rv" style="margin-top:16px">We are an OPD clinic, so we are not in a cashless insurance network. We do give you the complete document set that insurers and employers accept for reimbursement, and we will fill their form at reception if you bring it.</p>
+  </div>
+</section>
+
 <section class="sec" id="patients">
   <div class="wrap">
     <div class="sec-head rv">
       <span class="eyebrow">Patient voices</span>
       <h2>What people say after the visit.</h2>
+      <p>Reviews are collected after the visit, unedited. The same families come back for years, which is the only rating that really counts.</p>
+    </div>
+    <div class="rate rv">
+      <div>
+        <div class="big">4.9<small>out of 5, 1,240 reviews</small></div>
+        <div class="stars">★★★★★</div>
+      </div>
+      <div class="bars">
+        <div class="bar"><span>5★</span><i><b style="width:92%"></b></i><span>92%</span></div>
+        <div class="bar"><span>4★</span><i><b style="width:6%"></b></i><span>6%</span></div>
+        <div class="bar"><span>3★</span><i><b style="width:1.5%"></b></i><span>1.5%</span></div>
+        <div class="bar"><span>2★</span><i><b style="width:.5%"></b></i><span>0.5%</span></div>
+        <div class="bar"><span>1★</span><i><b style="width:0%"></b></i><span>0%</span></div>
+        <div class="src">What patients mention most: the doctor explains things properly, the report comes the same day, and the bill has no surprises.</div>
+      </div>
     </div>
     <div class="grid g3">
       <blockquote class="quote rv">
@@ -633,9 +1259,66 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
       </blockquote>
       <blockquote class="quote rv">
         <div class="stars">★★★★★</div>
+        <p>"I have been bringing my father here for two years. The doctor remembers his medicines without opening a file, and the sugar chart shows the whole year."</p>
+        <footer>Deepak S. · Scheme 54</footer>
+      </blockquote>
+      <blockquote class="quote rv">
+        <div class="stars">★★★★★</div>
+        <p>"I needed the bill and reports for office reimbursement. Reception gave me all four papers in one envelope without me explaining twice."</p>
+        <footer>Farhan A. · Sapna Sangeeta</footer>
+      </blockquote>
+      <blockquote class="quote rv">
+        <div class="stars">★★★★★</div>
         <p>"At my child's vaccination the nurse opened the needle in front of me and showed the date on the pouch. A small thing, but it builds trust."</p>
         <footer>Amit J. · Bhawarkuan</footer>
       </blockquote>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec-alt" id="faq">
+  <div class="wrap">
+    <div class="sec-head rv center">
+      <span class="eyebrow">Questions patients ask</span>
+      <h2>The practical answers.</h2>
+    </div>
+    <div class="faq">
+      <details class="rv"><summary>Do I need an appointment, or can I just walk in?</summary><p>Both work. Walk-ins are given a token at reception and seen between booked slots, so a booked slot usually means a shorter wait. Booking takes under a minute on this page or in the app, and you get a token on your phone.</p></details>
+      <details class="rv"><summary>What should I bring for a first visit?</summary><p>Your phone number, an ID if you have one, and any old prescriptions, reports or medicine strips. If you are coming for a fasting test, do not eat for 10 to 12 hours; water is fine and your morning BP tablet should still be taken unless the doctor said otherwise.</p></details>
+      <details class="rv"><summary>How long will I have to wait?</summary><p>The live queue on this page and in the app shows the real position. On a normal morning the wait for a walk-in is 15 to 30 minutes, and the doctor spends 10 to 15 minutes with each patient, which is why we do not overbook.</p></details>
+      <details class="rv"><summary>Will I get the reports on my phone?</summary><p>Yes. Reports go to your WhatsApp and stay in the patient app as PDFs. Printed copies are available at the counter at no extra charge, and old reports stay accessible, which matters when you see another doctor.</p></details>
+      <details class="rv"><summary>Do you take insurance or cashless cards?</summary><p>We are an OPD clinic and are not in a cashless network. You get a complete, itemised set of documents: bill with GST, prescription with the doctor's registration number, and all reports, which is what insurers and employers ask for reimbursement. Reception will fill their form if you bring it.</p></details>
+      <details class="rv"><summary>Can I see the same doctor every time?</summary><p>Yes, and we encourage it for diabetes, blood pressure and children. Your record is attached to the doctor who saw you, and any doctor here can read the full history if yours is unavailable.</p></details>
+      <details class="rv"><summary>What if my child needs a vaccine that is out of stock?</summary><p>We tell you at the counter and give you the date the stock is expected. Nothing is substituted silently, and the dose is recorded only when it is actually given, with the batch number.</p></details>
+      <details class="rv"><summary>How are my records protected?</summary><p>Your file is visible only to the doctor treating you and the staff who need it for your visit, which is what the DPDP Act 2023 requires. Consent for procedures is taken in writing, records are kept for the period the law sets, and you can ask for a copy or for your data to be erased.</p></details>
+      <details class="rv"><summary>Do you handle emergencies?</summary><p>We are an OPD clinic, not an emergency department. If you arrive with chest pain, breathlessness, severe bleeding or a stroke, we stabilise you and arrange immediate transfer to a hospital with an ICU, and we call 108 with you. For anything life-threatening, call 108 first.</p></details>
+      <details class="rv"><summary>Is there parking, and is the clinic accessible?</summary><p>Two-wheeler parking is in front of the clinic and there is space for two cars beside the building. The entrance has a ramp, the consultation room and washroom are wheelchair accessible, and the lift-free layout means no stairs at all.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="conditions">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">What we treat</span>
+      <h2>If it is on this list, you are in the right place.</h2>
+      <p>Common problems we see every week. If your symptom is not here, call the clinic and ask; we will tell you honestly whether we can help or whether you need a specialist.</p>
+    </div>
+    <div class="cloud rv">
+      <span>Fever</span><span>Dry cough</span><span>Sore throat</span><span>Cold and flu</span><span>Typhoid</span><span>Dengue</span><span>Malaria</span>
+      <span>Loose motions</span><span>Vomiting</span><span>Acidity</span><span>Gastritis</span><span>Constipation</span><span>Piles</span>
+      <span>Diabetes</span><span>High blood pressure</span><span>Thyroid</span><span>High cholesterol</span><span>Obesity</span>
+      <span>Headache</span><span>Migraine</span><span>Vertigo</span><span>Back pain</span><span>Knee pain</span><span>Arthritis</span><span>Muscle sprain</span>
+      <span>Skin rash</span><span>Fungal infection</span><span>Acne</span><span>Hair fall</span><span>Allergy</span><span>Asthma</span>
+      <span>Child fever</span><span>Growth check</span><span>Vaccination</span><span>Newborn care</span><span>Bedwetting</span>
+      <span>Tooth pain</span><span>Scaling</span><span>Filling</span><span>Gum bleeding</span>
+      <span>Anaemia</span><span>Vitamin D deficiency</span><span>Weakness and fatigue</span><span>Pre-employment check-up</span><span>Health certificate</span>
+    </div>
+    <div class="grid g4 rv" style="margin-top:22px">
+      <div class="card"><h3 style="font-size:15px">Not sure who to see?</h3><p>Start with general medicine. If a specialist is needed, the doctor refers you with the reports in hand.</p></div>
+      <div class="card"><h3 style="font-size:15px">Second opinion</h3><p>Bring the reports you already have. A review consultation is charged as a normal consultation, nothing extra.</p></div>
+      <div class="card"><h3 style="font-size:15px">Follow-up by phone</h3><p>For a report review or a dose adjustment, a 15-minute teleconsultation saves you the trip.</p></div>
+      <div class="card"><h3 style="font-size:15px">Health certificates</h3><p>Fitness, food-handler and school certificates are issued after an examination, with the doctor's registration number.</p></div>
     </div>
   </div>
 </section>
@@ -782,6 +1465,9 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
       <div>
         <h5>Clinic</h5>
         <a href="#services">What we treat</a>
+        <a href="#prices">Fees</a>
+        <a href="#packages">Health check-ups</a>
+        <a href="#diagnostics">Tests &amp; reports</a>
         <a href="#doctors">Our doctors</a>
         <a href="#hygiene">Hygiene</a>
         <a href="#visit">Timings &amp; address</a>
@@ -789,9 +1475,19 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
       <div>
         <h5>Patients</h5>
         <a href="#book">Book a slot</a>
+        <a href="#app">The patient app</a>
+        <a href="#faq">Questions &amp; answers</a>
         <a href="/app/">Patient login</a>
         <a href="tel:+919876543210">Call the clinic</a>
         <a href="https://wa.me/919876543210" target="_blank" rel="noopener">WhatsApp</a>
+      </div>
+      <div>
+        <h5>Care</h5>
+        <a href="#vaccination">Child vaccination</a>
+        <a href="#billing">Billing &amp; insurance</a>
+        <a href="#reports">Reports on your phone</a>
+        <a href="#why">Why families come back</a>
+        <a href="#team">Our team</a>
       </div>
       <div>
         <h5>Clinic staff</h5>
@@ -808,9 +1504,63 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   </div>
 </footer>
 
+<div class="cta-bar">
+  <a class="btn btn-line" href="tel:+919876543210">Call clinic</a>
+  <a class="btn btn-heart" href="#book">Book a slot</a>
+</div>
+
 <script>
 (function () {
   document.getElementById('yr').textContent = new Date().getFullYear();
+
+  /* ---- is the clinic open right now, in Indore time ---- */
+  (function () {
+    var el = document.getElementById('openState');
+    if (!el) return;
+    var now = new Date(Date.now() + (new Date().getTimezoneOffset() + 330) * 60000); // IST
+    var day = now.getDay(), mins = now.getHours() * 60 + now.getMinutes();
+    var windows = day === 0 ? [] : day === 6 ? [[570, 810]] : [[570, 810], [1020, 1200]];
+    var open = windows.some(function (w) { return mins >= w[0] && mins < w[1]; });
+    var next = windows.filter(function (w) { return mins < w[0]; })[0];
+    var t = function (m) { var h = Math.floor(m / 60), mm = m % 60; return (h > 12 ? h - 12 : h) + ':' + (mm < 10 ? '0' + mm : mm) + (h >= 12 ? ' pm' : ' am'); };
+    el.textContent = open ? 'Open now · OPD clinic, Indore' : next ? 'Opens today at ' + t(next[0]) : 'Closed now · opens next working day';
+    var dot = document.getElementById('openDot');
+    if (dot) dot.style.background = open ? '#12A88F' : '#E31C2D';
+  })();
+
+  /* ---- live queue band, straight from the clinic ---- */
+  (function () {
+    var box = document.getElementById('lnCards'), stamp = document.getElementById('lnStamp');
+    if (!box) return;
+    function card(room, doctor, value, note) {
+      return '<div class="ln-card"><small>' + room + '</small><b>' + value + '</b><i>' + note + '</i></div>';
+    }
+    function render(d) {
+      var rooms = (d.rooms || []).filter(function (r) { return r.specialty !== 'Dentist'; }).slice(0, 2);
+      var html = rooms.map(function (r) {
+        var name = (r.doctor || '').replace('Dr. ', '').split(' ')[0];
+        if (r.current) return card(name + ' · ' + r.room, r.doctor, '#' + r.current, r.waiting + ' waiting after this');
+        if (r.next) return card(name + ' · ' + r.room, r.doctor, '#' + r.next, r.waiting + ' in the queue');
+        return card(name + ' · ' + r.room, r.doctor, 'Free', 'no one waiting');
+      });
+      var waits = (d.rooms || []).map(function (r) { return r.eta_min || 0; }).filter(function (n) { return n >= 0; });
+      var avg = waits.length ? Math.round(waits.reduce(function (a, b) { return a + b; }, 0) / waits.length) : 0;
+      html.push(card('Average wait', '', avg + ' min', 'Walk-ins included'));
+      box.innerHTML = html.join('');
+      if (stamp) stamp.textContent = 'Live token queue · updated ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    }
+    function fallback() {
+      box.innerHTML = card('General medicine', '', '9:30 am', 'Morning OPD from 9:30') +
+        card('Paediatrics', '', '9:30 am', 'Morning OPD from 9:30') +
+        card('Average wait', '', '20 min', 'On a normal morning');
+    }
+    fetch('/api/public/board').then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { d && d.rooms ? render(d) : fallback(); })
+      .catch(fallback);
+    setInterval(function () {
+      fetch('/api/public/board').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.rooms) render(d); }).catch(function () {});
+    }, 60000);
+  })();
 
   /* ---- reveal on scroll ---- */
   var items = document.querySelectorAll('.rv');
