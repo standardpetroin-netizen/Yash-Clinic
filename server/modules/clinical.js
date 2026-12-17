@@ -103,6 +103,9 @@ function scheduleFor(patientId) {
   const p = d.prepare('SELECT id, name, dob, age, gender FROM patients WHERE id=?').get(patientId);
   if (!p) return { error: 'Patient nahi mila' };
   if (!p.dob) return { patient: p, needs_dob: true, rows: [] };
+  const ageYears = (Date.now() - new Date(p.dob + 'T00:00:00Z').getTime()) / (365.25 * 86400000);
+  // The childhood schedule has nothing to say about a 54 year old.
+  if (ageYears > 16) return { patient: p, not_applicable: true, age_years: Math.floor(ageYears), rows: [], counts: {}, next: null };
   const given = d.prepare('SELECT * FROM vaccinations WHERE patient_id=?').all(patientId);
   const byKey = {};
   given.forEach((g) => { byKey[g.vaccine_key] = g; });
@@ -121,7 +124,8 @@ function scheduleFor(patientId) {
 function dueList(days = 7) {
   init();
   const d = db();
-  const kids = d.prepare("SELECT id, name, uhid, phone, dob, gender FROM patients WHERE dob IS NOT NULL AND dob != ''").all();
+  const cutoff = new Date(Date.now() - 16 * 365.25 * 86400000).toISOString().slice(0, 10);
+  const kids = d.prepare("SELECT id, name, uhid, phone, dob, gender FROM patients WHERE dob IS NOT NULL AND dob != '' AND dob > ?").all(cutoff);
   const out = [];
   const until = addDays(today(), Number(days) || 7);
   kids.forEach((k) => {
