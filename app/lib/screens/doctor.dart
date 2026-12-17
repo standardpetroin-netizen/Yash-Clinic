@@ -42,12 +42,12 @@ class _DoctorHomeState extends State<DoctorHome> {
               if (open != null && c.mounted) { await Navigator.push(c, MaterialPageRoute(builder: (_) => ConsultScreen(visitId: open['id'], appt: Map.from(cur)))); reload(); }
             }, icon: Icon(Icons.play_arrow), label: Text(I18n.t('Continue consultation'))),
           ]))) else Card(color: kBrand, child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [
-            Text(waiting.isEmpty ? 'Queue khaali hai' : '${waiting.length} patient intezaar mein', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+            Text(waiting.isEmpty ? I18n.t('The queue is empty') : '${waiting.length} patient intezaar mein', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
             if (waiting.isNotEmpty) Text('Agla: #${waiting.first['token']} ${waiting.first['patient_name']}', style: const TextStyle(color: Colors.white70)),
             SizedBox(height: 14), FilledButton.icon(onPressed: busy || waiting.isEmpty ? null : _callNext, style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: kBrand, minimumSize: Size(double.infinity, 54)), icon: Icon(Icons.campaign), label: Text(I18n.t('Call next patient'))),
           ]))),
           Section(I18n.t('Queue (by priority)'), [
-            if (waiting.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Empty('Koi waiting patient nahi', icon: Icons.event_available))),
+            if (waiting.isEmpty) Card(child: Padding(padding: EdgeInsets.all(20), child: Empty(I18n.t('No patient waiting'), icon: Icons.event_available))),
             for (final a in waiting) Card(child: ListTile(
               leading: CircleAvatar(backgroundColor: kBrand.withValues(alpha: .1), child: Text('${a['position']}', style: const TextStyle(color: kBrand, fontWeight: FontWeight.w900))),
               title: Row(children: [Flexible(child: Text('#${a['token']} ${a['patient_name']}', style: const TextStyle(fontWeight: FontWeight.w800))), const SizedBox(width: 6), Priority(a['priority'])]),
@@ -188,7 +188,7 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
         OutlinedButton.icon(onPressed: () async { final r = await sheet<Map>(context, (c) => const IcdPicker(), full: true); if (r != null) setState(() { icd = r['code']; if (dx.text.isEmpty) dx.text = r['name']; }); }, icon: const Icon(Icons.manage_search), label: Text(icd == null ? 'ICD-10 code search' : 'ICD-10: $icd')),
         const SizedBox(height: 12), TextField(controller: advice, maxLines: 3, decoration: const InputDecoration(labelText: 'Advice / Diet / Precautions', alignLabelWithHint: true)),
         const SizedBox(height: 12),
-        ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.event_repeat, color: kBrand), title: Text(followUp == null ? 'Follow-up date set karein' : 'Follow-up: $followUp'), trailing: const Icon(Icons.chevron_right), onTap: () async { final d = await showDatePicker(context: context, initialDate: DateTime.now().add(const Duration(days: 7)), firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365))); if (d != null) setState(() => followUp = d.toIso8601String().substring(0, 10)); }),
+        ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.event_repeat, color: kBrand), title: Text(followUp == null ? I18n.t('Set the follow-up date') : 'Follow-up: $followUp'), trailing: const Icon(Icons.chevron_right), onTap: () async { final d = await showDatePicker(context: context, initialDate: DateTime.now().add(const Duration(days: 7)), firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365))); if (d != null) setState(() => followUp = d.toIso8601String().substring(0, 10)); }),
         Section('Certificates & letters', [
           Wrap(spacing: 8, children: [for (final t in const {'fitness': 'Fitness certificate', 'sick': 'Sick leave', 'referral': 'Referral letter'}.entries) ActionChip(avatar: const Icon(Icons.description_outlined, size: 18), label: Text(t.value), onPressed: () => _cert(t.key))]),
         ]),
@@ -209,7 +209,7 @@ class _ConsultScreenState extends State<ConsultScreen> with SingleTickerProvider
         Text(I18n.t('Order lab tests'), style: TextStyle(fontWeight: FontWeight.w800)),
         Wrap(spacing: 8, children: [for (final t in tests) FilterChip(label: Text('${t['name']} ${inr(t['price'])}'), selected: labIds.contains(t['id']), onSelected: (v) => setState(() => v ? labIds.add(t['id']) : labIds.remove(t['id'])))]),
         if (labIds.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${labIds.length} test(s): visit complete par seedha lab desk par jayenge.', style: const TextStyle(color: kMuted, fontSize: 12))),
-        Section('Is patient ke documents', [
+        Section(I18n.t('Documents for this patient'), [
           for (final d in ((timeline?['documents'] as List?) ?? [])) Card(child: ListTile(dense: true, leading: Icon(d['kind'] == 'ecg' ? Icons.monitor_heart : d['kind'] == 'dicom' ? Icons.image_search : Icons.description, color: kBrand), title: Text(d['title'] ?? d['kind']), subtitle: Text('${d['kind']} • ${d['created_at'].toString().substring(0, 10)} • ${d['source'] ?? ''}'))),
           if (((timeline?['documents'] as List?) ?? []).isEmpty) const Text('ECG / imaging / external reports yahan dikhenge', style: TextStyle(color: kMuted)),
         ]),
@@ -270,7 +270,7 @@ class _OdontogramCardState extends State<OdontogramCard> {
         child: Container(margin: const EdgeInsets.all(1.5), height: 34, alignment: Alignment.center, decoration: BoxDecoration(color: _c(sel[t]), borderRadius: BorderRadius.circular(7), border: Border.all(color: kBrand)), child: Text('$t', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: sel[t] == null ? kInk : Colors.white)))))]);
   @override
   Widget build(BuildContext context) => Card(child: Padding(padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Odontogram (tooth par tap karke condition badlein)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)), const SizedBox(height: 8), _row(upper), const SizedBox(height: 6), _row(lower), const SizedBox(height: 8),
+        Text(I18n.t('Odontogram (tap a tooth to change its condition)'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)), const SizedBox(height: 8), _row(upper), const SizedBox(height: 6), _row(lower), const SizedBox(height: 8),
         Wrap(spacing: 10, children: [for (final c in cond.skip(1)) Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 12, height: 12, color: _c(c)), const SizedBox(width: 4), Text(c, style: const TextStyle(fontSize: 11))])]),
       ])));
 }

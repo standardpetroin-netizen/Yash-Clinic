@@ -93,7 +93,7 @@ class _CounterSaleState extends State<_CounterSale> {
         TextField(controller: code, onChanged: _search, onSubmitted: (v) async { try { final d = await Api.get('/api/pharmacy/barcode/$v'); _add(Map.from(d)); } catch (_) {} }, decoration: const InputDecoration(hintText: 'Naam search ya barcode scan/enter', prefixIcon: Icon(Icons.qr_code_scanner))),
         for (final d in res) Card(child: ListTile(dense: true, title: Text('${d['name']} ${d['strength'] ?? ''}'), subtitle: Text('${d['generic']} • ₹${d['price']} • stock ${d['stock']}'), trailing: const Icon(Icons.add_circle, color: kBrand), onTap: () => _add(Map.from(d)))),
         Section('Cart', [
-          if (cart.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Empty('Cart khaali hai', icon: Icons.shopping_cart_outlined))),
+          if (cart.isEmpty) Card(child: Padding(padding: EdgeInsets.all(20), child: Empty(I18n.t('The cart is empty'), icon: Icons.shopping_cart_outlined))),
           for (final x in cart) Card(child: ListTile(dense: true, title: Text(x['name']), subtitle: Text('₹${x['price']} + GST ${x['gst']}%'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: () => setState(() { x['qty']--; if (x['qty'] <= 0) cart.remove(x); })), Text('${x['qty']}', style: const TextStyle(fontWeight: FontWeight.w800)), IconButton(icon: const Icon(Icons.add_circle_outline), onPressed: () => setState(() => x['qty']++))]))),
         ]),
         if (cart.isNotEmpty) FilledButton(onPressed: () async { try { final r = await Api.post('/api/pharmacy/sale', {'items': cart.map((x) => {'drug_id': x['id'], 'qty': x['qty']}).toList()}); setState(cart.clear); if (!context.mounted) return; await sheet(context, (c) => InvoiceSheet(id: r['invoice_id']), full: true); } on ApiError catch (e) { if (context.mounted) toast(context, e.message, error: true); } }, child: Text('Bill banayein • ${inr(double.parse(total.toStringAsFixed(2)))}')),
@@ -118,7 +118,7 @@ class _LabScreenState extends State<LabScreen> {
         final l = filter == 'all' ? all : all.where((o) => o['status'] == filter).toList();
         return ListView(padding: const EdgeInsets.all(14), children: [
           Wrap(spacing: 8, children: [for (final f in const ['all', 'ordered', 'collected', 'reported']) ChoiceChip(label: Text(f), selected: filter == f, onSelected: (_) => setState(() => filter = f))]),
-          if (l.isEmpty) const Padding(padding: EdgeInsets.only(top: 60), child: Empty('Koi lab order nahi', icon: Icons.biotech_outlined)),
+          if (l.isEmpty) Padding(padding: EdgeInsets.only(top: 60), child: Empty(I18n.t('No lab orders'), icon: Icons.biotech_outlined)),
           for (final o in l) Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [Expanded(child: Text(o['test_name'], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))), Pill(o['status'])]),
             Text('${o['patient_name']} • ${o['uhid']} • ${o['age'] ?? '-'}y ${o['gender'] ?? ''}', style: const TextStyle(color: kMuted, fontSize: 12)),

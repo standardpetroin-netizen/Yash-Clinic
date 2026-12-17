@@ -13,7 +13,7 @@ class AdminDashboard extends StatelessWidget {
         return ListView(padding: const EdgeInsets.all(14), children: [
           GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.6, children: [
             StatCard(I18n.t('Revenue today'), inr(d['revenue_today']), Icons.currency_rupee, color: const Color(0xFF1E8E3E)), StatCard('Outstanding', inr(d['outstanding']), Icons.pending_actions, color: kAccent),
-            StatCard(I18n.t('Patients today'), '${d['patients_today']}', Icons.groups), StatCard('Queue mein', '${d['waiting']}', Icons.hourglass_bottom, color: const Color(0xFF1A73E8)),
+            StatCard(I18n.t('Patients today'), '${d['patients_today']}', Icons.groups), StatCard(I18n.t('In the queue'), '${d['waiting']}', Icons.hourglass_bottom, color: const Color(0xFF1A73E8)),
             StatCard('Lab pending', '${d['pending_lab']}', Icons.biotech, color: const Color(0xFF7B1FA2)), StatCard('Pharmacy pending', '${d['pending_pharmacy']}', Icons.medication, color: const Color(0xFF00897B)),
           ]),
           if ((d['devices_offline'] as int) > 0 || (cam['offline'] as List).isNotEmpty) Card(color: const Color(0xFFFDECEA), child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [const Icon(Icons.error_outline, color: Color(0xFFB3261E)), const SizedBox(width: 10), Expanded(child: Text('${d['devices_offline']} device aur ${(cam['offline'] as List).length} camera offline hai', style: const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w700)))]))),
@@ -66,7 +66,7 @@ class _StaffTab extends StatelessWidget {
       TextField(controller: name, decoration: const InputDecoration(labelText: 'Naam')), const SizedBox(height: 10), TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile (login ID)')), const SizedBox(height: 10),
       DropdownButtonFormField<String>(initialValue: role, decoration: const InputDecoration(labelText: 'Role'), items: [for (final r in const ['doctor', 'nurse', 'reception', 'pharmacy', 'lab', 'support']) DropdownMenuItem(value: r, child: Text(r))], onChanged: (v) => set(() => role = v!)), const SizedBox(height: 10),
       TextField(controller: reg, decoration: const InputDecoration(labelText: 'Council / license no.')), const SizedBox(height: 10), TextField(controller: lic, decoration: const InputDecoration(labelText: 'License expiry (YYYY-MM-DD)')), const SizedBox(height: 10), TextField(controller: salary, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Monthly salary ₹')), const SizedBox(height: 10), TextField(controller: pin, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Biometric terminal PIN', helperText: I18n.t('The same number enrolled on the fingerprint or face terminal'))), const SizedBox(height: 14),
-      FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Add karein (default password: welcome123)')),
+      FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(I18n.t('Add (default password: welcome123)'))),
     ])))));
     if (ok == true) { try { await Api.post('/api/staff', {'name': name.text, 'phone': phone.text, 'role': role, 'reg_no': reg.text, 'license_expiry': lic.text.isEmpty ? null : lic.text, 'salary': int.tryParse(salary.text) ?? 0, 'biometric_pin': pin.text.isEmpty ? null : pin.text}); reload(); } on ApiError catch (e) { if (context.mounted) toast(context, e.message, error: true); } }
   }
@@ -104,7 +104,7 @@ class _RosterTab extends StatelessWidget {
               IconButton(icon: const Icon(Icons.cancel, color: Color(0xFFB3261E)), onPressed: () async { await Api.post('/api/leaves/${l['id']}/decide', {'status': 'rejected'}); reload(); }),
             ]) : Pill(l['status']))),
           ]),
-          Section('Is hafte ka duty roster', [for (final e in byDate.entries) Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(e.key, style: const TextStyle(fontWeight: FontWeight.w800)), const SizedBox(height: 6), Wrap(spacing: 6, runSpacing: 6, children: [for (final s in e.value) Chip(avatar: Icon(s['shift'] == 'morning' ? Icons.wb_sunny : Icons.nights_stay, size: 15), label: Text('${s['name'].toString().split(' ').first} • ${s['shift']}', style: const TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact)])])))]),
+          Section(I18n.t('Duty roster this week'), [for (final e in byDate.entries) Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(e.key, style: const TextStyle(fontWeight: FontWeight.w800)), const SizedBox(height: 6), Wrap(spacing: 6, runSpacing: 6, children: [for (final s in e.value) Chip(avatar: Icon(s['shift'] == 'morning' ? Icons.wb_sunny : Icons.nights_stay, size: 15), label: Text('${s['name'].toString().split(' ').first} • ${s['shift']}', style: const TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact)])])))]),
         ]);
       });
 }
@@ -193,7 +193,7 @@ class _CctvScreenState extends State<CctvScreen> {
         return ListView(padding: const EdgeInsets.all(14), children: [
           if (health != null) Row(children: [Expanded(child: StatCard('Cameras online', '${health['online']} / ${health['total']}', Icons.videocam, color: const Color(0xFF1E8E3E))), const SizedBox(width: 10), Expanded(child: StatCard('NVR disk', '${(health['nvr'] as List).first['disk_used_pct']}%', Icons.storage, color: kAccent))]),
           GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.25, children: [
-            for (final cam in cams) InkWell(onTap: cam['masked'] == true || cam['status'] == 'offline' ? () => toast(context, cam['masked'] == true ? I18n.t('Privacy zone: this camera feed is masked') : 'Camera offline hai', error: true) : () => _open(Map.from(cam)), borderRadius: BorderRadius.circular(16), child: Container(
+            for (final cam in cams) InkWell(onTap: cam['masked'] == true || cam['status'] == 'offline' ? () => toast(context, cam['masked'] == true ? I18n.t('Privacy zone: this camera feed is masked') : I18n.t('The camera is offline'), error: true) : () => _open(Map.from(cam)), borderRadius: BorderRadius.circular(16), child: Container(
               decoration: BoxDecoration(color: const Color(0xFF0A2350), borderRadius: BorderRadius.circular(16)), padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [Icon(cam['masked'] == true ? Icons.visibility_off : Icons.videocam, color: Colors.white54, size: 18), const Spacer(), Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: cam['status'] == 'offline' ? const Color(0xFFB3261E) : cam['masked'] == true ? kAccent : const Color(0xFF43E0A0)))]),

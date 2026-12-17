@@ -52,7 +52,7 @@ class _LiveFlowScreenState extends State<LiveFlowScreen> {
             ])),
           ]),
           if (cams.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('CCTV: ${cams.entries.map((e) => '${e.value} ${e.key}').join(' • ')}', style: const TextStyle(fontSize: 12, color: kMuted, fontWeight: FontWeight.w700)))]),
-          Section('Device feed (jo abhi aaya)', [if (feed.isEmpty) Empty(I18n.t('No device data yet'), icon: Icons.sensors) else for (final f in feed) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(_cat[f['kind']] ?? Icons.bolt, size: 18, color: kBrand), title: Text('${f['device']}${f['patient'] != null ? ' → ${f['patient']}' : ''}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)), subtitle: Text('${f['kind']} • ${f['linked_to'] ?? ''}', style: const TextStyle(fontSize: 11)), trailing: Text('${f['created_at']}'.length >= 16 ? '${f['created_at']}'.substring(11, 16) : '', style: const TextStyle(fontSize: 11, color: kMuted)))]),
+          Section(I18n.t('Device feed (just arrived)'), [if (feed.isEmpty) Empty(I18n.t('No device data yet'), icon: Icons.sensors) else for (final f in feed) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(_cat[f['kind']] ?? Icons.bolt, size: 18, color: kBrand), title: Text('${f['device']}${f['patient'] != null ? ' → ${f['patient']}' : ''}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)), subtitle: Text('${f['kind']} • ${f['linked_to'] ?? ''}', style: const TextStyle(fontSize: 11)), trailing: Text('${f['created_at']}'.length >= 16 ? '${f['created_at']}'.substring(11, 16) : '', style: const TextStyle(fontSize: 11, color: kMuted)))]),
           const SizedBox(height: 40),
         ]);
       });

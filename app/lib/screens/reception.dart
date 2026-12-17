@@ -42,7 +42,7 @@ class _ReceptionHomeState extends State<ReceptionHome> {
           final appts = (d['appts'] as List).where((a) => a['status'] != 'cancelled').toList(); final dash = d['dash'] as Map;
           return ListView(padding: const EdgeInsets.fromLTRB(14, 10, 14, 90), children: [
             GridView.count(crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.05, children: [
-              StatCard(I18n.t('Patients today'), '${dash['patients_today']}', Icons.groups), StatCard('Queue mein', '${dash['waiting']}', Icons.hourglass_bottom, color: kAccent), StatCard('Ho chuke', '${dash['completed']}', Icons.check_circle, color: const Color(0xFF1E8E3E)),
+              StatCard(I18n.t('Patients today'), '${dash['patients_today']}', Icons.groups), StatCard(I18n.t('In the queue'), '${dash['waiting']}', Icons.hourglass_bottom, color: kAccent), StatCard('Ho chuke', '${dash['completed']}', Icons.check_circle, color: const Color(0xFF1E8E3E)),
             ]),
             const SizedBox(height: 10),
             Row(children: [
@@ -133,7 +133,7 @@ class _RegisterPatientSheetState extends State<RegisterPatientSheet> {
           const SizedBox(height: 12),
           TextField(controller: addr, decoration: const InputDecoration(labelText: 'Address (optional)', prefixIcon: Icon(Icons.home_outlined))),
           const SizedBox(height: 22),
-          FilledButton(onPressed: busy ? null : _save, child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : const Text('Register karke booking par jayein')),
+          FilledButton(onPressed: busy ? null : _save, child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Text(I18n.t('Register, then continue to booking'))),
         ]),
       );
 }
@@ -189,7 +189,7 @@ class _BookingSheetState extends State<BookingSheet> {
           for (final d in doctors) Card(color: doc?['id'] == d['id'] ? kBrand.withValues(alpha: .08) : null, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: doc?['id'] == d['id'] ? kBrand : const Color(0xFFE2E9F7), width: doc?['id'] == d['id'] ? 2 : 1)),
             child: ListTile(onTap: () => _pick(d), leading: const CircleAvatar(backgroundColor: kBrand, child: Icon(Icons.medical_services, color: Colors.white, size: 18)), title: Text(d['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${d['specialty']}'), trailing: Text(inr(d['fee']), style: const TextStyle(fontWeight: FontWeight.w800, color: kBrand)))),
           const SizedBox(height: 10),
-          if (!widget.selfService) SegmentedButton<bool>(segments: const [ButtonSegment(value: true, label: Text('Walk-in (abhi)'), icon: Icon(Icons.directions_walk)), ButtonSegment(value: false, label: Text('Slot book'), icon: Icon(Icons.schedule))], selected: {walkin}, onSelectionChanged: (s) => setState(() => walkin = s.first)),
+          if (!widget.selfService) SegmentedButton<bool>(segments: [ButtonSegment(value: true, label: Text(I18n.t('Walk-in (now)')), icon: Icon(Icons.directions_walk)), ButtonSegment(value: false, label: Text('Slot book'), icon: Icon(Icons.schedule))], selected: {walkin}, onSelectionChanged: (s) => setState(() => walkin = s.first)),
           if (!walkin) ...[
             const SizedBox(height: 12),
             Row(children: [const Text('Date: ', style: TextStyle(fontWeight: FontWeight.w800)), TextButton(onPressed: () async { final d = await showDatePicker(context: context, initialDate: DateTime.parse(date), firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 60))); if (d != null) { date = d.toIso8601String().substring(0, 10); if (doc != null) _pick(doc!); } }, child: Text(date))]),
@@ -198,8 +198,8 @@ class _BookingSheetState extends State<BookingSheet> {
           ],
           const SizedBox(height: 16), Text(I18n.t('Priority'), style: TextStyle(fontWeight: FontWeight.w800)),
           Wrap(spacing: 8, children: [for (final p in const ['normal', 'followup', 'senior', 'vip', 'emergency']) ChoiceChip(label: Text(p), selected: priority == p, onSelected: (_) => setState(() => priority = p))]),
-          const SizedBox(height: 14), TextField(controller: reason, decoration: const InputDecoration(labelText: 'Visit ka karan (optional)')),
-          const SizedBox(height: 20), FilledButton(onPressed: busy ? null : _book, child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Text(walkin ? 'Token generate karein' : 'Appointment confirm karein')),
+          const SizedBox(height: 14), TextField(controller: reason, decoration: InputDecoration(labelText: I18n.t('Reason for the visit (optional)'))),
+          const SizedBox(height: 20), FilledButton(onPressed: busy ? null : _book, child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Text(walkin ? I18n.t('Generate the token') : I18n.t('Confirm the appointment'))),
         ]),
       );
 }
@@ -258,7 +258,7 @@ class _ConsentSheetState extends State<ConsentSheet> {
   Widget build(BuildContext context) => Scaffold(backgroundColor: Colors.white, appBar: AppBar(title: const Text('Consent & signature'), leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context))), body: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Main ${''}Yash Clinic mein apne ilaaj, medical records ke upyog aur privacy policy (DPDP Act 2023) ke liye apni sahmati deta/deti hoon.', style: TextStyle(height: 1.5)),
         CheckboxListTile(value: agree, onChanged: (v) => setState(() => agree = v ?? false), title: Text(I18n.t('I have read and agree')), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero),
-        const Text('Yahan sign karein', style: TextStyle(fontWeight: FontWeight.w700)), const SizedBox(height: 6),
+        Text(I18n.t('Sign here'), style: TextStyle(fontWeight: FontWeight.w700)), const SizedBox(height: 6),
         Expanded(child: Container(decoration: BoxDecoration(border: Border.all(color: kBrand, width: 2), borderRadius: BorderRadius.circular(12)), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Signature(controller: ctl, backgroundColor: const Color(0xFFFAFCFF))))),
         Row(children: [TextButton(onPressed: ctl.clear, child: const Text('Clear')), const Spacer()]),
         FilledButton(onPressed: !agree ? null : () async {

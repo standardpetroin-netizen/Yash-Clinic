@@ -85,14 +85,14 @@ class _TriageFormState extends State<TriageForm> {
         'patient_id': widget.appt['patient_id'], 'appointment_id': widget.appt['id'], 'bp_sys': int.tryParse(bpS.text), 'bp_dia': int.tryParse(bpD.text), 'pulse': int.tryParse(pulse.text), 'spo2': int.tryParse(spo2.text), 'temp': double.tryParse(temp.text), 'height': double.tryParse(ht.text), 'weight': double.tryParse(wt.text), 'glucose': double.tryParse(glu.text),
         'source': fromDevice.isNotEmpty ? 'device' : 'manual', 'complaints': [...complaints, if (note.text.trim().isNotEmpty) note.text.trim()], 'history': {'habits': habits.toList()}, 'allergies': allergies.join(', '), 'chronic': chronic.join(', '),
       });
-      if (mounted) { toast(context, 'Triage save: patient doctor queue mein bhej diya'); Navigator.pop(context); }
+      if (mounted) { toast(context, I18n.t('Triage saved: the patient is now waiting for the doctor')); Navigator.pop(context); }
     } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
     if (mounted) setState(() => busy = false);
   }
 
   Widget _field(String label, TextEditingController c, String tag, {String? unit, bool decimal = false}) => Expanded(child: TextField(
         controller: c, keyboardType: TextInputType.numberWithOptions(decimal: decimal), onChanged: (_) { fromDevice.remove(tag); setState(() {}); },
-        decoration: InputDecoration(labelText: label, suffixText: unit, suffixIcon: fromDevice.contains(tag) ? const Tooltip(message: 'Device se aaya', child: Icon(Icons.bluetooth_connected, size: 18, color: kBrand)) : null)));
+        decoration: InputDecoration(labelText: label, suffixText: unit, suffixIcon: fromDevice.contains(tag) ? Tooltip(message: I18n.t('Arrived from the device'), child: Icon(Icons.bluetooth_connected, size: 18, color: kBrand)) : null)));
 
   Widget _tags(String title, List<String> all, Set<String> sel, {Color color = kBrand}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(padding: const EdgeInsets.only(top: 14, bottom: 6), child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800))),

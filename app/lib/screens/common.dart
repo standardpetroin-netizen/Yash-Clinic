@@ -31,7 +31,7 @@ class _PatientSearchScreenState extends State<PatientSearchScreen> {
         child: Column(children: [
           TextField(controller: q, onChanged: _search, autofocus: widget.onPick != null, decoration: InputDecoration(hintText: I18n.t('Search by mobile / UHID / name'), prefixIcon: const Icon(Icons.search), suffixIcon: busy ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))) : null)),
           const SizedBox(height: 8),
-          Expanded(child: results.isEmpty ? Empty(q.text.length < 3 ? I18n.t('Type at least 3 letters') : 'Koi patient nahi mila', icon: Icons.person_search) : ListView.builder(
+          Expanded(child: results.isEmpty ? Empty(q.text.length < 3 ? I18n.t('Type at least 3 letters') : I18n.t('No patient found'), icon: Icons.person_search) : ListView.builder(
             itemCount: results.length,
             itemBuilder: (_, i) {
               final p = results[i];
@@ -296,9 +296,9 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
             const SizedBox(height: 12),
             FilledButton.icon(onPressed: busy || (a != null && a['check_out'] != null) ? null : _punch, icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.fingerprint), label: Text(a == null ? I18n.t('Check-in') : a['check_out'] != null ? I18n.t('Work for today is done') : 'Check-out'), style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 52))),
           ]))),
-          Section('Meri duty roster', [if (myShifts.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('Is hafte koi shift assign nahi', style: TextStyle(color: kMuted)))), for (final s in myShifts) Card(child: ListTile(dense: true, leading: Icon(s['shift'] == 'morning' ? Icons.wb_sunny_outlined : Icons.nights_stay_outlined, color: kAccent), title: Text(s['date']), trailing: Pill(s['shift'], color: kBrand)))]),
+          Section('Meri duty roster', [if (myShifts.isEmpty) Card(child: Padding(padding: EdgeInsets.all(14), child: Text(I18n.t('No shift assigned this week'), style: TextStyle(color: kMuted)))), for (final s in myShifts) Card(child: ListTile(dense: true, leading: Icon(s['shift'] == 'morning' ? Icons.wb_sunny_outlined : Icons.nights_stay_outlined, color: kAccent), title: Text(s['date']), trailing: Pill(s['shift'], color: kBrand)))]),
           Section('Tasks & checklists', [
-            if (tasks.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('Koi task nahi', style: TextStyle(color: kMuted)))),
+            if (tasks.isEmpty) Card(child: Padding(padding: EdgeInsets.all(14), child: Text(I18n.t('No tasks'), style: TextStyle(color: kMuted)))),
             for (final t in tasks) Card(child: CheckboxListTile(
               value: t['done'] == 1, title: Text(t['title'], style: TextStyle(decoration: t['done'] == 1 ? TextDecoration.lineThrough : null)), subtitle: Text('${t['category']} • ${t['assignee'] ?? 'Unassigned'}${t['value'] != null ? ' • ${t['value']}' : ''}'),
               onChanged: t['done'] == 1 ? null : (_) async {

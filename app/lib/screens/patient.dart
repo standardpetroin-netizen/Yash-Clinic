@@ -85,7 +85,7 @@ class BookScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Loader<List>(load: _family, builder: (c, fam, r) => ListView(padding: const EdgeInsets.all(14), children: [
         const Text('Kiske liye appointment?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        const Text('Aapke number par jude saare family members', style: TextStyle(color: kMuted)), const SizedBox(height: 8),
+        Text(I18n.t('Every family member linked to your number'), style: TextStyle(color: kMuted)), const SizedBox(height: 8),
         if (fam.isEmpty) Padding(padding: EdgeInsets.all(30), child: Empty(I18n.t('Register once at the clinic reception, then you can book from here.'), icon: Icons.person_add_alt)),
         for (final p in fam) Card(child: ListTile(leading: CircleAvatar(backgroundColor: kBrand.withValues(alpha: .12), child: Text(p['name'][0], style: const TextStyle(color: kBrand, fontWeight: FontWeight.w800))), title: Text(p['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${p['uhid']} • ${p['age'] ?? '-'}y'), trailing: const Icon(Icons.arrow_forward_ios, size: 16), onTap: () => sheet(c, (x) => BookingSheet(patient: Map.from(p), selfService: true), full: true))),
       ]));
@@ -122,7 +122,7 @@ class PatientBills extends StatelessWidget {
           const SizedBox(height: 8),
           TextField(controller: utr, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'UPI reference / UTR')),
         ])),
-        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Baad mein')), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(I18n.t('I have paid')))],
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(I18n.t('Later'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(I18n.t('I have paid')))],
       ));
       if (sent == true) {
         final r = await Api.post('/api/my/bills/${bill['id']}/claim', {'utr': utr.text.trim()});
@@ -162,7 +162,7 @@ class PatientBills extends StatelessWidget {
               ],
             ],
           ))),
-          if (notes.isNotEmpty) Section('Clinic ke messages', [for (final n in notes.take(8)) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(n['channel'] == 'sms' ? Icons.sms_outlined : Icons.chat_outlined, size: 18, color: kBrand), title: Text('${n['message']}', style: const TextStyle(fontSize: 13)), subtitle: Text('${n['created_at']}', style: const TextStyle(fontSize: 11)))]),
+          if (notes.isNotEmpty) Section(I18n.t('Messages from the clinic'), [for (final n in notes.take(8)) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(n['channel'] == 'sms' ? Icons.sms_outlined : Icons.chat_outlined, size: 18, color: kBrand), title: Text('${n['message']}', style: const TextStyle(fontSize: 13)), subtitle: Text('${n['created_at']}', style: const TextStyle(fontSize: 11)))]),
         ]);
       });
 }
