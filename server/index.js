@@ -14,7 +14,7 @@ try {
   // report the real reason on /api/health and on any API call.
   dbError = e;
   console.error('[yash-clinic] database init failed:', (e && e.stack) || e);
-  today = () => new Date().toISOString().slice(0, 10);
+  today = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
   const fail = () => { throw new Error('Database unavailable: ' + ((e && e.message) || e)); };
   db = { prepare: fail, exec: fail, pragma: fail, transaction: fail };
 }

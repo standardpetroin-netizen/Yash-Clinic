@@ -236,7 +236,12 @@ CREATE TABLE IF NOT EXISTS video_rooms (
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 `);
 
-const today = () => new Date().toISOString().slice(0, 10);
+// The clinic runs on India time. A UTC date is still yesterday until 05:30 IST,
+// so bookings made early morning were filed under the previous day and never
+// showed in today's queue.
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const istDate = (d = new Date()) => new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+const today = () => istDate();
 const J = JSON.stringify;
 
 function seed() {

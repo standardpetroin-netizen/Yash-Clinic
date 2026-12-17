@@ -114,6 +114,9 @@ class Api {
   static Map<String, String> get imageHeaders => {if (token != null) 'authorization': 'Bearer $token'};
   static Map<String, String> get _h => {'content-type': 'application/json', if (token != null) 'authorization': 'Bearer $token'};
 
+  /// Swappable transport so tests can render real payload shapes offline.
+  static http.Client httpClient = http.Client();
+
   static Future<dynamic> _handle(http.Response r) async {
     dynamic body;
     try { body = r.body.isEmpty ? null : jsonDecode(r.body); } catch (_) { body = r.body; }
@@ -128,24 +131,35 @@ class Api {
   static Future<void> syncClinicClock() async {
     try {
       final r = await get('/api/public/time');
-      final epoch = (r is Map ? r['epoch'] : null);
+      if (r is! Map) return;
+      final epoch = r['epoch'];
       if (epoch is num) {
         final skew = Duration(milliseconds: epoch.toInt() - DateTime.now().millisecondsSinceEpoch);
         if (skew.abs() > const Duration(minutes: 2)) clinicClockSkew = skew;
+      }
+      // The clinic's calendar day is India time. If this phone sits in another
+      // timezone (or a wrong one), line the day up too, not just the clock.
+      final serverDay = r['date'];
+      if (serverDay is String && serverDay.length == 10) {
+        final mine = DateTime.now().add(clinicClockSkew).toIso8601String().substring(0, 10);
+        if (mine != serverDay) {
+          final diff = DateTime.parse(serverDay).difference(DateTime.parse(mine));
+          clinicClockSkew += Duration(days: diff.inDays);
+        }
       }
     } catch (_) {}
   }
 
   static Future<dynamic> get(String path, [Map<String, String>? q]) async {
     try {
-      final r = await http.get(Uri.parse('$base$path').replace(queryParameters: q), headers: _h).timeout(const Duration(seconds: 20));
+      final r = await httpClient.get(Uri.parse('$base$path').replace(queryParameters: q), headers: _h).timeout(const Duration(seconds: 20));
       return await _handle(r);
     } on ApiError { rethrow; } catch (e) { throw ApiError(I18n.t('Cannot reach the server. Check the internet.')); }
   }
 
   static Future<dynamic> post(String path, [Object? body]) async {
     try {
-      final r = await http.post(Uri.parse('$base$path'), headers: _h, body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 25));
+      final r = await httpClient.post(Uri.parse('$base$path'), headers: _h, body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 25));
       return await _handle(r);
     } on ApiError { rethrow; } catch (e) { throw ApiError(I18n.t('Cannot reach the server. Check the internet.')); }
   }
@@ -153,7 +167,7 @@ class Api {
   /// Raw bytes for an authenticated file (an uploaded prescription image, a capture).
   static Future<Uint8List?> raw(String url) async {
     try {
-      final r = await http.get(Uri.parse(url), headers: imageHeaders).timeout(const Duration(seconds: 25));
+      final r = await httpClient.get(Uri.parse(url), headers: imageHeaders).timeout(const Duration(seconds: 25));
       if (r.statusCode != 200) return null;
       return r.bodyBytes;
     } catch (_) {
@@ -163,14 +177,14 @@ class Api {
 
   static Future<dynamic> delete(String path) async {
     try {
-      final r = await http.delete(Uri.parse('$base$path'), headers: _h).timeout(const Duration(seconds: 20));
+      final r = await httpClient.delete(Uri.parse('$base$path'), headers: _h).timeout(const Duration(seconds: 20));
       return await _handle(r);
     } on ApiError { rethrow; } catch (e) { throw ApiError(I18n.t('Cannot reach the server. Check the internet.')); }
   }
 
   static Future<dynamic> put(String path, [Object? body]) async {
     try {
-      final r = await http.put(Uri.parse('$base$path'), headers: _h, body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 25));
+      final r = await httpClient.put(Uri.parse('$base$path'), headers: _h, body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 25));
       return await _handle(r);
     } on ApiError { rethrow; } catch (e) { throw ApiError(I18n.t('Cannot reach the server. Check the internet.')); }
   }

@@ -3,7 +3,10 @@
 const J = JSON.stringify;
 const parse = (s, d = null) => { try { return JSON.parse(s); } catch { return d; } };
 const nowIso = () => new Date().toISOString();
-const today = () => new Date().toISOString().slice(0, 10);
+// Clinic time is India time: a UTC date is still yesterday until 05:30 IST.
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const istDate = (d = new Date()) => new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+const today = () => istDate();
 
 const audit = (db, uid, action, entity, id, detail) => {
   try {
@@ -70,4 +73,4 @@ function pdfHeaders(res, filename) {
   res.setHeader('content-disposition', `inline; filename="${filename}"`);
   res.setHeader('cache-control', 'private, max-age=60');
 }
-module.exports = { J, parse, nowIso, today, audit, ensureColumn, ensureTable, phoneDigits, csv, csvCell, rupeesInWords, money, inr, pdfHeaders };
+module.exports = { J, parse, nowIso, today, istDate, audit, ensureColumn, ensureTable, phoneDigits, csv, csvCell, rupeesInWords, money, inr, pdfHeaders };

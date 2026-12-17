@@ -1,6 +1,6 @@
 // Two things a doctor cannot do by hand across twenty patients: score every set of
 // vitals for quiet deterioration, and see one analyte as a line across visits.
-const { ensureColumn, ensureTable } = require('./util');
+const { ensureColumn, ensureTable, istDate } = require('./util');
 const EWS = require('./ews');
 
 module.exports = ({ app, db, auth, audit, J, parse, nowIso }) => {
@@ -42,7 +42,7 @@ module.exports = ({ app, db, auth, audit, J, parse, nowIso }) => {
   // Every patient in the clinic today, worst first: the nurse sees who is slipping.
   app.get('/api/ews/board', auth(['nurse', 'doctor', 'admin', 'reception']), (req, res) => {
     init();
-    const day = String(req.query.date || '').trim() || new Date().toISOString().slice(0, 10);
+    const day = String(req.query.date || '').trim() || istDate();
     const rows = db.prepare(`SELECT v.*, p.name patient_name, p.uhid FROM vitals v JOIN patients p ON p.id=v.patient_id
       WHERE date(v.created_at)=? ORDER BY v.id DESC`).all(day);
     const seen = new Set();
@@ -120,7 +120,7 @@ module.exports = ({ app, db, auth, audit, J, parse, nowIso }) => {
   }
 
   app.get('/api/waitlist', auth(), (req, res) => {
-    const date = String(req.query.date || '').trim() || new Date().toISOString().slice(0, 10);
+    const date = String(req.query.date || '').trim() || istDate();
     const rows = db.prepare(`SELECT w.*, p.name patient_name, p.uhid, u.name doctor_name FROM waitlist w
       LEFT JOIN patients p ON p.id=w.patient_id LEFT JOIN users u ON u.id=w.doctor_id
       WHERE w.date=? AND w.status IN ('waiting','offered') ORDER BY w.position, w.id`).all(date);
@@ -129,7 +129,7 @@ module.exports = ({ app, db, auth, audit, J, parse, nowIso }) => {
 
   app.post('/api/waitlist', auth(['reception', 'nurse', 'admin']), (req, res) => {
     const b = req.body || {};
-    const date = b.date || new Date().toISOString().slice(0, 10);
+    const date = b.date || istDate();
     const p = b.patient_id ? db.prepare('SELECT * FROM patients WHERE id=?').get(b.patient_id) : null;
     const r = db.prepare('INSERT INTO waitlist(patient_id,doctor_id,date,name,phone,reason,priority,note,created_by) VALUES(?,?,?,?,?,?,?,?,?)')
       .run(b.patient_id || null, b.doctor_id || null, date, b.name || (p && p.name) || null, b.phone || (p && p.phone) || null, b.reason || null, b.priority || 'normal', b.note || null, req.user.id);
@@ -141,7 +141,7 @@ module.exports = ({ app, db, auth, audit, J, parse, nowIso }) => {
   // Offer the slot to the first in line when an appointment is cancelled.
   app.post('/api/waitlist/offer', auth(['reception', 'admin']), (req, res) => {
     const b = req.body || {};
-    const date = b.date || new Date().toISOString().slice(0, 10);
+    const date = b.date || istDate();
     const next = db.prepare("SELECT * FROM waitlist WHERE date=? AND status='waiting' AND (doctor_id IS ? OR doctor_id=?) ORDER BY position, id LIMIT 1")
       .get(date, b.doctor_id || null, b.doctor_id || null);
     if (!next) return res.status(404).json({ error: 'Waitlist khaali hai' });
