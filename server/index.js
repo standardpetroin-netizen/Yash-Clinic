@@ -359,6 +359,25 @@ app.put('/api/appointment-requests/:id', auth(['reception', 'admin']), (req, res
 });
 
 // What the public site is allowed to know about the clinic.
+
+// What patients actually said, for the website. No names, no invented numbers:
+// if nothing has been collected yet the site is told exactly that.
+app.get('/api/public/reviews', (req, res) => {
+  try {
+    const rows = db.prepare('SELECT rating, comment, created_at FROM reviews WHERE rating IS NOT NULL ORDER BY id DESC').all();
+    const count = rows.length;
+    const buckets = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    let sum = 0;
+    for (const r of rows) { const k = Math.max(1, Math.min(5, Math.round(Number(r.rating) || 0))); buckets[k] += 1; sum += k; }
+    res.json({
+      count,
+      average: count ? Math.round((sum / count) * 10) / 10 : null,
+      buckets,
+      latest: rows.filter((r) => (r.comment || '').trim()).slice(0, 6).map((r) => ({ rating: r.rating, comment: String(r.comment).slice(0, 320), at: String(r.created_at || '').slice(0, 10) })),
+    });
+  } catch (e) { res.json({ count: 0, average: null, buckets: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }, latest: [] }); }
+});
+
 app.get('/api/public/clinic-info', (req, res) => {
   const docs = db.prepare("SELECT id,name,specialty,fee,reg_no FROM users WHERE role='doctor' AND active=1 ORDER BY id").all();
   res.json({

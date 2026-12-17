@@ -539,7 +539,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
         <span class="open-pill" id="openPill"><i></i><span id="openState">Checking clinic hours</span></span>
         <span class="hp-sep"></span>
         <span class="hp-stars">★★★★★</span>
-        <span><b>4.9</b> from 1,240 patient reviews</span>
+        <span id="heroRate">Feedback taken after every visit</span>
         <span class="hp-sep"></span>
         <span><b>18+ years</b> of OPD practice</span>
       </div>
@@ -1244,18 +1244,18 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
       <h2>What people say after the visit.</h2>
       <p>Reviews are collected after the visit, unedited. The same families come back for years, which is the only rating that really counts.</p>
     </div>
-    <div class="rate rv">
+    <div class="rate rv" id="rateBlock">
       <div>
-        <div class="big">4.9<small>out of 5, 1,240 reviews</small></div>
-        <div class="stars">★★★★★</div>
+        <div class="big" id="rateAvg">—<small id="rateCount">feedback after every visit</small></div>
+        <div class="stars" id="rateStars">★★★★★</div>
       </div>
-      <div class="bars">
-        <div class="bar"><span>5★</span><i><b style="width:92%"></b></i><span>92%</span></div>
-        <div class="bar"><span>4★</span><i><b style="width:6%"></b></i><span>6%</span></div>
-        <div class="bar"><span>3★</span><i><b style="width:1.5%"></b></i><span>1.5%</span></div>
-        <div class="bar"><span>2★</span><i><b style="width:.5%"></b></i><span>0.5%</span></div>
-        <div class="bar"><span>1★</span><i><b style="width:0%"></b></i><span>0%</span></div>
-        <div class="src">What patients mention most: the doctor explains things properly, the report comes the same day, and the bill has no surprises.</div>
+      <div class="bars" id="rateBars">
+        <div class="bar"><span>5★</span><i><b style="width:0%"></b></i><span>—</span></div>
+        <div class="bar"><span>4★</span><i><b style="width:0%"></b></i><span>—</span></div>
+        <div class="bar"><span>3★</span><i><b style="width:0%"></b></i><span>—</span></div>
+        <div class="bar"><span>2★</span><i><b style="width:0%"></b></i><span>—</span></div>
+        <div class="bar"><span>1★</span><i><b style="width:0%"></b></i><span>—</span></div>
+        <div class="src">Every patient is asked one question after the visit: how was it? The score and the comments live in the clinic's own system, and the numbers here come straight from it, not from a marketing agency.</div>
       </div>
     </div>
     <div class="grid g3">
@@ -1540,6 +1540,30 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
       ? 'Open now · till ' + t(closes[1])
       : next ? 'Closed · opens ' + t(next[0]) : 'Closed now · opens on the next working day';
     if (pill) pill.classList.toggle('shut', !open);
+  })();
+
+  /* ---- real patient feedback, or an honest blank ---- */
+  (function () {
+    var avg = document.getElementById('rateAvg'), cnt = document.getElementById('rateCount');
+    var bars = document.getElementById('rateBars'), hero = document.getElementById('heroRate');
+    if (!avg) return;
+    fetch('/api/public/reviews').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d) return;
+      if (!d.count) {
+        avg.innerHTML = 'New<small>feedback is collected after every visit</small>';
+        if (hero) hero.innerHTML = 'Feedback taken after every visit';
+        return;
+      }
+      avg.innerHTML = d.average + '<small>out of 5, ' + d.count + ' review' + (d.count === 1 ? '' : 's') + '</small>';
+      if (hero) hero.innerHTML = '<b>' + d.average + '/5</b> from ' + d.count + ' patient review' + (d.count === 1 ? '' : 's');
+      var total = d.count, html = '';
+      [5, 4, 3, 2, 1].forEach(function (k) {
+        var n = d.buckets[k] || 0, pct = total ? Math.round((n / total) * 100) : 0;
+        html += '<div class="bar"><span>' + k + '★</span><i><b style="width:' + pct + '%"></b></i><span>' + pct + '%</span></div>';
+      });
+      html += '<div class="src">Straight from the feedback form at the counter and in the patient app. Nothing is filtered.</div>';
+      if (bars) bars.innerHTML = html;
+    }).catch(function () {});
   })();
 
   /* ---- live queue band, straight from the clinic ---- */
