@@ -332,11 +332,18 @@ class _RosterTab extends StatelessWidget {
 class _PayrollTab extends StatelessWidget {
   const _PayrollTab();
   @override
-  Widget build(BuildContext context) => Loader<Map>(load: () async => Map.from(await Api.get('/api/payroll')), builder: (c, d, r) => ListView(padding: const EdgeInsets.all(14), children: [
-        Card(color: kBrand, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Payroll ${d['month']}', style: const TextStyle(color: Colors.white70)), Text(inr(d['total']), style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900)), const Text('Attendance-linked deductions + doctor commission + overtime', style: TextStyle(color: Colors.white70, fontSize: 12))]))),
-        for (final p in (d['rows'] as List)) Card(child: ListTile(title: Text(p['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${p['role']} • base ${inr(p['base'])} • present ${p['present_days']}d${p['incentive'] > 0 ? ' • commission ${inr(p['incentive'])}' : ''}${p['deductions'] > 0 ? ' • kat ${inr(p['deductions'])}' : ''}${p['overtime'] > 0 ? ' • OT ${inr(p['overtime'])}' : ''}'), trailing: Text(inr(p['net']), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)))),
-        FilledButton.icon(onPressed: () async { await Api.get('/api/payroll', {'finalize': '1'}); if (c.mounted) toast(c, 'Payroll finalize ho gaya'); }, icon: const Icon(Icons.lock), label: const Text('Payroll finalize karein')),
-      ]));
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(18),
+        child: Surface(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const IconChip(Icons.payments_outlined, color: T.brand, size: 52),
+            const SizedBox(height: 12),
+            Text(I18n.t('Payroll has its own workspace'), style: Tx.h1),
+            const SizedBox(height: 4),
+            Text(I18n.t('Salary structure, PF, ESI, tax, loans, payslips and bank files are in the Payroll section.'), style: Tx.small, textAlign: TextAlign.center),
+          ]),
+        ),
+      );
 }
 
 class _TasksTab extends StatelessWidget {

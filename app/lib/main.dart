@@ -5,6 +5,7 @@ import 'screens/nurse.dart';
 import 'screens/doctor.dart';
 import 'screens/pharmacy_lab.dart';
 import 'screens/admin.dart';
+import 'screens/payroll.dart';
 import 'screens/liveflow.dart';
 import 'screens/patient.dart';
 import 'screens/common.dart';
@@ -363,21 +364,21 @@ class NavItem {
 List<NavItem> navFor(String role) {
   switch (role) {
     case 'admin':
-      return [NavItem(t('Dashboard'), Icons.dashboard_outlined, const AdminDashboard()), NavItem(t('Live flow'), Icons.timeline, const LiveFlowScreen()), NavItem(t('Reception'), Icons.support_agent, const ReceptionHome()), NavItem(t('Billing'), Icons.receipt_long_outlined, const BillingScreen()), NavItem(t('Staff & HR'), Icons.badge_outlined, const HrScreen()), NavItem(t('Devices'), Icons.sensors, const DevicesScreen()), NavItem(t('CCTV'), Icons.videocam_outlined, const CctvScreen())];
+      return [NavItem(t('Dashboard'), Icons.dashboard_outlined, const AdminDashboard()), NavItem(t('Live flow'), Icons.timeline, const LiveFlowScreen()), NavItem(t('Reception'), Icons.support_agent, const ReceptionHome()), NavItem(t('Billing'), Icons.receipt_long_outlined, const BillingScreen()), NavItem(t('Staff & HR'), Icons.badge_outlined, const HrScreen()), NavItem(t('Payroll'), Icons.payments_outlined, const PayrollScreen()), NavItem(t('Devices'), Icons.sensors, const DevicesScreen()), NavItem(t('CCTV'), Icons.videocam_outlined, const CctvScreen())];
     case 'reception':
-      return [NavItem(t('Queue'), Icons.format_list_numbered, const ReceptionHome()), NavItem(t('Live flow'), Icons.timeline, const LiveFlowScreen()), NavItem(t('Billing'), Icons.receipt_long_outlined, const BillingScreen()), NavItem(t('Roster'), Icons.calendar_month_outlined, const MyWorkScreen()), NavItem(t('CCTV'), Icons.videocam_outlined, const CctvScreen())];
+      return [NavItem(t('Queue'), Icons.format_list_numbered, const ReceptionHome()), NavItem(t('Live flow'), Icons.timeline, const LiveFlowScreen()), NavItem(t('Billing'), Icons.receipt_long_outlined, const BillingScreen()), NavItem(t('Roster'), Icons.calendar_month_outlined, const MyWorkScreen()), NavItem(t('My pay'), Icons.account_balance_wallet_outlined, const MyPayScreen()), NavItem(t('CCTV'), Icons.videocam_outlined, const CctvScreen())];
     case 'nurse':
-      return [NavItem(t('Triage'), Icons.monitor_heart_outlined, const NurseHome()), NavItem(t('Devices'), Icons.sensors, const DevicesScreen()), NavItem(t('My Work'), Icons.checklist, const MyWorkScreen())];
+      return [NavItem(t('Triage'), Icons.monitor_heart_outlined, const NurseHome()), NavItem(t('Devices'), Icons.sensors, const DevicesScreen()), NavItem(t('My Work'), Icons.checklist, const MyWorkScreen()), NavItem(t('My pay'), Icons.account_balance_wallet_outlined, const MyPayScreen())];
     case 'doctor':
-      return [NavItem(t('Consult'), Icons.medical_services_outlined, const DoctorHome()), NavItem(t('Patients'), Icons.search, const PatientSearchScreen()), NavItem(t('Lab Results'), Icons.biotech_outlined, const LabScreen(readOnly: true)), NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen())];
+      return [NavItem(t('Consult'), Icons.medical_services_outlined, const DoctorHome()), NavItem(t('Patients'), Icons.search, const PatientSearchScreen()), NavItem(t('Lab Results'), Icons.biotech_outlined, const LabScreen(readOnly: true)), NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen()), NavItem(t('My pay'), Icons.account_balance_wallet_outlined, const MyPayScreen())];
     case 'pharmacy':
-      return [NavItem(t('Orders'), Icons.medication_outlined, const PharmacyScreen()), NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen())];
+      return [NavItem(t('Orders'), Icons.medication_outlined, const PharmacyScreen()), NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen()), NavItem(t('My pay'), Icons.account_balance_wallet_outlined, const MyPayScreen())];
     case 'lab':
-      return [NavItem(t('Lab'), Icons.biotech_outlined, const LabScreen()), NavItem(t('Devices'), Icons.sensors, const DevicesScreen()), NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen())];
+      return [NavItem(t('Lab'), Icons.biotech_outlined, const LabScreen()), NavItem(t('Devices'), Icons.sensors, const DevicesScreen()), NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen()), NavItem(t('My pay'), Icons.account_balance_wallet_outlined, const MyPayScreen())];
     case 'patient':
       return [NavItem(t('Home'), Icons.home_outlined, const PatientHome()), NavItem(t('Book'), Icons.event_available_outlined, const BookScreen()), NavItem(t('Health Locker'), Icons.folder_special_outlined, const HealthLocker()), NavItem(t('Bills'), Icons.receipt_long_outlined, const PatientBills())];
     default:
-      return [NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen())];
+      return [NavItem(t('My Work'), Icons.person_outline, const MyWorkScreen()), NavItem(t('My pay'), Icons.account_balance_wallet_outlined, const MyPayScreen())];
   }
 }
 

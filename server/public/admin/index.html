@@ -67,6 +67,42 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
 .chip{border:1px solid var(--blue-100);background:var(--white);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700}
 .chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
 
+
+/* ---------- charts (colourful, no library) ---------- */
+.donut-wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.donut{position:relative;border-radius:50%;flex:none;display:grid;place-items:center}
+.donut::after{content:'';position:absolute;inset:16%;background:var(--white);border-radius:50%}
+.donut .hole{position:relative;z-index:1;text-align:center;line-height:1.15}
+.donut .hole b{display:block;font-size:17px;letter-spacing:-.02em}
+.donut .hole span{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:800}
+.legend{display:flex;flex-direction:column;gap:7px;min-width:170px;flex:1}
+.legend .row{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.legend .dot{width:10px;height:10px;border-radius:3px;flex:none}
+.legend .nm{flex:1;color:var(--ink)}
+.legend .vl{font-weight:800;color:var(--muted)}
+.trend{display:flex;align-items:flex-end;gap:14px;height:150px;padding-top:8px}
+.trend .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.trend .bar{width:100%;max-width:38px;border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,#4F8BFF,#1463F3);position:relative;min-height:3px;transition:height .4s}
+.trend .bar.alt{background:linear-gradient(180deg,#5FE3C8,#12A88F)}
+.trend .lbl{font-size:10.5px;color:var(--muted);font-weight:800}
+.trend .amt{font-size:10.5px;font-weight:800;color:var(--ink)}
+.chart-legend-inline{display:flex;gap:14px;font-size:11.5px;color:var(--muted);font-weight:700;margin-top:6px}
+.chart-legend-inline i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.att-grid{overflow:auto;max-height:430px}
+.att-grid table{min-width:900px}
+.att-grid td.day{padding:2px;text-align:center}
+.att-cell{width:22px;height:22px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:0}
+.att-cell.p{background:#22C1A4;border-color:#12A88F}
+.att-cell.l{background:#F5A524;border-color:#DE8F0B}
+.att-cell.a{background:#FEE4E2;border-color:#F9B4AE}
+.att-cell.h{background:#E8EEFB;border-color:#CFDCF5}
+.att-cell:hover{outline:2px solid #1463F3;outline-offset:1px}
+.auto-card{border-color:#BFD7FF;background:linear-gradient(180deg,#F5F9FF,#fff)}
+.auto-pill{display:inline-flex;align-items:center;gap:6px;background:#E7F7F1;color:#0B7A5E;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800}
+.auto-pill.off{background:#FEF0F0;color:#B42318}
+.switch{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.switch input{width:16px;height:16px}
+
 /* ---------- cards ---------- */
 .grid{display:grid;gap:14px}
 .kpis{grid-template-columns:repeat(auto-fit,minmax(168px,1fr))}
@@ -89,6 +125,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
 /* tables */
 .table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px}
 table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:620px}
+.two table{min-width:0}
+.card .table-wrap table.compact{min-width:0}
 th{position:sticky;top:0;background:#F7FAFF;text-align:left;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:10px 12px;border-bottom:1px solid #F1F5FD;vertical-align:middle}
 tr:last-child td{border-bottom:0}
@@ -183,6 +221,7 @@ tbody tr:hover{background:#FAFCFF}
     <button class="nav-btn" data-tab="queue"><span class="ic">#</span> Queue</button>
     <button class="nav-btn" data-tab="money"><span class="ic">₹</span> Money</button>
     <button class="nav-btn" data-tab="staff"><span class="ic">★</span> Staff &amp; HR</button>
+    <button class="nav-btn" data-tab="payroll"><span class="ic">₹</span> Payroll</button>
     <button class="nav-btn" data-tab="devices"><span class="ic">◉</span> Devices</button>
     <button class="nav-btn" data-tab="cctv"><span class="ic">▣</span> CCTV</button>
     <button class="nav-btn" data-tab="audit"><span class="ic">◎</span> Audit trail</button>
@@ -313,6 +352,15 @@ tbody tr:hover{background:#FAFCFF}
           <div class="table-wrap"><table><thead><tr><th>Name</th><th>Dates</th><th>Status</th><th></th></tr></thead><tbody id="leaveRows"></tbody></table></div>
         </div>
       </div>
+    </section>
+
+    <!-- PAYROLL -->
+    <section id="tab-payroll" class="hide">
+      <div class="topbar" style="margin-bottom:10px">
+        <div class="tabs" id="pyTabs" style="margin:0"></div>
+        <div class="who"><button class="btn ghost sm" id="pyPrev">&lsaquo;</button><b id="pyMonthLbl" style="min-width:84px;text-align:center"></b><button class="btn ghost sm" id="pyNext">&rsaquo;</button></div>
+      </div>
+      <div id="pyBody"></div>
     </section>
 
     <!-- DEVICES -->
@@ -482,6 +530,7 @@ tbody tr:hover{background:#FAFCFF}
     queue:['Queue','Who is waiting and who is with the doctor'],
     money:['Money','Collections, claims and payouts'],
     staff:['Staff & HR','Team, payroll and leave'],
+    payroll:['Payroll','Salaries, PF, ESI, tax, loans and payslips'],
     devices:['Devices','Clinic hardware connected to the software'],
     cctv:['CCTV','Cameras, footfall and privacy audit'],
     audit:['Audit trail','Every sensitive action, in order'],
@@ -500,8 +549,337 @@ tbody tr:hover{background:#FAFCFF}
     $('tab-'+name).classList.remove('hide');
     $('tabTitle').textContent = titles[name][0];
     $('tabSub').textContent = titles[name][1];
-    var loaders = { overview:loadOverview, flow:loadFlow, queue:loadQueue, money:loadMoney, staff:loadStaff, devices:loadDevices, cctv:loadCctv, audit:loadAudit, settings:loadSettings };
+    var loaders = { overview:loadOverview, flow:loadFlow, queue:loadQueue, money:loadMoney, staff:loadStaff, payroll:loadPayroll, devices:loadDevices, cctv:loadCctv, audit:loadAudit, settings:loadSettings };
     (loaders[name]||function(){})(force);
+  }
+
+
+  /* ---------------- payroll ---------------- */
+  var py = { tab:'overview', month:(new Date()).toISOString().slice(0,7) };
+  var PY_TABS = [['overview','Overview'],['run','Payroll run'],['structure','Salary structure'],['advances','Advances & bonus'],['leave','Leave & holidays'],['attendance','Attendance'],['docs','Documents'],['policy','Policy']];
+  var MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function monthName(m){ var p=m.split('-'); return MN[+p[1]-1]+' '+p[0]; }
+  function pyShift(d){ var p=py.month.split('-').map(Number); var n=new Date(p[0],p[1]-1+d,1); py.month=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0'); loadPayroll(); }
+  function dl(path){ fetch(API+path,{headers:{Authorization:'Bearer '+token}}).then(function(r){ if(!r.ok) throw new Error('Download failed'); var cd=r.headers.get('content-disposition')||''; var m=/filename="([^"]+)"/.exec(cd); return r.blob().then(function(b){ var a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=m?m[1]:'export.csv'; document.body.appendChild(a); a.click(); a.remove(); }); }).catch(function(e){ toast(e.message); }); }
+  function openSlip(id){ fetch(API+'/api/hr/payslips/'+id+'/print',{headers:{Authorization:'Bearer '+token}}).then(function(r){return r.text();}).then(function(h){ var w=window.open('','_blank'); w.document.write(h); w.document.close(); }); }
+  function tbl(heads, rows){
+    var w=el('div','table-wrap'), t=el('table'), th=el('thead'), tr=el('tr');
+    heads.forEach(function(h){ tr.appendChild(el('th',null,h)); }); th.appendChild(tr); t.appendChild(th);
+    var tb=el('tbody'); if(!rows.length){ var r=el('tr'); var td=el('td','empty','Nothing here yet.'); td.colSpan=heads.length; r.appendChild(td); tb.appendChild(r); }
+    rows.forEach(function(r){ tb.appendChild(r); }); t.appendChild(tb); w.appendChild(t); return w;
+  }
+  function trow(cells){ var tr=el('tr'); cells.forEach(function(c){ var td=el('td'); if(c&&c.nodeType) td.appendChild(c); else td.textContent=(c==null?'—':c); tr.appendChild(td); }); return tr; }
+  function btn(txt, cls, fn){ var b=el('button','btn '+(cls||'ghost')+' sm',txt); b.addEventListener('click',fn); return b; }
+  function card(title){ var c=el('div','card section'); if(title) c.appendChild(el('h3',null,title)); return c; }
+  function act(p, ok){ return api(p.url,{method:p.method||'POST',body:p.body}).then(function(r){ toast(ok); loadPayroll(); return r; }).catch(function(e){ toast(e.message); }); }
+  function field(label, input){ var d=el('div'); d.appendChild(el('label',null,label)); d.appendChild(input); return d; }
+  function inp(val, ph){ var i=el('input'); i.value=val==null?'':val; if(ph) i.placeholder=ph; return i; }
+  function sel(opts, val){ var s=el('select'); opts.forEach(function(o){ var op=el('option',null,o[1]); op.value=o[0]; if(o[0]===val) op.selected=true; s.appendChild(op); }); return s; }
+  function staffOptions(){ return api('/api/staff').then(function(l){ return l.filter(function(x){return x.active!==0;}).map(function(x){ return [String(x.id), x.name+' ('+x.role+')']; }); }); }
+
+  function loadPayroll(){
+    // Open on the month that is actually waiting for work (last month's automatic draft).
+    if (!py.inited){ py.inited = true; api('/api/hr/automation').then(function(st){ if (st.due_run && st.due_run.status==='draft' && py.month !== st.due_month){ py.month = st.due_month; loadPayroll(); } }).catch(function(){}); }
+    $('pyMonthLbl').textContent = monthName(py.month);
+    var tabs=$('pyTabs'); tabs.innerHTML='';
+    PY_TABS.forEach(function(t){ var b=el('button','chip'+(py.tab===t[0]?' on':''),t[1]); b.addEventListener('click',function(){ py.tab=t[0]; loadPayroll(); }); tabs.appendChild(b); });
+    var body=$('pyBody'); body.innerHTML='<div class="empty">Loading…</div>';
+    ({overview:pyOverview, run:pyRun, structure:pyStructure, advances:pyAdvances, leave:pyLeave, attendance:pyAttendance, docs:pyDocs, policy:pyPolicy}[py.tab])(body);
+  }
+  $('pyPrev').addEventListener('click',function(){ pyShift(-1); });
+  $('pyNext').addEventListener('click',function(){ pyShift(1); });
+
+
+  /* ---------------- colourful charts ---------------- */
+  var CHART_COLOURS = ['#1463F3','#22C1A4','#F5A524','#EF5DA8','#7C5CFC','#38BDF8','#F97316','#0EA5E9'];
+  function donut(items, size, centre, sub){
+    var list = items.filter(function(i){ return Number(i.value) > 0; });
+    var total = list.reduce(function(s,i){ return s + Number(i.value); }, 0);
+    var d = el('div','donut'); d.style.width = d.style.height = (size||128)+'px';
+    if (!total) { d.style.background = '#EEF3FB'; }
+    else {
+      var acc = 0, stops = [];
+      list.forEach(function(i,n){ var pct = Number(i.value)/total*100; var col = i.color || CHART_COLOURS[n % CHART_COLOURS.length];
+        stops.push(col+' '+acc.toFixed(2)+'% '+(acc+pct).toFixed(2)+'%'); acc += pct; });
+      d.style.background = 'conic-gradient('+stops.join(',')+')';
+    }
+    var hole = el('div','hole'); hole.appendChild(el('b',null, centre==null ? money(total) : centre)); if (sub) hole.appendChild(el('span',null,sub));
+    d.appendChild(hole); return d;
+  }
+  function legend(items, fmt){
+    var list = items.filter(function(i){ return Number(i.value) > 0; });
+    var total = list.reduce(function(s,i){ return s + Number(i.value); }, 0) || 1;
+    var w = el('div','legend');
+    list.forEach(function(i,n){
+      var row = el('div','row'); var dot = el('div','dot'); dot.style.background = i.color || CHART_COLOURS[n % CHART_COLOURS.length];
+      row.appendChild(dot); row.appendChild(el('div','nm',i.label));
+      row.appendChild(el('div','vl',(fmt||money)(i.value) + '  ' + Math.round(Number(i.value)/total*100) + '%'));
+      w.appendChild(row);
+    });
+    if (!list.length) w.appendChild(el('div','muted small','No data yet.'));
+    return w;
+  }
+  function donutCard(title, items, sub, fmt){
+    var c = card(title); var wrap = el('div','donut-wrap');
+    wrap.appendChild(donut(items, 132, null, sub)); wrap.appendChild(legend(items, fmt)); c.appendChild(wrap); return c;
+  }
+  function trendCard(title, history){
+    var c = card(title); if (!history || !history.length) { c.appendChild(el('div','muted small','No payroll history yet.')); return c; }
+    var max = Math.max.apply(null, history.map(function(h){ return Math.max(h.total_gross, h.total_net); })) || 1;
+    var t = el('div','trend');
+    history.forEach(function(h){
+      var col = el('div','col'); var amt = el('div','amt', money(Math.round(h.total_net/1000))+'k');
+      var bar = el('div','bar'); bar.style.height = Math.max(3, Math.round(h.total_net/max*100)) + '%'; bar.title = monthName(h.month)+' net '+money(h.total_net);
+      var bar2 = el('div','bar alt'); bar2.style.height = Math.max(3, Math.round(h.total_gross/max*100)) + '%'; bar2.title = monthName(h.month)+' gross '+money(h.total_gross);
+      col.appendChild(amt); var stack = el('div'); stack.style.cssText='display:flex;gap:4px;align-items:flex-end;height:100%;width:100%;justify-content:center';
+      stack.appendChild(bar2); stack.appendChild(bar); col.appendChild(stack); col.appendChild(el('div','lbl', MN[+h.month.split('-')[1]-1]));
+      t.appendChild(col);
+    });
+    c.appendChild(t);
+    var lg = el('div','chart-legend-inline'); lg.innerHTML = '<span><i style="background:#5FE3C8"></i>Gross</span><span><i style="background:#1463F3"></i>Net paid</span>';
+    c.appendChild(lg); return c;
+  }
+
+  /* ---------------- automatic payroll ---------------- */
+  function automationCard(st){
+    var c = el('div','card section auto-card');
+    var head = el('div'); head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap';
+    head.appendChild(el('h3',null,'Automatic salary engine'));
+    var pill = el('span','auto-pill'+(st.policy.auto_enabled?'':' off'), st.policy.auto_enabled ? 'ON • runs itself' : 'OFF • manual only');
+    head.appendChild(pill); c.appendChild(head);
+    var pol = st.policy;
+    c.appendChild(el('div','muted small','Attendance from the biometric machine feeds straight in. On day '+pol.auto_run_day+' the engine builds '+monthName(st.due_month)+"'s payroll by itself"+(pol.auto_approve?', approves it':', then waits for your approval')+'.'));
+    var row = el('div','form-row'); row.style.marginTop='10px';
+    var mk = function(label, checked, onchange){ var w = el('label','switch'); var i = el('input'); i.type='checkbox'; i.checked=!!checked; i.addEventListener('change',onchange); w.appendChild(i); w.appendChild(el('span',null,label)); return w; };
+    var dayInp = inp(pol.auto_run_day); dayInp.type='number'; dayInp.min=1; dayInp.max=28; dayInp.style.width='70px';
+    var save = function(patch){ api('/api/hr/automation',{method:'POST',body:patch}).then(function(){ toast('Automation updated'); loadPayroll(); }).catch(function(e){ toast(e.message); }); };
+    row.appendChild(mk('Build monthly payroll automatically', pol.auto_enabled, function(ev){ save({auto_enabled: ev.target.checked}); }));
+    row.appendChild(field('Day of month', dayInp));
+    row.appendChild(mk('Approve without me', pol.auto_approve, function(ev){ save({auto_approve: ev.target.checked}); }));
+    row.appendChild(mk('Message staff on pay day', pol.auto_notify, function(ev){ save({auto_notify: ev.target.checked}); }));
+    row.appendChild(mk('Add earned leave every month', pol.auto_leave_accrual, function(ev){ save({auto_leave_accrual: ev.target.checked}); }));
+    row.appendChild(btn('Save day','ghost',function(){ save({auto_run_day: Number(dayInp.value)||1}); }));
+    row.appendChild(btn('Run '+monthName(st.due_month)+' now','',function(){ act({url:'/api/hr/automation',body:{run_now:true}},'Engine ran'); }));
+    c.appendChild(row);
+    var facts = el('div','chart-legend-inline');
+    facts.innerHTML = '<span><i style="background:#22C1A4"></i>Biometric punches: '+(st.biometric.c||0)+(st.biometric.last?' • last '+st.biometric.last:'')+'</span>'
+      + '<span><i style="background:#1463F3"></i>Next automatic run: '+st.next_run_on+'</span>'
+      + (st.due_run ? '<span><i style="background:#F5A524"></i>'+monthName(st.due_month)+' payroll is '+st.due_run.status+'</span>' : '');
+    c.appendChild(facts);
+    return c;
+  }
+
+  function pyOverview(body){
+    api('/api/hr/dashboard?month='+py.month).then(function(d){
+      body.innerHTML=''; var t=d.totals;
+      var k=el('div','grid kpis section');
+      k.appendChild(kpi('Net salary', money(t.net), monthName(py.month)));
+      k.appendChild(kpi('Gross', money(t.gross), 'before deductions'));
+      k.appendChild(kpi('Employer cost', money(t.employer), 'PF + ESI on top'));
+      k.appendChild(kpi('Staff', d.headcount, d.present_today+' in today, '+d.on_leave_today+' on leave'));
+      k.appendChild(kpi('Loans out', money(d.loans_outstanding), 'to recover from salary'));
+      body.appendChild(k);
+      if (d.automation) body.appendChild(automationCard(d.automation));
+      if (d.pending.leaves||d.pending.regularizations){ var w=el('div','card section'); w.style.borderColor='#F5D9A0'; w.style.background='#FFFBF0'; w.textContent='Waiting for your decision: '+d.pending.leaves+' leave request(s), '+d.pending.regularizations+' attendance correction(s). Open "Leave & holidays".'; body.appendChild(w); }
+      if (d.charts){
+        var ch = el('div','two section');
+        ch.appendChild(donutCard('Where the salary goes', d.charts.earnings, 'gross', null));
+        ch.appendChild(donutCard('Deductions this month', d.charts.deductions, 'deducted', null));
+        body.appendChild(ch);
+        var ch2 = el('div','two section');
+        ch2.appendChild(trendCard('Salary trend', d.history));
+        ch2.appendChild(donutCard('Attendance mix', [
+          {label:'Present', value:d.charts.attendance.present, color:'#22C1A4'},
+          {label:'Paid leave', value:d.charts.attendance.paid_leave, color:'#F5A524'},
+          {label:'Absent', value:d.charts.attendance.absent, color:'#EF5DA8'},
+          {label:'Week off / holiday', value:d.charts.attendance.weekoff, color:'#7C5CFC'}
+        ], 'days', function(v){ return Math.round(v)+' d'; }));
+        body.appendChild(ch2);
+      }
+      var two=el('div','two section');
+      var c1=card('Statutory deductions this month');
+      c1.appendChild(tbl(['Item','Amount'],[trow(['Provident fund (employee + employer)',money(t.pf)]),trow(['ESI (employee + employer)',money(t.esi)]),trow(['Professional tax',money(t.pt)]),trow(['Income tax (TDS)',money(t.tds)]),trow(['Loan recovery',money(t.loans)]),trow(['Overtime paid',money(t.ot)]),trow(['Doctor revenue share',money(t.share)])]));
+      var c2=card('Compliance calendar');
+      c2.appendChild(tbl(['What','Due by','Amount'], d.compliance.map(function(x){ return trow([x.label,x.due,money(x.amount)]); })));
+      two.appendChild(c1); two.appendChild(c2); body.appendChild(two);
+      var roles=Object.keys(d.by_role); var total=roles.reduce(function(s,r){return s+d.by_role[r];},0)||1;
+      var c3=card('Salary cost by role'); var bars=el('div'); roles.forEach(function(r){ var row=el('div'); row.style.cssText='display:flex;align-items:center;gap:10px;margin:7px 0'; var l=el('div','small',r); l.style.width='90px'; var bar=el('div'); bar.style.cssText='flex:1;height:10px;background:#EAF1FF;border-radius:8px;overflow:hidden'; var f=el('div'); f.style.cssText='height:100%;background:linear-gradient(90deg,#1463F3,#4F8BFF);width:'+Math.round(d.by_role[r]/total*100)+'%'; bar.appendChild(f); var v=el('div','small',money(d.by_role[r])); v.style.cssText='width:90px;text-align:right;font-weight:800'; row.appendChild(l); row.appendChild(bar); row.appendChild(v); bars.appendChild(row); }); c3.appendChild(bars); body.appendChild(c3);
+      if(d.licence_alerts.length){ var c4=card('Licences needing renewal'); c4.appendChild(tbl(['Name','Document','Expires'], d.licence_alerts.map(function(a){ return trow([a.name,a.title,a.expiry]); }))); body.appendChild(c4); }
+    }).catch(function(e){ body.innerHTML='<div class="empty">'+e.message+'</div>'; });
+  }
+
+  function pyRun(body){
+    api('/api/hr/payroll/preview?month='+py.month).then(function(d){
+      body.innerHTML=''; var t=d.totals, st=d.status;
+      var head=card(monthName(py.month)+' payroll'); var pill=statusPill(st==='preview'?'new':st); pill.style.marginLeft='8px'; head.firstChild.appendChild(pill);
+      head.appendChild(el('div','muted small', d.rows.length+' staff • Net '+money(t.net)+' • Gross '+money(t.gross)+' • Employer cost '+money(t.employer)));
+      var bar=el('div','row-actions'); bar.style.marginTop='12px';
+      if(st==='preview'||st==='draft') bar.appendChild(btn(st==='draft'?'Recalculate':'Create payroll','',function(){ act({url:'/api/hr/payroll/run',body:{month:py.month}},'Payroll saved as draft'); }));
+      if(st==='draft') bar.appendChild(btn('Approve','ok',function(){ act({url:'/api/hr/payroll/'+d.run_id+'/approve'},'Approved. Loan balances updated.'); }));
+      if(st==='approved') bar.appendChild(btn('Mark as paid','ok',function(){ act({url:'/api/hr/payroll/'+d.run_id+'/pay'},'Marked paid. Staff notified.'); }));
+      if((st==='draft'||st==='approved')&&d.run_id) bar.appendChild(btn('Reopen','ghost',function(){ act({url:'/api/hr/payroll/'+d.run_id+'/reopen'},'Reopened as draft'); }));
+      if(d.run_id){ [['bank','Bank file'],['register','Salary register'],['pf','PF sheet'],['esi','ESI sheet'],['tally','Tally voucher']].forEach(function(x){ bar.appendChild(btn(x[1],'ghost',function(){ dl('/api/hr/payroll/'+d.run_id+'/export/'+x[0]); })); }); }
+      head.appendChild(bar); body.appendChild(head);
+      if(d.rows.some(function(r){return r.attendance.warning;})){ var w=el('div','card section','Some staff have no attendance this month. They are paid in full until punches sync. Check before approving.'); w.style.cssText='border-color:#F5D9A0;background:#FFFBF0'; body.appendChild(w); }
+      var c=card('Payslips');
+      c.appendChild(tbl(['Name','Days','Gross','PF','ESI','PT','TDS','Loan','Net',''], d.rows.map(function(r){
+        var tr=trow([r.name+' ('+r.role+')', r.attendance.payable_days+'/'+r.attendance.days_in_month, money(r.gross), money(r.deductions.pf), money(r.deductions.esi), money(r.deductions.professional_tax), money(r.deductions.tds), money(r.deductions.loan_emi), money(r.net), '']);
+        var td=tr.lastChild; td.appendChild(btn('Payslip','ghost',function(){ showSlip(r); }));
+        if(st==='draft') td.appendChild(btn('Fix gross','ghost',function(){ fixGross(d, r); }));
+        return tr;
+      })));
+      body.appendChild(c);
+    }).catch(function(e){ body.innerHTML='<div class="empty">'+e.message+'</div>'; });
+  }
+
+  function fixGross(d, r){
+    var m = el('div'); m.style.cssText='position:fixed;inset:0;background:rgba(11,27,58,.45);display:grid;place-items:center;z-index:60;padding:16px';
+    var c = el('div','card'); c.style.cssText='max-width:400px;width:100%';
+    c.appendChild(el('h3',null,'Fix gross for '+r.name));
+    c.appendChild(el('div','muted small','Automatic gross for '+monthName(r.month)+' is '+money(r.gross)+'. Type the amount you want to pay instead, or 0 to go back to automatic.'));
+    var g = inp(r.override ? r.override.amount : Math.round(r.gross)); g.type='number'; g.style.marginTop='10px';
+    var why = inp(r.override ? r.override.reason : '', 'Reason (shown on the payslip)'); why.style.marginTop='8px';
+    c.appendChild(field('Gross ₹', g)); c.appendChild(field('Reason', why));
+    var acts = el('div','row-actions'); acts.style.marginTop='12px';
+    acts.appendChild(btn('Save','ok',function(){ api('/api/hr/payroll/'+d.run_id+'/override',{method:'POST',body:{user_id:r.user_id,gross:Number(g.value)||0,reason:why.value}}).then(function(){ m.remove(); toast('Gross updated'); loadPayroll(); }).catch(function(e){ toast(e.message); }); }));
+    acts.appendChild(btn('Close','ghost',function(){ m.remove(); }));
+    c.appendChild(acts); m.appendChild(c);
+    m.addEventListener('click',function(ev){ if(ev.target===m) m.remove(); }); document.body.appendChild(m);
+  }
+
+  function showSlip(r){
+    var m=el('div'); m.style.cssText='position:fixed;inset:0;background:rgba(11,27,58,.45);display:grid;place-items:center;z-index:50;padding:16px';
+    var c=el('div','card'); c.style.cssText='max-width:560px;width:100%;max-height:90vh;overflow:auto';
+    c.appendChild(el('h3',null,r.name+' • '+monthName(r.month)));
+    var net=el('div'); net.style.cssText='background:linear-gradient(135deg,#0B3FA8,#1463F3);color:#fff;border-radius:14px;padding:16px;margin-bottom:12px'; net.innerHTML='<div class="small" style="opacity:.75">NET PAY</div><div style="font-size:30px;font-weight:900">'+money(r.net)+'</div><div class="small" style="opacity:.8">'+r.net_in_words+'</div>'; c.appendChild(net);
+    var e=r.earnings, d=r.deductions, rows=[];
+    [['Basic',e.basic],['House rent allowance',e.hra],['Conveyance',e.conveyance],['Medical allowance',e.medical],['Special allowance',e.special],['Overtime',e.overtime],['Revenue share',e.revenue_share]].forEach(function(x){ if(x[1]) rows.push(trow([x[0],money(x[1])])); });
+    (e.adjustments||[]).forEach(function(x){ rows.push(trow([x.label,money(x.amount)])); }); rows.push(trow(['Gross earnings',money(r.gross)]));
+    c.appendChild(tbl(['Earnings','Amount'],rows));
+    var dr=[]; [['Provident fund',d.pf],['ESI',d.esi],['Professional tax',d.professional_tax],['Income tax (TDS)',d.tds],['Loan / advance recovery',d.loan_emi]].forEach(function(x){ if(x[1]) dr.push(trow([x[0],money(x[1])])); }); (d.other||[]).forEach(function(x){ dr.push(trow([x.label,money(x.amount)])); }); dr.push(trow(['Total deductions',money(r.total_deductions)]));
+    var dd=el('div'); dd.style.marginTop='12px'; dd.appendChild(tbl(['Deductions','Amount'],dr)); c.appendChild(dd);
+    if(r.override){ var ov=el('div','muted small'); ov.style.cssText='background:#FFF7E6;border:1px solid #F5D9A0;border-radius:10px;padding:8px 10px;margin-top:10px'; ov.textContent='Gross fixed by admin at '+money(r.override.amount)+' (automatic was '+money(r.override.auto_gross)+'). '+r.override.reason; c.appendChild(ov); }
+    var a=r.attendance; c.appendChild(el('p','muted small','Present '+a.present+' • Paid leave '+a.paid_leave+' • Absent '+a.absent+' • Late marks '+a.late_marks+' • Overtime '+a.overtime_min+' min • Payable days '+a.payable_days+'/'+a.days_in_month));
+    var row=el('div','row-actions'); row.style.marginTop='10px'; row.appendChild(btn('Close','ghost',function(){ m.remove(); })); c.appendChild(row);
+    m.appendChild(c); m.addEventListener('click',function(ev){ if(ev.target===m) m.remove(); }); document.body.appendChild(m);
+  }
+
+
+  /* ---------------- manual attendance ---------------- */
+  function pyAttendance(body){
+    api('/api/hr/attendance?month='+py.month).then(function(d){
+      body.innerHTML='';
+      var c = card('Attendance for '+monthName(d.month));
+      c.appendChild(el('div','muted small','Green = present, amber = late punch, pink = absent, blue = holiday. Click any day to fix the punch-in and punch-out, or to mark the person absent. Manual entries feed the salary exactly like biometric ones.'));
+      var legendRow = el('div','chart-legend-inline');
+      legendRow.innerHTML = '<span><i style="background:#22C1A4"></i>Present</span><span><i style="background:#F5A524"></i>Late</span><span><i style="background:#FEE4E2;border:1px solid #F9B4AE"></i>Absent</span><span><i style="background:#E8EEFB;border:1px solid #CFDCF5"></i>Holiday</span>';
+      c.appendChild(legendRow);
+      var holSet = {}; d.holidays.forEach(function(h){ holSet[h.date]=h.name; });
+      var wrap = el('div','att-grid'); var t = el('table');
+      var thead = el('thead'); var hr = el('tr'); hr.appendChild(el('th',null,'Staff'));
+      for (var day=1; day<=d.days; day++) hr.appendChild(el('th',null,String(day)));
+      hr.appendChild(el('th',null,'Present'));
+      thead.appendChild(hr); t.appendChild(thead);
+      var tb = el('tbody');
+      d.staff.forEach(function(person){
+        var tr = el('tr'); tr.appendChild(el('td',null,person.name+' ('+person.role+')'));
+        var present = 0;
+        for (var day=1; day<=d.days; day++){
+          var date = d.month+'-'+String(day).padStart(2,'0');
+          var cell = person.days[date]; var td = el('td','day');
+          var b = el('div','att-cell');
+          var cls = '';
+          if (cell) { cls = (cell.late_min>15 ? 'l' : 'p'); present++; }
+          else if (holSet[date]) cls = 'h';
+          b.className = 'att-cell '+cls;
+          b.title = date + ' • ' + (cell ? ((cell.check_in||'--')+' to '+(cell.check_out||'--'))+' • '+cell.source : (holSet[date] ? 'Holiday: '+holSet[date] : 'No punch'));
+          (function(person, date, cell){
+            b.addEventListener('click', function(){ editDay(person, date, cell); });
+          })(person, date, cell);
+          td.appendChild(b); tr.appendChild(td);
+        }
+        tr.appendChild(el('td',null,String(present)));
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb); wrap.appendChild(t); c.appendChild(wrap); body.appendChild(c);
+    }).catch(function(e){ body.innerHTML='<div class="empty">'+e.message+'</div>'; });
+  }
+  function editDay(person, date, cell){
+    var m = el('div'); m.style.cssText='position:fixed;inset:0;background:rgba(11,27,58,.45);display:grid;place-items:center;z-index:60;padding:16px';
+    var c = el('div','card'); c.style.cssText='max-width:420px;width:100%';
+    c.appendChild(el('h3',null,person.name+' • '+date));
+    c.appendChild(el('div','muted small', cell ? ('Recorded: '+(cell.check_in||'--')+' to '+(cell.check_out||'--')+' ('+cell.source+')') : 'No punch on this day.'));
+    var row = el('div','form-row'); row.style.marginTop='10px';
+    var ci = inp(cell ? cell.check_in : '10:00'); ci.type='time'; var co = inp(cell ? cell.check_out : '19:00'); co.type='time';
+    row.appendChild(field('Punch in', ci)); row.appendChild(field('Punch out', co)); c.appendChild(row);
+    var acts = el('div','row-actions'); acts.style.marginTop='12px';
+    var done = function(patch, msg){ api('/api/hr/attendance',{method:'POST',body:patch}).then(function(){ m.remove(); toast(msg); loadPayroll(); }).catch(function(e){ toast(e.message); }); };
+    acts.appendChild(btn('Save punch','ok',function(){ done({user_id:person.user_id,date:date,check_in:ci.value,check_out:co.value},'Attendance saved'); }));
+    acts.appendChild(btn('Mark absent','ghost',function(){ done({user_id:person.user_id,date:date,clear:true},'Marked absent'); }));
+    acts.appendChild(btn('Close','ghost',function(){ m.remove(); }));
+    c.appendChild(acts); m.appendChild(c);
+    m.addEventListener('click',function(ev){ if(ev.target===m) m.remove(); }); document.body.appendChild(m);
+  }
+
+  function pyStructure(body){
+    api('/api/hr/structure').then(function(l){
+      body.innerHTML=''; var c=card('Salary structure'); c.appendChild(el('div','muted small','Enter the monthly gross. Basic, HRA and allowances are split automatically. Edit PF, ESI and bank details on the row.'));
+      c.appendChild(tbl(['Name','Role','Gross ₹','PF','ESI','PT','TDS','Bank account','IFSC','PAN','UAN',''], l.map(function(s){
+        var g=inp(Math.round(s.gross)); g.style.width='90px'; var ck=function(v){ var i=el('input'); i.type='checkbox'; i.checked=!!v; return i; };
+        var pf=ck(s.pf_applicable), esi=ck(s.esi_applicable), pt=ck(s.pt_applicable), tds=ck(s.tds_applicable);
+        var ac=inp(s.bank_account); ac.style.width='120px'; var ifsc=inp(s.bank_ifsc); ifsc.style.width='100px'; var pan=inp(s.pan); pan.style.width='100px'; var uan=inp(s.uan); uan.style.width='110px';
+        var tr=trow([s.name,s.role,g,pf,esi,pt,tds,ac,ifsc,pan,uan,'']);
+        tr.lastChild.appendChild(btn('Save','',function(){ api('/api/hr/structure/'+s.user_id,{method:'PUT',body:{gross:Number(g.value)||0,pf_applicable:pf.checked,esi_applicable:esi.checked,pt_applicable:pt.checked,tds_applicable:tds.checked,bank_account:ac.value,bank_ifsc:ifsc.value,pan:pan.value,uan:uan.value}}).then(function(){toast('Saved '+s.name);}).catch(function(e){toast(e.message);}); }));
+        return tr;
+      }))); body.appendChild(c);
+    }).catch(function(e){ body.innerHTML='<div class="empty">'+e.message+'</div>'; });
+  }
+
+  function pyAdvances(body){
+    Promise.all([api('/api/hr/advances'), api('/api/hr/adjustments?month='+py.month), staffOptions()]).then(function(r){
+      body.innerHTML=''; var adv=r[0], adj=r[1], opts=r[2];
+      var f=card('Give an advance or loan'); var row=el('div','form-row');
+      var who=sel(opts), kind=sel([['advance','Salary advance'],['loan','Loan in instalments']]), amt=inp('','5000'), emi=inp('','Monthly recovery'), why=inp('','Reason');
+      row.appendChild(field('Staff',who)); row.appendChild(field('Type',kind)); row.appendChild(field('Amount ₹',amt)); row.appendChild(field('Monthly recovery ₹',emi)); row.appendChild(field('Reason',why));
+      row.appendChild(btn('Give','',function(){ act({url:'/api/hr/advances',body:{user_id:Number(who.value),kind:kind.value,amount:Number(amt.value),emi:Number(emi.value)||undefined,reason:why.value}},'Recorded'); })); f.appendChild(row); body.appendChild(f);
+      var c=card('Advances and loans'); c.appendChild(tbl(['Name','Type','Amount','EMI','Balance','Status',''], adv.map(function(a){ var tr=trow([a.name,a.kind,money(a.amount),money(a.emi),money(a.balance),statusPill(a.status==='active'?'pending':'paid'),'']); if(a.status==='active') tr.lastChild.appendChild(btn('Close','ghost',function(){ act({url:'/api/hr/advances/'+a.id+'/close'},'Closed'); })); return tr; }))); body.appendChild(c);
+      var g=card('Bonus or deduction for '+monthName(py.month)); var row2=el('div','form-row');
+      var w2=sel(opts), k2=sel([['bonus','Bonus'],['incentive','Incentive'],['arrears','Arrears'],['reimbursement','Reimbursement'],['penalty','Penalty (deduct)'],['other_deduction','Other deduction']]), l2=inp('','Label on payslip'), a2=inp('','1000');
+      row2.appendChild(field('Staff',w2)); row2.appendChild(field('Type',k2)); row2.appendChild(field('Label',l2)); row2.appendChild(field('Amount ₹',a2)); row2.appendChild(btn('Add','',function(){ act({url:'/api/hr/adjustments',body:{user_id:Number(w2.value),month:py.month,kind:k2.value,label:l2.value,amount:Number(a2.value)}},'Added'); })); g.appendChild(row2);
+      g.appendChild(tbl(['Name','Type','Label','Amount',''], adj.map(function(x){ var tr=trow([x.name,x.kind,x.label,money(x.amount),'']); tr.lastChild.appendChild(btn('Remove','ghost',function(){ act({url:'/api/hr/adjustments/'+x.id,method:'DELETE'},'Removed'); })); return tr; }))); body.appendChild(g);
+    }).catch(function(e){ body.innerHTML='<div class="empty">'+e.message+'</div>'; });
+  }
+
+  function pyLeave(body){
+    Promise.all([api('/api/leaves'), api('/api/hr/regularizations'), api('/api/hr/holidays'), api('/api/hr/leave-balance'), staffOptions()]).then(function(r){
+      body.innerHTML=''; var leaves=r[0].filter(function(x){return x.status==='pending';}), regs=r[1].filter(function(x){return x.status==='pending';}), hol=r[2], bal=r[3], opts=r[4];
+      var c1=card('Leave requests'); c1.appendChild(tbl(['Name','Dates','Type','Reason',''], leaves.map(function(l){ var tr=trow([l.name,l.from_date+' → '+l.to_date,l.type||'casual',l.reason,'']); var w=el('div','row-actions'); w.appendChild(btn('Approve','ok',function(){ act({url:'/api/leaves/'+l.id+'/decide',body:{status:'approved'}},'Approved'); })); w.appendChild(btn('Reject','ghost',function(){ act({url:'/api/leaves/'+l.id+'/decide',body:{status:'rejected'}},'Rejected'); })); tr.lastChild.appendChild(w); return tr; }))); body.appendChild(c1);
+      var c2=card('Attendance corrections'); c2.appendChild(tbl(['Name','Date','In','Out','Reason',''], regs.map(function(g){ var tr=trow([g.name,g.date,g.check_in,g.check_out,g.reason,'']); var w=el('div','row-actions'); w.appendChild(btn('Approve','ok',function(){ act({url:'/api/hr/regularizations/'+g.id+'/decide',body:{status:'approved'}},'Approved'); })); w.appendChild(btn('Reject','ghost',function(){ act({url:'/api/hr/regularizations/'+g.id+'/decide',body:{status:'rejected'}},'Rejected'); })); tr.lastChild.appendChild(w); return tr; }))); body.appendChild(c2);
+      var c3=card('Leave balance'); c3.appendChild(tbl(['Name','Casual','Sick','Earned'], bal.map(function(b){ var m={}; b.balances.forEach(function(x){ m[x.type]=x.left; }); return trow([b.name,m.casual,m.sick,m.earned]); }))); body.appendChild(c3);
+      var c4=card('Holidays (paid)'); var row=el('div','form-row'); var hd=inp('', '2027-01-26'); hd.type='date'; var hn=inp('','Name'); row.appendChild(field('Date',hd)); row.appendChild(field('Name',hn)); row.appendChild(btn('Add holiday','',function(){ act({url:'/api/hr/holidays',body:{date:hd.value,name:hn.value}},'Added'); })); c4.appendChild(row);
+      c4.appendChild(tbl(['Date','Holiday',''], hol.map(function(h){ var tr=trow([h.date,h.name,'']); tr.lastChild.appendChild(btn('Remove','ghost',function(){ act({url:'/api/hr/holidays/'+h.id,method:'DELETE'},'Removed'); })); return tr; }))); body.appendChild(c4);
+      var c5=card('Full and final settlement'); var r5=el('div','form-row'); var w5=sel(opts), d5=inp(''); d5.type='date'; r5.appendChild(field('Staff',w5)); r5.appendChild(field('Last working day',d5));
+      r5.appendChild(btn('Calculate','',function(){ if(!d5.value) return toast('Pick the last working day'); api('/api/hr/settlement',{method:'POST',body:{user_id:Number(w5.value),last_day:d5.value}}).then(function(s){ var out=el('div','card'); out.style.marginTop='10px'; out.innerHTML='<b>'+s.name+'</b>: month salary '+money(s.month_salary)+' + leave encashment '+money(s.leave_encashment)+' + gratuity '+money(s.gratuity)+' − loan '+money(s.loan_outstanding_recovered)+' = <b>'+money(s.net)+'</b><div class="small muted">'+s.net_in_words+'</div>'; var cl=btn('Pay and close account','ok',function(){ act({url:'/api/hr/settlements/'+s.id+'/close'},'Settled. Login closed.'); }); cl.style.marginTop='8px'; out.appendChild(cl); c5.appendChild(out); }).catch(function(e){toast(e.message);}); })); c5.appendChild(r5); body.appendChild(c5);
+    }).catch(function(e){ body.innerHTML='<div class="empty">'+e.message+'</div>'; });
+  }
+
+  function pyDocs(body){
+    Promise.all([api('/api/hr/documents'), staffOptions()]).then(function(r){
+      body.innerHTML=''; var docs=r[0], opts=r[1];
+      var f=card('Add a document'); var row=el('div','form-row'); var w=sel(opts), k=sel([['licence','Licence / registration'],['certificate','Certificate'],['id','ID proof'],['contract','Contract']]), t=inp('','Title'), e=inp(''); e.type='date';
+      row.appendChild(field('Staff',w)); row.appendChild(field('Type',k)); row.appendChild(field('Title',t)); row.appendChild(field('Expiry',e)); row.appendChild(btn('Save','',function(){ act({url:'/api/hr/documents',body:{user_id:Number(w.value),kind:k.value,title:t.value,expiry:e.value||null}},'Saved'); })); f.appendChild(row); body.appendChild(f);
+      var c=card('Credential vault'); c.appendChild(tbl(['Name','Document','Expires','Alert',''], docs.map(function(d){ var tr=trow([d.name,d.title,d.expiry||'—',d.alert?statusPill(d.alert==='expired'?'offline':'pending'):'',''] ); tr.lastChild.appendChild(btn('Delete','ghost',function(){ act({url:'/api/hr/documents/'+d.id,method:'DELETE'},'Deleted'); })); return tr; }))); body.appendChild(c);
+    }).catch(function(e){ body.innerHTML='<div class="empty">'+e.message+'</div>'; });
+  }
+
+  function pyPolicy(body){
+    api('/api/hr/policy').then(function(p){
+      body.innerHTML=''; var c=card('Payroll policy'); c.appendChild(el('div','muted small','Statutory rates follow current Indian rules. Ask your CA before changing them. Press Save after editing.'));
+      var keys=[['pf_rate','PF employee %'],['employer_pf_rate','PF employer %'],['pf_wage_cap','PF wage ceiling ₹'],['esi_wage_limit','ESI gross limit ₹'],['esi_emp_rate','ESI employee %'],['esi_er_rate','ESI employer %'],['ot_multiplier','Overtime multiplier'],['late_grace_min','Late grace (min)'],['late_per_deduction_days','Late marks = 1 day cut'],['std_deduction','Standard deduction ₹'],['rebate_limit','Tax rebate limit ₹'],['cess','Cess %'],['basic_pct_of_gross','Basic % of gross'],['hra_pct_of_basic','HRA % of basic'],['gratuity_years','Gratuity after years']];
+      var row=el('div','form-row'); var ins={}; keys.forEach(function(k){ ins[k[0]]=inp(p[k[0]]); row.appendChild(field(k[1],ins[k[0]])); }); c.appendChild(row);
+      var tg=el('div','row-actions'); tg.style.margin='12px 0'; ['pf_enabled','esi_enabled','pt_enabled','tds_enabled'].forEach(function(k){ var l=el('label'); l.style.cssText='display:flex;gap:6px;align-items:center;font-weight:700'; var cb=el('input'); cb.type='checkbox'; cb.checked=!!p[k]; cb.style.width='auto'; cb.dataset.k=k; l.appendChild(cb); l.appendChild(document.createTextNode(k.replace('_enabled','').toUpperCase()+' on')); tg.appendChild(l); }); c.appendChild(tg);
+      c.appendChild(btn('Save policy','',function(){ var b={}; keys.forEach(function(k){ b[k[0]]=Number(ins[k[0]].value); }); Array.prototype.forEach.call(tg.querySelectorAll('input'),function(cb){ b[cb.dataset.k]=cb.checked; }); api('/api/hr/policy',{method:'PUT',body:b}).then(function(){toast('Policy saved');}).catch(function(e){toast(e.message);}); })); body.appendChild(c);
+    }).catch(function(e){ body.innerHTML='<div class="empty">'+e.message+'</div>'; });
   }
 
   /* ---------------- overview ---------------- */

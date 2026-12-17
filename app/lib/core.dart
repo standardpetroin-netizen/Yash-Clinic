@@ -132,6 +132,13 @@ class Api {
     } on ApiError { rethrow; } catch (e) { throw ApiError(I18n.t('Cannot reach the server. Check the internet.')); }
   }
 
+  static Future<dynamic> delete(String path) async {
+    try {
+      final r = await http.delete(Uri.parse('$base$path'), headers: _h).timeout(const Duration(seconds: 20));
+      return await _handle(r);
+    } on ApiError { rethrow; } catch (e) { throw ApiError(I18n.t('Cannot reach the server. Check the internet.')); }
+  }
+
   static Future<dynamic> put(String path, [Object? body]) async {
     try {
       final r = await http.put(Uri.parse('$base$path'), headers: _h, body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 25));
@@ -158,7 +165,23 @@ void toast(BuildContext c, String m, {bool error = false}) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))));
 }
 
-String inr(num? v) => '₹${(v ?? 0).toStringAsFixed((v ?? 0) % 1 == 0 ? 0 : 2)}';
+/// Indian digit grouping: 1,83,894 and 12,34,567.50
+String inr(num? v) {
+  final n = v ?? 0;
+  final neg = n < 0;
+  final fixed = n.abs().toStringAsFixed(n % 1 == 0 ? 0 : 2);
+  final parts = fixed.split('.');
+  var d = parts[0];
+  if (d.length > 3) {
+    final last3 = d.substring(d.length - 3);
+    var rest = d.substring(0, d.length - 3);
+    final groups = <String>[];
+    while (rest.length > 2) { groups.insert(0, rest.substring(rest.length - 2)); rest = rest.substring(0, rest.length - 2); }
+    if (rest.isNotEmpty) groups.insert(0, rest);
+    d = '${groups.join(',')},$last3';
+  }
+  return '${neg ? '-' : ''}₹$d${parts.length > 1 ? '.${parts[1]}' : ''}';
+}
 String todayStr() => DateTime.now().toIso8601String().substring(0, 10);
 
 Color statusColor(String s) {

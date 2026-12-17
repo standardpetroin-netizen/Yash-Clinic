@@ -377,6 +377,86 @@ class _DonutPainter extends CustomPainter {
 }
 
 /// Horizontal progress bar with label and value.
+
+/// A colourful multi-slice pie / donut with a legend. Used across payroll and
+/// analytics so numbers read at a glance instead of as a bare list.
+class PieSlice {
+  final String label;
+  final double value;
+  final Color color;
+  const PieSlice(this.label, this.value, this.color);
+}
+
+class Pie extends StatelessWidget {
+  final List<PieSlice> slices;
+  final double size;
+  final String? centre;
+  final String? sub;
+  final String Function(double)? format;
+  const Pie({super.key, required this.slices, this.size = 150, this.centre, this.sub, this.format});
+
+  @override
+  Widget build(BuildContext context) {
+    final live = slices.where((s) => s.value > 0).toList();
+    final total = live.fold<double>(0, (a, b) => a + b.value);
+    final fmt = format ?? (v) => v.toStringAsFixed(0);
+    return LayoutBuilder(builder: (c, box) {
+      final stacked = box.maxWidth < 360;
+      final chart = SizedBox(
+        width: size, height: size,
+        child: Stack(alignment: Alignment.center, children: [
+          CustomPaint(size: Size.square(size), painter: _PiePainter(live, total)),
+          Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(centre ?? fmt(total), style: Tx.num.copyWith(fontSize: size * .17)),
+            if (sub != null) Text(sub!.toUpperCase(), style: Tx.label.copyWith(fontSize: 9)),
+          ]),
+        ]),
+      );
+      final legend = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final s in live)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 10, height: 10, decoration: BoxDecoration(color: s.color, borderRadius: BorderRadius.circular(3))),
+              const SizedBox(width: 8),
+              ConstrainedBox(constraints: BoxConstraints(maxWidth: stacked ? box.maxWidth - 60 : 190), child: Text(s.label, style: Tx.small, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              const SizedBox(width: 10),
+              Text(fmt(s.value), style: Tx.tiny.copyWith(fontWeight: FontWeight.w800, color: T.ink)),
+              const SizedBox(width: 6),
+              Text('${total == 0 ? 0 : (s.value / total * 100).round()}%', style: Tx.tiny.copyWith(color: T.muted, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        if (live.isEmpty) Text('No data yet', style: Tx.small.copyWith(color: T.muted)),
+      ]);
+      return stacked
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Center(child: chart), const SizedBox(height: 12), legend])
+          : Row(children: [chart, const SizedBox(width: 18), Expanded(child: legend)]);
+    });
+  }
+}
+
+class _PiePainter extends CustomPainter {
+  final List<PieSlice> slices;
+  final double total;
+  _PiePainter(this.slices, this.total);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final stroke = size.width * .19;
+    final inner = rect.deflate(stroke / 2);
+    final paint = Paint()..style = PaintingStyle.stroke..strokeWidth = stroke;
+    if (total <= 0) { canvas.drawArc(inner, 0, 6.28318, false, paint..color = T.line2); return; }
+    var start = -1.5708;
+    for (final s in slices) {
+      final sweep = (s.value / total) * 6.28318;
+      canvas.drawArc(inner, start + .012, sweep - .024 > 0 ? sweep - .024 : sweep, false, paint..color = s.color);
+      start += sweep;
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _PiePainter old) => old.total != total || old.slices.length != slices.length;
+}
+
 class Meter extends StatelessWidget {
   final String label;
   final String value;
@@ -384,7 +464,7 @@ class Meter extends StatelessWidget {
   final Color color;
   const Meter({super.key, required this.label, required this.value, required this.pct, this.color = T.brand});
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(label, style: Tx.small.copyWith(color: T.ink2, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis)),
           Text(value, style: Tx.tiny.copyWith(fontWeight: FontWeight.w800, color: T.ink)),
@@ -397,7 +477,7 @@ class Meter extends StatelessWidget {
             FractionallySizedBox(widthFactor: pct.clamp(0, 1), child: Container(height: 7, decoration: BoxDecoration(gradient: LinearGradient(colors: [color.withValues(alpha: .7), color]), borderRadius: BorderRadius.circular(8)))),
           ]),
         ),
-      ]);
+      ]));
 }
 
 /// Vertical event timeline (patient history, audit trail, visit record).

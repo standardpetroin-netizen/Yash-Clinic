@@ -813,10 +813,21 @@ app.post('/api/ingest/dicom', devAuth, (req, res) => {
   db.prepare('INSERT INTO device_events(device_id,kind,payload,patient_id,linked_to) VALUES(?,?,?,?,?)').run(req.device.id, 'dicom', J(b), p.id, 'document:' + r.lastInsertRowid); res.json({ ok: true, document_id: r.lastInsertRowid });
 });
 // Biometric ADMS push (eSSL/ZKTeco): POST /iclock/cdata?SN=..&table=ATTLOG
+// Biometric punch -> attendance with real late marks and overtime, so monthly salary is actual.
+// Shift start and the overtime threshold come from the HR policy (defaults 10:00 and 9 hours).
+function hrShift() {
+  try { const r = db.prepare("SELECT value FROM settings WHERE key='hr_policy'").get(); const p = r ? JSON.parse(r.value) : {};
+    return { start: p.shift_start || '10:00', after: Number(p.ot_after_minutes || 540) }; } catch { return { start: '10:00', after: 540 }; }
+}
+const toMin = (t) => { if (!t) return null; const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
 function punch(user, ts, source) {
   const date = ts.slice(0, 10), time = ts.slice(11, 16); const row = db.prepare('SELECT * FROM attendance WHERE user_id=? AND date=?').get(user.id, date);
-  if (!row) db.prepare('INSERT INTO attendance(user_id,date,check_in,source) VALUES(?,?,?,?)').run(user.id, date, time, source);
-  else db.prepare('UPDATE attendance SET check_out=? WHERE id=?').run(time, row.id);
+  const { start, after } = hrShift(); const late = Math.max(0, (toMin(time) || 0) - (toMin(start) || 600));
+  if (!row) { db.prepare('INSERT INTO attendance(user_id,date,check_in,source,late_min) VALUES(?,?,?,?,?)').run(user.id, date, time, source, late); return; }
+  // second and later punches of the day: the latest one is the punch-out, and overtime is anything past the threshold
+  const inMin = toMin(row.check_in) ?? toMin(time); const outMin = Math.max(toMin(time) || 0, toMin(row.check_out) || 0);
+  const ot = Math.max(0, outMin - inMin - after);
+  db.prepare('UPDATE attendance SET check_out=?, late_min=?, overtime_min=? WHERE id=?').run(time > (row.check_out || '') ? time : row.check_out, late || row.late_min || 0, ot, row.id);
 }
 function onBiometric(dev, body) {
   let n = 0; let unknown = 0;
@@ -900,7 +911,7 @@ app.post('/api/attendance/punch', auth(), (req, res) => {
   const d = dist(lat, lng, g.lat, g.lng); const ok = d <= g.radius;
   if (!ok) return res.status(403).json({ error: `Aap clinic se ${Math.round(d)}m door hain (limit ${g.radius}m)`, distance: Math.round(d) });
   const date = today(), time = new Date().toTimeString().slice(0, 5); const row = db.prepare('SELECT * FROM attendance WHERE user_id=? AND date=?').get(req.user.id, date);
-  if (!row) { db.prepare('INSERT INTO attendance(user_id,date,check_in,source,lat,lng,geo_ok) VALUES(?,?,?,?,?,?,1)').run(req.user.id, date, time, 'app', lat, lng); return res.json({ action: 'check_in', time }); }
+  if (!row) { const [th, tm] = time.split(':').map(Number); const late = Math.max(0, th * 60 + tm - 600); db.prepare('INSERT INTO attendance(user_id,date,check_in,source,lat,lng,geo_ok,late_min) VALUES(?,?,?,?,?,?,1,?)').run(req.user.id, date, time, 'app', lat, lng, late); return res.json({ action: 'check_in', time, late_min: late }); }
   if (row.check_out) return res.status(409).json({ error: 'Aaj ka punch-out ho chuka hai' });
   const [ih, im] = row.check_in.split(':').map(Number); const [oh, om] = time.split(':').map(Number); const mins = oh * 60 + om - (ih * 60 + im); const ot = Math.max(0, mins - 540);
   db.prepare('UPDATE attendance SET check_out=?, overtime_min=? WHERE id=?').run(time, ot, row.id); res.json({ action: 'check_out', time, worked_min: mins, overtime_min: ot });
@@ -913,21 +924,7 @@ app.post('/api/roster', auth(['admin']), (req, res) => { const { user_id, date, 
 app.get('/api/leaves', auth(), (req, res) => { const mine = req.user.role !== 'admin'; res.json(db.prepare(`SELECT l.*, u.name, s.name substitute_name FROM leaves l JOIN users u ON u.id=l.user_id LEFT JOIN users s ON s.id=l.substitute_id ${mine ? 'WHERE l.user_id=' + req.user.id : ''} ORDER BY l.id DESC`).all()); });
 app.post('/api/leaves', auth(), (req, res) => { const b = req.body; const r = db.prepare('INSERT INTO leaves(user_id,from_date,to_date,reason) VALUES(?,?,?,?)').run(req.user.id, b.from_date, b.to_date, b.reason || ''); res.json({ id: r.lastInsertRowid }); });
 app.post('/api/leaves/:id/decide', auth(['admin']), (req, res) => { const { status, substitute_id } = req.body; db.prepare('UPDATE leaves SET status=?, substitute_id=? WHERE id=?').run(status, substitute_id || null, req.params.id); res.json({ ok: true }); });
-app.get('/api/payroll', auth(['admin']), (req, res) => {
-  const month = req.query.month || today().slice(0, 7); const days = 26;
-  const staff = db.prepare("SELECT * FROM users WHERE role!='patient' AND active=1").all();
-  const rows = staff.map((u) => {
-    const att = db.prepare("SELECT COUNT(*) c, COALESCE(SUM(overtime_min),0) ot FROM attendance WHERE user_id=? AND substr(date,1,7)=?").get(u.id, month);
-    const leaves = db.prepare("SELECT from_date,to_date FROM leaves WHERE user_id=? AND status='approved' AND substr(from_date,1,7)=?").all(u.id, month).reduce((s, l) => s + (Math.round((new Date(l.to_date) - new Date(l.from_date)) / 86400000) + 1), 0);
-    let base = u.salary; let incentive = 0;
-    if (u.role === 'doctor') { const inv = db.prepare("SELECT COALESCE(SUM(total),0) s, COUNT(*) c FROM invoices WHERE doctor_id=? AND kind='opd' AND substr(created_at,1,7)=?").get(u.id, month); incentive = u.commission_type === 'percent' ? inv.s * u.commission_value / 100 : u.commission_type === 'per_patient' ? inv.c * u.commission_value : 0; }
-    const absent = month === today().slice(0, 7) ? 0 : Math.max(0, days - att.c - leaves);
-    const deductions = Math.round(base / days * absent); const overtime = Math.round((att.ot / 60) * (base / days / 9) * 1.5);
-    return { user_id: u.id, name: u.name, role: u.role, base, present_days: att.c, absent_days: absent, deductions, incentive: Math.round(incentive), overtime, net: Math.round(base - deductions + incentive + overtime) };
-  });
-  if (req.query.finalize) { db.prepare('DELETE FROM payroll WHERE month=?').run(month); const ins = db.prepare('INSERT INTO payroll(user_id,month,base,deductions,incentive,net,details) VALUES(?,?,?,?,?,?,?)'); rows.forEach((r) => ins.run(r.user_id, month, r.base, r.deductions, r.incentive + r.overtime, r.net, J(r))); }
-  res.json({ month, rows, total: rows.reduce((s, r) => s + r.net, 0) });
-});
+require('./hr')({ app, db, auth, audit, notify, today, J, parse });
 app.get('/api/tasks', auth(), (req, res) => { const all = ['admin', 'reception'].includes(req.user.role); res.json(db.prepare(`SELECT t.*, u.name assignee FROM tasks t LEFT JOIN users u ON u.id=t.assigned_to ${all ? '' : 'WHERE t.assigned_to=' + req.user.id} ORDER BY t.done, t.id DESC`).all()); });
 app.post('/api/tasks', auth(['admin']), (req, res) => { const b = req.body; const r = db.prepare('INSERT INTO tasks(title,category,assigned_to,due) VALUES(?,?,?,?)').run(b.title, b.category || 'general', b.assigned_to || null, b.due || today()); res.json({ id: r.lastInsertRowid }); });
 app.post('/api/tasks/:id/done', auth(), (req, res) => { db.prepare('UPDATE tasks SET done=1, done_at=?, value=? WHERE id=?').run(nowIso(), req.body.value || null, req.params.id); res.json({ ok: true }); });
