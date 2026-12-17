@@ -256,7 +256,7 @@ class BookingSheet extends StatefulWidget {
 }
 
 class _BookingSheetState extends State<BookingSheet> {
-  List doctors = []; Map? doc; List slots = []; String? slot; String priority = 'normal'; String date = todayStr(); final reason = TextEditingController(); bool busy = false, walkin = true;
+  List doctors = []; Map? doc; List slots = []; String? slot; String priority = 'normal'; String date = todayStr(); final reason = TextEditingController(); bool busy = false, walkin = true, video = false;
   @override
   void initState() {
     super.initState();
@@ -273,7 +273,8 @@ class _BookingSheetState extends State<BookingSheet> {
     if (!walkin && slot == null) { toast(context, 'Ek slot chuniye', error: true); return; }
     setState(() => busy = true);
     try {
-      final bookingBody = {'patient_id': widget.patient['id'], 'doctor_id': doc!['id'], 'date': date, 'time': walkin ? null : slot, 'priority': priority, 'reason': reason.text, 'channel': widget.selfService ? 'app' : 'walk-in'};
+      final bookingBody = {'patient_id': widget.patient['id'], 'doctor_id': doc!['id'], 'date': date, 'time': walkin ? null : slot, 'priority': priority, 'reason': reason.text,
+        'channel': video ? 'video' : (widget.selfService ? 'app' : 'walk-in')};
       final wentNow = await OfflineQueue.instance.post('/api/appointments', bookingBody, label: 'booking');
       if (!wentNow) {
         if (mounted) toast(context, I18n.t('Offline: the booking is saved on this device and will go as soon as the internet is back'));
@@ -289,7 +290,10 @@ class _BookingSheetState extends State<BookingSheet> {
           const Icon(Icons.check_circle, color: Color(0xFF1E8E3E), size: 54), const SizedBox(height: 8),
           const Text('Token mil gaya', style: TextStyle(fontSize: 14, color: kMuted)), Text('#${booked['token']}', style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w900, color: kBrand, height: 1.1)),
           Text('${a['doctor_name']}\n${a['date']} • ${a['time']} • ${a['room']}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 6), const Text('WhatsApp/SMS confirmation bhej diya gaya', style: TextStyle(fontSize: 12, color: kMuted)),
+          const SizedBox(height: 6),
+          Text(video ? 'Video consult: the doctor opens the room at this time, the patient joins from the app.' : 'Confirmation patient ke app par chala jayega.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: kMuted)),
+          if (video) const SizedBox(height: 4),
+          if (video) const Text('Room link reception ke video button se milta hai.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: kMuted)),
         ]),
         actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done'))],
       ));
@@ -307,6 +311,16 @@ class _BookingSheetState extends State<BookingSheet> {
             child: ListTile(onTap: () => _pick(d), leading: const CircleAvatar(backgroundColor: kBrand, child: Icon(Icons.medical_services, color: Colors.white, size: 18)), title: Text(d['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${d['specialty']}'), trailing: Text(inr(d['fee']), style: const TextStyle(fontWeight: FontWeight.w800, color: kBrand)))),
           const SizedBox(height: 10),
           if (!widget.selfService) SegmentedButton<bool>(segments: [ButtonSegment(value: true, label: Text(I18n.t('Walk-in (now)')), icon: Icon(Icons.directions_walk)), ButtonSegment(value: false, label: Text('Slot book'), icon: Icon(Icons.schedule))], selected: {walkin}, onSelectionChanged: (s) => setState(() => walkin = s.first)),
+          const SizedBox(height: 10),
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('At the clinic'), icon: Icon(Icons.local_hospital_outlined)),
+              ButtonSegment(value: true, label: Text('Video consult'), icon: Icon(Icons.videocam_outlined)),
+            ],
+            selected: {video},
+            onSelectionChanged: (s) => setState(() { video = s.first; if (video) walkin = false; }),
+          ),
+          if (video) Padding(padding: const EdgeInsets.only(top: 6), child: Text(I18n.t('A video visit needs a slot, so the doctor knows when to open the room.'), style: const TextStyle(fontSize: 12, color: kMuted))),
           if (!walkin) ...[
             const SizedBox(height: 12),
             Row(children: [const Text('Date: ', style: TextStyle(fontWeight: FontWeight.w800)), TextButton(onPressed: () async { final d = await showDatePicker(context: context, initialDate: DateTime.parse(date), firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 60))); if (d != null) { date = d.toIso8601String().substring(0, 10); if (doc != null) _pick(doc!); } }, child: Text(date))]),

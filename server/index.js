@@ -280,7 +280,7 @@ function nextToken(doctor_id, date) {
 const apptSelect = `SELECT a.*, p.name patient_name, p.uhid, p.age, p.gender, p.phone, p.allergies, p.chronic, d.name doctor_name, d.specialty
   FROM appointments a JOIN patients p ON p.id=a.patient_id JOIN users d ON d.id=a.doctor_id`;
 
-app.post('/api/appointments', auth(['reception', 'patient', 'nurse']), (req, res) => {
+app.post('/api/appointments', auth(['reception', 'patient', 'nurse', 'admin']), (req, res) => {
   let { patient_id, doctor_id, date, time, channel, priority, reason } = req.body || {};
   date = date || today();
   if (req.user.role === 'patient') {
@@ -343,8 +343,9 @@ app.post('/api/public/appointment-request', (req, res) => {
   if (phone.length !== 10) return res.status(400).json({ ok: false, error: '10 digit mobile number daalein' });
   const recent = db.prepare("SELECT count(*) c FROM appointment_requests WHERE phone=? AND created_at > datetime('now','-1 day')").get(phone);
   if (recent && recent.c >= 3) return res.status(429).json({ ok: false, error: 'Aaj ke liye request bhej di gayi hai, clinic call karega' });
-  const info = db.prepare('INSERT INTO appointment_requests(name,phone,doctor_id,preferred_date,slot,reason,created_at) VALUES(?,?,?,?,?,?,?)')
-    .run(name, phone, b.doctor_id || null, b.preferred_date || today(), b.slot || 'morning', String(b.reason || '').slice(0, 200), nowIso());
+  const channel = b.channel === 'video' ? 'video' : 'clinic';
+  const info = db.prepare('INSERT INTO appointment_requests(name,phone,doctor_id,preferred_date,slot,reason,channel,created_at) VALUES(?,?,?,?,?,?,?,?)')
+    .run(name, phone, b.doctor_id || null, b.preferred_date || today(), b.slot || 'morning', String(b.reason || '').slice(0, 200), channel, nowIso());
   res.json({ ok: true, id: info.lastInsertRowid, message: 'Request mil gaya. Clinic se call aayega confirm karne ke liye.' });
 });
 
@@ -1156,10 +1157,25 @@ app.post('/api/tasks/:id/done', auth(), (req, res) => { db.prepare('UPDATE tasks
 
 // ---------------- notifications, reviews, telemedicine, admin ----------------
 app.get('/api/notifications', auth(['admin', 'reception']), (req, res) => res.json(db.prepare('SELECT * FROM notifications ORDER BY id DESC LIMIT 100').all()));
-app.post('/api/telemedicine/rooms', auth(['doctor', 'reception', 'patient']), (req, res) => {
-  const ex = db.prepare('SELECT * FROM video_rooms WHERE appointment_id=?').get(req.body.appointment_id); if (ex) return res.json(ex);
-  const room = 'yash-' + Math.random().toString(36).slice(2, 10); const r = db.prepare('INSERT INTO video_rooms(appointment_id,room) VALUES(?,?)').run(req.body.appointment_id, room);
-  res.json({ id: r.lastInsertRowid, room, join_url: `https://meet.jit.si/${room}` });
+// Teleconsultation rooms: free, no gateway, no commission. One meet.jit.si room
+// per appointment, so the doctor, the patient and reception all land in the same call.
+app.post('/api/telemedicine/rooms', auth(['doctor', 'reception', 'patient', 'admin', 'nurse']), (req, res) => {
+  const appointment_id = Number((req.body || {}).appointment_id);
+  if (!appointment_id) return res.status(400).json({ error: 'Appointment chuniye' });
+  const appt = db.prepare(apptSelect + ' WHERE a.id=?').get(appointment_id);
+  if (!appt) return res.status(404).json({ error: 'Appointment nahi mila' });
+  if (req.user.role === 'patient') {
+    const own = db.prepare('SELECT p.id FROM patients p JOIN patients me ON me.phone=p.phone WHERE me.user_id=? AND p.id=?').get(req.user.id, appt.patient_id);
+    if (!own) return res.status(403).json({ error: 'Sirf apni appointment ka video khol sakte hain' });
+  }
+  let room = db.prepare('SELECT * FROM video_rooms WHERE appointment_id=?').get(appointment_id);
+  if (!room) {
+    const name = 'yash-' + Math.random().toString(36).slice(2, 10);
+    const r = db.prepare('INSERT INTO video_rooms(appointment_id,room) VALUES(?,?)').run(appointment_id, name);
+    room = { id: r.lastInsertRowid, appointment_id, room: name };
+  }
+  try { audit(req.user.id, 'teleconsult_room', 'appointment', appointment_id, room.room); } catch {}
+  res.json(Object.assign({}, room, { join_url: 'https://meet.jit.si/' + room.room, patient_name: appt.patient_name, doctor_name: appt.doctor_name, channel: appt.channel, status: appt.status }));
 });
 app.post('/api/reviews', auth(['patient']), (req, res) => {
   const { rating, comment, patient_id } = req.body; const routed = rating >= 4 ? 'google-review' : 'internal-feedback';

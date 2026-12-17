@@ -121,7 +121,7 @@ CREATE TABLE IF NOT EXISTS leaves (
 );
 CREATE TABLE IF NOT EXISTS appointment_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT, clinic_id INTEGER DEFAULT 1, name TEXT, phone TEXT,
-  doctor_id INTEGER, preferred_date TEXT, slot TEXT, reason TEXT,
+  doctor_id INTEGER, preferred_date TEXT, slot TEXT, reason TEXT, channel TEXT DEFAULT 'clinic',
   status TEXT DEFAULT 'new', source TEXT DEFAULT 'website', created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS appointments (

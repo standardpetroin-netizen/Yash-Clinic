@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:url_launcher/url_launcher.dart';
 import '../i18n.dart';
 import '../core.dart';
 import 'common.dart';
@@ -33,6 +34,26 @@ class _DoctorHomeState extends State<DoctorHome> {
       key.currentState?.reload();
     } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
     if (mounted) setState(() => busy = false);
+  }
+
+  /// Teleconsultation: one room per appointment, so the patient who booked on
+  /// the app or the website is waiting in exactly this call. Free Jitsi room,
+  /// no gateway and no commission.
+  Future<void> _joinVideo(Map a) async {
+    try {
+      final r = await Api.post('/api/telemedicine/rooms', {'appointment_id': a['id']});
+      final url = (r['join_url'] ?? '').toString();
+      if (url.isEmpty) throw ApiError('Video room ka link nahi mila');
+      final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      if (!ok && mounted) toast(context, 'Video room: $url', error: false);
+    } on ApiError catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    }
+  }
+
+  static bool _isRemote(Map a) {
+    final c = (a['channel'] ?? '').toString();
+    return c == 'app' || c == 'website' || c == 'video' || c == 'teleconsult';
   }
 
   Future<void> _continue(Map cur) async {
@@ -125,6 +146,15 @@ class _DoctorHomeState extends State<DoctorHome> {
                         Text('${cur['patient_name']}', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.5)),
                         Text('${cur['age'] ?? '-'} ${I18n.t('yrs')} • ${cur['gender'] ?? ''} • ${cur['reason'] ?? ''}', style: TextStyle(color: Colors.white.withValues(alpha: .76), fontSize: 12.5)),
                       ])),
+                      if (_isRemote(cur)) ...[
+                        OutlinedButton.icon(
+                          onPressed: () => _joinVideo(cur),
+                          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: Colors.white.withValues(alpha: .5)), minimumSize: const Size(0, 48)),
+                          icon: const Icon(Icons.videocam_rounded, size: 18),
+                          label: Text(I18n.t('Video')),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
                       FilledButton.icon(
                         onPressed: () => _continue(cur),
                         style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: T.brandDark, minimumSize: const Size(0, 48)),
@@ -171,6 +201,12 @@ class _DoctorHomeState extends State<DoctorHome> {
                         Text('~${a['eta_min']} ${I18n.t('min')}', style: Tx.tiny),
                       ]),
                     ])),
+                    if (_isRemote(a))
+                      IconButton(
+                        tooltip: I18n.t('Start the video consult'),
+                        onPressed: () => _joinVideo(a),
+                        icon: const Icon(Icons.videocam_rounded, color: T.brand),
+                      ),
                     IconButton(
                       tooltip: I18n.t('Patient 360'),
                       onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => PatientTimeline(patientId: a['patient_id'] as int))),

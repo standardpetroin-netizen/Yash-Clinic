@@ -127,7 +127,7 @@ class _LiveToken extends StatelessWidget {
           Row(children: [
             if (a['status'] != 'in-consult') TextButton.icon(onPressed: () async { try { await Api.post('/api/appointments/${a['id']}/cancel'); onChanged(); } on ApiError catch (e) { if (c.mounted) toast(c, e.message, error: true); } }, icon: const Icon(Icons.cancel_outlined, size: 18), label: const Text('Cancel')),
             const Spacer(),
-            if (a['channel'] == 'app' || a['channel'] == 'website') OutlinedButton.icon(onPressed: () async { try { final r = await Api.post('/api/telemedicine/rooms', {'appointment_id': a['id']}); await launchUrl(Uri.parse(r['join_url'] ?? 'https://meet.jit.si/${r['room']}'), mode: LaunchMode.externalApplication); } on ApiError catch (e) { if (c.mounted) toast(c, e.message, error: true); } }, icon: const Icon(Icons.videocam, size: 18), label: const Text('Video consult')),
+            if (a['channel'] == 'app' || a['channel'] == 'website' || a['channel'] == 'video') OutlinedButton.icon(onPressed: () async { try { final r = await Api.post('/api/telemedicine/rooms', {'appointment_id': a['id']}); await launchUrl(Uri.parse(r['join_url'] ?? 'https://meet.jit.si/${r['room']}'), mode: LaunchMode.externalApplication); } on ApiError catch (e) { if (c.mounted) toast(c, e.message, error: true); } }, icon: const Icon(Icons.videocam, size: 18), label: const Text('Video consult')),
           ]),
         ])));
       });

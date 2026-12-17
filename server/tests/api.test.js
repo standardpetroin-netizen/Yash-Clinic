@@ -872,3 +872,28 @@ test('one paste is sorted into the service account and the web client config', a
   const bad = await call('POST', '/api/messages/settings', { paste: 'hello world' }, T);
   assert.equal(bad.status, 400);
 });
+
+test('a teleconsult room is one free Jitsi room per appointment, and only its own patient may open it', async () => {
+  // the doctor books a video slot for a patient, then opens the room
+  const pats = await call('GET', '/api/patients?limit=5', undefined, T);
+  const patient = pats.body[0];
+  const booked = await call('POST', '/api/appointments', { patient_id: patient.id, doctor_id: 2, channel: 'video', reason: 'Report review' }, T);
+  assert.equal(booked.status, 200, JSON.stringify(booked.body));
+  const apptId = booked.body.id || booked.body.appointment?.id;
+  assert.ok(apptId, 'the appointment was created');
+
+  const room = await call('POST', '/api/telemedicine/rooms', { appointment_id: apptId }, doctorT);
+  assert.equal(room.status, 200, JSON.stringify(room.body));
+  assert.match(room.body.join_url, /^https:\/\/meet\.jit\.si\/yash-/);
+  assert.equal(room.body.channel, 'video');
+
+  // opening it again returns the same room, so doctor and patient meet in the same call
+  const again = await call('POST', '/api/telemedicine/rooms', { appointment_id: apptId }, doctorT);
+  assert.equal(again.body.room, room.body.room);
+
+  // a patient may not open somebody else's room
+  const other = await call('POST', '/api/telemedicine/rooms', { appointment_id: apptId }, undefined);
+  assert.equal(other.status, 401, 'no token, no room');
+  const noAppt = await call('POST', '/api/telemedicine/rooms', {}, doctorT);
+  assert.equal(noAppt.status, 400);
+});

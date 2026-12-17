@@ -650,7 +650,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
       <div class="card rv"><h3 style="font-size:15px">On-the-spot tests</h3><p>ECG, BP, SpO2, weight, blood sugar and urine tests inside the clinic.</p></div>
       <div class="card rv"><h3 style="font-size:15px">Nebulisation &amp; injections</h3><p>Asthma relief, IV fluids, dressings and injections by trained nursing staff.</p></div>
       <div class="card rv"><h3 style="font-size:15px">Pharmacy at the counter</h3><p>Take your medicines on the way out, with the bill in your hand.</p></div>
-      <div class="card rv"><h3 style="font-size:15px">Teleconsultation</h3><p>Follow-ups and report reviews from home, when a physical exam is not needed.</p></div>
+      <div class="card rv"><h3 style="font-size:15px">Teleconsultation</h3><p>Follow-ups and report reviews from home, when a physical exam is not needed. Book a video slot, the doctor opens the room and you join from the app or the link we send on your phone.</p></div>
     </div>
   </div>
 </section>
@@ -669,7 +669,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
         <div class="price-row"><span>Paediatrics <small>Dr. Neha Verma, MBBS, DCH</small></span><b>₹600</b></div>
         <div class="price-row"><span>Dental <small>Dr. Rohit Jain, BDS, MDS</small></span><b>₹400</b></div>
         <div class="price-row"><span>Repeat visit within 10 days <small>Same problem, same doctor</small></span><b>₹200</b></div>
-        <div class="price-row"><span>Teleconsultation <small>Follow-up or report review, 15 min</small></span><b>₹300</b></div>
+        <div class="price-row"><span>Teleconsultation <small>Video call on your phone, 15 min · follow-up or report review</small></span><b>₹300</b></div>
         <h3>In-clinic procedures</h3>
         <div class="price-row"><span>ECG, 12 lead <small>Printed trace, read by the doctor</small></span><b>₹250</b></div>
         <div class="price-row"><span>Dressing &amp; wound care <small>Consumables included</small></span><b>₹300</b></div>
@@ -1329,7 +1329,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
     <div class="grid g4 rv" style="margin-top:22px">
       <div class="card"><h3 style="font-size:15px">Not sure who to see?</h3><p>Start with general medicine. If a specialist is needed, the doctor refers you with the reports in hand.</p></div>
       <div class="card"><h3 style="font-size:15px">Second opinion</h3><p>Bring the reports you already have. A review consultation is charged as a normal consultation, nothing extra.</p></div>
-      <div class="card"><h3 style="font-size:15px">Follow-up by phone</h3><p>For a report review or a dose adjustment, a 15-minute teleconsultation saves you the trip.</p></div>
+      <div class="card"><h3 style="font-size:15px">Follow-up by video</h3><p>For a report review or a dose adjustment, a 15-minute video consult saves you the trip. Choose "Video consult" in the booking form and we send you the room link.</p></div>
       <div class="card"><h3 style="font-size:15px">Health certificates</h3><p>Fitness, food-handler and school certificates are issued after an examination, with the doctor's registration number.</p></div>
     </div>
   </div>
@@ -1379,11 +1379,19 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
             </div>
             <div class="field"><label for="bDate">Preferred date</label><input id="bDate" name="preferred_date" type="date" required></div>
           </div>
-          <div class="field"><label for="bSlot">Preferred time</label>
-            <select id="bSlot" name="slot">
-              <option value="morning">Morning · 9:30 am – 1:30 pm</option>
-              <option value="evening">Evening · 5:00 – 8:00 pm</option>
-            </select>
+          <div class="row2">
+            <div class="field"><label for="bSlot">Preferred time</label>
+              <select id="bSlot" name="slot">
+                <option value="morning">Morning · 9:30 am – 1:30 pm</option>
+                <option value="evening">Evening · 5:00 – 8:00 pm</option>
+              </select>
+            </div>
+            <div class="field"><label for="bChannel">Visit type</label>
+              <select id="bChannel" name="channel">
+                <option value="clinic">At the clinic</option>
+                <option value="video">Video consult · ₹300</option>
+              </select>
+            </div>
           </div>
           <div class="field"><label for="bReason">What is the problem?</label><textarea id="bReason" name="reason" rows="3" placeholder="Fever since 2 days, body ache…"></textarea></div>
           <button class="btn btn-blue btn-lg" type="submit" id="bookBtn">Request slot</button>
@@ -1748,7 +1756,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
           name: data.name.trim(), phone: phone,
           doctor_id: Number(data.doctor_id) || 2,
           preferred_date: data.preferred_date,
-          slot: data.slot, reason: data.reason || ''
+          slot: data.slot, reason: data.reason || '', channel: data.channel === 'video' ? 'video' : 'clinic'
         })
       }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (res) {

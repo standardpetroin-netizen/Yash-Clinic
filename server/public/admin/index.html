@@ -305,7 +305,7 @@ tbody tr:hover{background:#FAFCFF}
       </div>
       <div class="card">
         <h3>Website booking requests <span class="small muted">from the homepage form</span></h3>
-        <div class="table-wrap"><table><thead><tr><th>Patient</th><th>Phone</th><th>Preferred</th><th>Problem</th><th></th></tr></thead><tbody id="reqRows"></tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th>Patient</th><th>Phone</th><th>Preferred</th><th>Problem</th><th>Visit type</th><th></th></tr></thead><tbody id="reqRows"></tbody></table></div>
       </div>
     </section>
 
@@ -1283,13 +1283,14 @@ tbody tr:hover{background:#FAFCFF}
 
     api('/api/appointment-requests').then(function(rows){
       var tb = $('reqRows'); tb.innerHTML='';
-      if (!rows.length) tb.innerHTML='<tr><td colspan="5" class="empty">No new website requests.</td></tr>';
+      if (!rows.length) tb.innerHTML='<tr><td colspan="6" class="empty">No new website requests.</td></tr>';
       rows.forEach(function(r){
         var tr = el('tr');
         tr.appendChild(el('td',null,r.name||r.patient_name||'—'));
         tr.appendChild(el('td',null,r.phone||'—'));
         tr.appendChild(el('td',null,[r.preferred_date||r.date, r.preferred_time||r.time].filter(Boolean).join(' ')||'—'));
         tr.appendChild(el('td',null,r.problem||r.reason||'—'));
+        tr.appendChild(el('td',null,r.channel==='video' ? 'Video consult' : 'At the clinic'));
         var td = el('td'); var wrap = el('div','row-actions');
         [['contacted','Mark contacted'],['booked','Booked'],['dropped','Drop']].forEach(function(pair){
           var b = el('button','btn ghost sm', pair[1]);
@@ -1897,10 +1898,31 @@ tbody tr:hover{background:#FAFCFF}
       var seen = {};
       appts = appts.filter(function(x){ if (seen[x.id]) return false; seen[x.id]=1; return ['booked','waiting','triaged','in-consult'].indexOf(x.status)>=0; });
       var c = deskCard(body, 'Consultation desk', appts.length + ' patients in the queue today. Pick one to open the visit.');
-      c.appendChild(tbl(['Token','Patient','Doctor','Status',''], appts.map(function(x){
-        return trow(['#'+x.token, x.patient_name||'—', x.doctor_name||'—', x.status, btn('Open visit','primary',function(){ consultOpen(x); })]);
+      c.appendChild(tbl(['Token','Patient','Doctor','Channel','Status',''], appts.map(function(x){
+        var act = el('div');
+        act.appendChild(btn('Open visit','primary',function(){ consultOpen(x); }));
+        if (isRemote(x)) act.appendChild(btn('Video','ghost',function(){ startVideo(x, act); }));
+        return trow(['#'+x.token, x.patient_name||'—', x.doctor_name||'—', x.channel||'walk-in', x.status, act]);
       })));
     }).catch(function(e){ deskCard(body,'Consultation desk', e.message); });
+  }
+
+  function isRemote(a){ var c = (a && a.channel) || ''; return c==='app' || c==='website' || c==='video' || c==='teleconsult'; }
+  function startVideo(appt, host){
+    api('/api/telemedicine/rooms', { method:'POST', body:{ appointment_id: appt.id } }).then(function(r){
+      var box = el('div','small');
+      box.style.marginTop = '6px';
+      var link = el('a', null, 'Open video room');
+      link.href = r.join_url; link.target = '_blank'; link.rel = 'noopener';
+      box.appendChild(link);
+      var copy = btn('Copy link for the patient','ghost',function(){
+        (navigator.clipboard ? navigator.clipboard.writeText(r.join_url) : Promise.reject()).then(function(){ toast('Link copied. Send it to ' + (r.patient_name||'the patient')); }).catch(function(){ toast(r.join_url); });
+      });
+      box.appendChild(copy);
+      box.appendChild(el('div','muted small','Room ' + r.room + ' · free Jitsi call, nothing is charged for it'));
+      (host || $('deskBody')).appendChild(box);
+      window.open(r.join_url, '_blank', 'noopener');
+    }).catch(function(e){ toast(e.message); });
   }
 
   function consultOpen(appt){
@@ -1921,6 +1943,13 @@ tbody tr:hover{background:#FAFCFF}
       var meds = document.createElement('textarea'); meds.rows=4; meds.placeholder='One medicine per line: name | dosage | days  (e.g. Metformin 500 | 1-0-1 | 30)';
       c.appendChild(field('Diagnosis', dx)); c.appendChild(field('Advice', adv)); c.appendChild(field('Follow-up date', fu)); c.appendChild(field('Medicines', meds));
       var out = el('div');
+      if (isRemote(appt)) {
+        var vrow = el('div');
+        vrow.style.margin = '8px 0';
+        vrow.appendChild(btn('Start the video consult','primary',function(){ startVideo(appt, vrow); }));
+        vrow.appendChild(el('div','muted small','The patient booked online, so they are waiting in this room. Copy the link if they need it again.'));
+        c.appendChild(vrow);
+      }
       c.appendChild(btn('Complete visit and print papers','primary',function(){
         var lines = meds.value.split('\n').map(function(l){ return l.trim(); }).filter(Boolean).map(function(l){
           var parts = l.split('|').map(function(x){ return x.trim(); });
