@@ -194,6 +194,16 @@ class _LoginScreenState extends State<LoginScreen> {
     if (Api.base.trim().isEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _serverDialog());
   }
 
+  Future<void> _openGuide() async {
+    final base = Api.base.trim().isEmpty ? 'https://justdeal24x7.com' : Api.base.trim().replaceAll(RegExp(r'/+$'), '');
+    await launchUrl(Uri.parse('$base/access'), mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _openSetup() async {
+    final base = Api.base.trim().isEmpty ? 'https://justdeal24x7.com' : Api.base.trim().replaceAll(RegExp(r'/+$'), '');
+    await launchUrl(Uri.parse('$base/setup'), mode: LaunchMode.externalApplication);
+  }
+
   /// A role link such as /app/?code=DOC-4K7P2 opens the app with that code ready,
   /// so the admin can hand each desk its own link instead of typing codes by hand.
   void _prefillFromLink() {
@@ -261,10 +271,22 @@ class _LoginScreenState extends State<LoginScreen> {
             Text(t('Patients get a 10-character code at reception: first 6 digits of the mobile + last 4 of Aadhaar.'), style: Tx.tiny),
           ]),
         ),
-        if (kIsWeb) ...[
-          const SizedBox(height: 6),
-          Center(child: Text(t('Opening this clinic for the first time? The admin code is on justdeal24x7.com/setup'), textAlign: TextAlign.center, style: Tx.tiny)),
-        ],
+        const SizedBox(height: 6),
+        Center(
+          child: Wrap(alignment: WrapAlignment.center, spacing: 14, children: [
+            TextButton.icon(
+              onPressed: _openGuide,
+              icon: const Icon(Icons.help_outline_rounded, size: 15),
+              label: Text(t('Which code opens which desk?'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+            ),
+            if (kIsWeb)
+              TextButton.icon(
+                onPressed: _openSetup,
+                icon: const Icon(Icons.vpn_key_outlined, size: 15),
+                label: Text(t('First time? The admin code is on /setup'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+              ),
+          ]),
+        ),
         const SizedBox(height: 10),
         Center(child: TextButton.icon(onPressed: _serverDialog, icon: const Icon(Icons.dns_outlined, size: 16), label: Text(Api.base.isEmpty ? t('Set server address') : Api.base.replaceFirst('https://', ''), style: const TextStyle(fontSize: 11.5)))),
       ]);

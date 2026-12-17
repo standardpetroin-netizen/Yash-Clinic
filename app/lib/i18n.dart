@@ -433,6 +433,10 @@ const Map<String, Map<String, String>> _dict = {
     'It is your turn. Please go to the doctor\'s room.': 'Aapka number aa gaya hai. Kripya doctor ke cabin mein jayein.',
     'Now seeing': 'Abhi chal raha',
     'waiting in this room': 'intezaar mein',
+    'Which code opens which desk?': 'Kaunsa code kaunsa desk kholta hai?',
+    'First time? The admin code is on /setup': 'Pehli baar? Admin code /setup par hai',
+    'Copy login link': 'Login link copy karein',
+    'Login link copied. Send it to them: it opens the app with their code filled in.': 'Login link copy ho gaya. Unhe bhejein: app khulega aur code pehle se bhara hoga.',
     // nav
     'Dashboard': 'Dashboard',
     'Live flow': 'Live flow',

@@ -1376,6 +1376,9 @@ app.get(['/setup', '/setup/'], (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.sendFile(path.join(__dirname, 'public', 'site', 'setup.html'));
 });
+app.get(['/access', '/access/'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'site', 'access.html'));
+});
 app.use('/', express.static(path.join(__dirname, 'public', 'site')));
 
 app.use((err, req, res, next) => {

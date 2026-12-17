@@ -44,6 +44,8 @@ body{overflow-x:clip}
 .nav-links{display:flex;align-items:center;gap:22px;font-size:14.5px;font-weight:600;color:var(--muted);order:2;flex:0 0 auto}
 .nav-links a{transition:color .15s}
 .nav-links a:hover{color:var(--blue)}
+.nav-staff{display:none}
+@media (max-width:620px){.nav-staff{display:inline-flex;align-items:center;background:var(--blue);color:#fff!important;font-weight:800}}
 .nav-cta{display:flex;align-items:center;gap:10px;order:3;flex:0 0 auto}
 .brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:19px;letter-spacing:-.03em}
 .nav .brand{order:1;flex:0 0 auto}
@@ -676,8 +678,10 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
       <a href="#tour">Clinic tour</a>
       <a href="#faq">FAQ</a>
       <a href="#visit">Visit us</a>
+      <a href="/access" class="nav-staff">Staff login</a>
     </div>
     <div class="nav-cta">
+      <a class="btn btn-line" href="/access">Staff login</a>
       <a class="btn btn-line" href="tel:+919876543210">Call clinic</a>
       <a class="btn btn-heart" href="#book">Book a slot</a>
     </div>
@@ -1333,6 +1337,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
         <div class="hero-cta rv" style="margin-top:24px">
           <a class="btn btn-blue btn-lg" href="/app/">Open the patient app</a>
           <a class="btn btn-line btn-lg" href="https://github.com/standardpetroin-netizen/Yash-Clinic/releases/latest/download/yash-clinic.apk">Download the Android app</a>
+          <a class="btn btn-line btn-lg" href="/access">I am clinic staff</a>
         </div>
       </div>
     </div>
@@ -1630,6 +1635,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
           <span>Danger readings raise an alarm</span>
         </div>
         <a class="btn btn-heart" href="/app/">Open the clinic app</a>
+        <a class="btn btn-line" href="/access" style="margin-left:8px">Which code opens which desk</a>
       </div>
       <div class="hb-photo"><img src="/site/assets/heart-banner.jpg" alt="Heart model with a stethoscope and an ECG printout" loading="lazy"></div>
     </div>
@@ -1708,7 +1714,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
         <a href="#book">Book a slot</a>
         <a href="#app">The patient app</a>
         <a href="#faq">Questions &amp; answers</a>
-        <a href="/app/">Patient login</a>
+        <a href="/app/">Patient login (10-digit code)</a>
         <a href="tel:+919876543210">Call the clinic</a>
         <a href="https://wa.me/919876543210" target="_blank" rel="noopener">WhatsApp</a>
       </div>
@@ -1722,8 +1728,10 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
       </div>
       <div>
         <h5>Clinic staff</h5>
+        <a href="/access">How every desk signs in</a>
         <a href="/admin">Admin console</a>
-        <a href="/app/">Staff login (app)</a>
+        <a href="/app/">Staff login (role code)</a>
+        <a href="/setup">First-time admin code</a>
         <a href="/board">Waiting-room board</a>
         <a href="/api/health">System status</a>
       </div>

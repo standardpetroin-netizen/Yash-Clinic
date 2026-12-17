@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How to sign in · Yash Clinic</title>
+<meta name="description" content="Yash Clinic sign-in: one app, one code. Admin, doctor, reception, nurse, pharmacy, lab and patient each open their own desk with their own code.">
+<link rel="canonical" href="https://justdeal24x7.com/access">
+<style>
+  :root{--blue:#0C4EA2;--navy:#0A204B;--heart:#E31C2D;--soft:#EEF6FF;--line:#D8E6F7;--muted:#5A6B8C;--ink:#0A204B}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:#F7FBFF;-webkit-font-smoothing:antialiased}
+  a{color:var(--blue)}
+  .top{background:linear-gradient(120deg,#07152F,#0A204B 46%,#0C4EA2);color:#fff;padding:24px 0 34px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+  .brand{display:flex;align-items:center;gap:12px;font-weight:900;font-size:19px;letter-spacing:-.02em;text-decoration:none;color:#fff}
+  .mark{width:38px;height:38px;border-radius:11px;background:#fff;color:var(--blue);display:grid;place-items:center;font-weight:900;font-size:20px}
+  .top h1{font-size:clamp(26px,4.6vw,40px);line-height:1.06;letter-spacing:-.03em;margin:26px 0 12px;font-weight:900}
+  .top p{color:#C8DBF4;max-width:680px;line-height:1.6;margin:0}
+  main{padding:30px 0 70px}
+  .lead{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;align-items:stretch}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 16px 40px rgba(10,32,75,.07)}
+  .card h3{margin:0 0 8px;font-size:17px;letter-spacing:-.02em}
+  .card p{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.6}
+  .btn{display:inline-flex;align-items:center;gap:8px;border-radius:12px;padding:13px 18px;font-weight:800;font-size:14.5px;text-decoration:none;background:var(--blue);color:#fff;border:0}
+  .btn.ghost{background:#fff;color:var(--blue);border:1.5px solid var(--line)}
+  .btn.red{background:var(--heart);color:#fff}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  h2{font-size:22px;letter-spacing:-.02em;margin:38px 0 6px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 16px;line-height:1.6}
+  .desks{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .desk{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:6px}
+  .desk b{font-size:15.5px;letter-spacing:-.01em}
+  .desk .tagline{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--blue)}
+  .desk ul{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:13.5px;line-height:1.7}
+  .desk .from{margin-top:auto;padding-top:10px;font-size:12.5px;color:var(--ink);font-weight:700;border-top:1px dashed var(--line)}
+  .steps{counter-reset:s;display:grid;gap:12px}
+  .step{display:flex;gap:14px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px}
+  .step .n{flex:0 0 30px;height:30px;border-radius:9px;background:var(--soft);color:var(--blue);font-weight:900;display:grid;place-items:center}
+  .step div p{margin:4px 0 0;color:var(--muted);font-size:13.5px;line-height:1.6}
+  .warn{margin-top:18px;padding:16px 18px;border-radius:14px;background:#FFF4F5;border:1px solid #FBD5D9;color:#8A1220;font-size:13.5px;line-height:1.65}
+  .ok{margin-top:18px;padding:16px 18px;border-radius:14px;background:#EFFAF2;border:1px solid #C9EBD5;color:#14532D;font-size:13.5px;line-height:1.65}
+  table{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line)}
+  th{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--soft);padding:2px 7px;border-radius:6px;font-size:13px;color:var(--navy)}
+  @media(max-width:820px){.lead,.desks{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="mark">+</span> Yash Clinic</a>
+  <h1>One app. One code. Eight desks.</h1>
+  <p>There is no separate download for the doctor, the reception, the pharmacy or the lab. Everybody opens the same Yash Clinic app or the same web console, and the code they type decides which desk opens. The server checks the role on every single request, so a doctor code can never open the admin desk.</p>
+</div></div>
+
+<main><div class="wrap">
+
+  <div class="lead">
+    <div class="card">
+      <h3>Open a desk right now</h3>
+      <p>Staff and patients use the same address. Type the code, the desk opens. The app remembers the session until you log out.</p>
+      <div class="row">
+        <a class="btn" href="/app/">Staff / patient app</a>
+        <a class="btn ghost" href="/admin">Admin console (web)</a>
+        <a class="btn ghost" href="/setup">First time? Get the admin code</a>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Where the codes come from</h3>
+      <p><b>Admin:</b> the first code is on <a href="/setup">/setup</a>, shown once, before the first admin login. After that the admin issues every other code.</p>
+      <p><b>Staff:</b> admin console → Access codes → one code per person, revocable the day they leave.</p>
+      <p style="margin:0"><b>Patients:</b> reception gives a 10-character code: first 6 digits of the mobile + last 4 of Aadhaar.</p>
+    </div>
+  </div>
+
+  <h2>The eight desks and what each one opens</h2>
+  <p class="sub">Same login screen for everyone. The difference is the code.</p>
+  <div class="desks">
+    <div class="desk">
+      <span class="tagline">ADM</span>
+      <b>Admin</b>
+      <ul><li>Dashboard, money, day book, GST</li><li>Staff, payroll, roster, leave</li><li>Access codes, devices, CCTV, Ops centre</li><li>Backups, audit chain, DPDP</li></ul>
+      <div class="from">Code from /setup, then Access codes</div>
+    </div>
+    <div class="desk">
+      <span class="tagline">DOC</span>
+      <b>Doctor</b>
+      <ul><li>Today's queue by priority</li><li>Consultation, prescription, orders</li><li>Lab results, patient 360° history</li><li>Live machine readings at the desk</li></ul>
+      <div class="from">Code from admin → Access codes</div>
+    </div>
+    <div class="desk">
+      <span class="tagline">REC</span>
+      <b>Reception</b>
+      <ul><li>Registration and appointments</li><li>Queue, billing, UPI QR</li><li>Day-care bed board</li><li>Patient codes</li></ul>
+      <div class="from">Code from admin → Access codes</div>
+    </div>
+    <div class="desk">
+      <span class="tagline">NUR</span>
+      <b>Nurse</b>
+      <ul><li>Triage, vitals, NEWS2 score</li><li>Injections and day-care sheet</li><li>Machine fleet, captures</li><li>My work and my pay</li></ul>
+      <div class="from">Code from admin → Access codes</div>
+    </div>
+    <div class="desk">
+      <span class="tagline">PHR</span>
+      <b>Pharmacy</b>
+      <ul><li>Dispensing against prescriptions</li><li>Stock, expiry, purchase orders</li><li>Suppliers, returns, payables</li><li>Interaction and dose checks</li></ul>
+      <div class="from">Code from admin → Access codes</div>
+    </div>
+    <div class="desk">
+      <span class="tagline">LAB</span>
+      <b>Lab</b>
+      <ul><li>Samples, results, report PDFs</li><li>Analyser readings straight in</li><li>Quality control, rejection, recollection</li><li>Outsourced tests and TAT</li></ul>
+      <div class="from">Code from admin → Access codes</div>
+    </div>
+    <div class="desk">
+      <span class="tagline">PAT</span>
+      <b>Patient</b>
+      <ul><li>Book, reschedule, join video consult</li><li>Own reports, prescriptions, bills</li><li>Health locker, family members</li><li>Only their own machine readings</li></ul>
+      <div class="from">10-character code from reception</div>
+    </div>
+    <div class="desk">
+      <span class="tagline">STF</span>
+      <b>Support staff</b>
+      <ul><li>My work and duty roster</li><li>Attendance and my pay</li></ul>
+      <div class="from">Code from admin → Access codes</div>
+    </div>
+  </div>
+
+  <h2>Step by step, the first time</h2>
+  <div class="steps">
+    <div class="step"><span class="n">1</span><div><b>Get the admin code</b><p>Open <a href="/setup">justdeal24x7.com/setup</a>. It shows the admin code with a copy button. That page closes for good after the first admin login.</p></div></div>
+    <div class="step"><span class="n">2</span><div><b>Sign in as admin</b><p>Open <a href="/app/">/app</a> (or the Android app), type the admin code, tap Open Yash Clinic. The admin desk opens.</p></div></div>
+    <div class="step"><span class="n">3</span><div><b>Issue one code per person</b><p>Admin desk → <b>Access codes</b>. Every staff member already has a row. Give each person their own code, and use the link button to send it to them on WhatsApp: the link opens the app with the code already filled in.</p></div></div>
+    <div class="step"><span class="n">4</span><div><b>Give patients their code</b><p>Reception → register the patient with mobile and Aadhaar. The 10-character code is printed for them; they sign in with it and see only their own file.</p></div></div>
+    <div class="step"><span class="n">5</span><div><b>Switch desks on one phone</b><p>Menu → <b>Logout</b>, then type the other code. A phone can serve as the doctor's desk in the morning and reception's in the evening; the role follows the code, not the device.</p></div></div>
+  </div>
+
+  <div class="warn"><b>If the patient home opens when you expected the clinic desk:</b> that browser or phone is still signed in as a patient. Tap the menu, choose <b>Logout</b>, and type the staff code. Sessions are remembered per device until you log out.</div>
+
+  <h2>Two ways in, same desks</h2>
+  <table>
+    <thead><tr><th>Where</th><th>Address</th><th>Best for</th></tr></thead>
+    <tbody>
+      <tr><td><b>Android app</b></td><td><code>yash-clinic.apk</code> from the download link</td><td>Doctor on rounds, nurse at triage, pharmacy at the counter, patients</td></tr>
+      <tr><td><b>Web app</b></td><td><code>justdeal24x7.com/app</code></td><td>Any laptop or desktop, nothing to install</td></tr>
+      <tr><td><b>Admin console</b></td><td><code>justdeal24x7.com/admin</code></td><td>Owner's office: money, staff, registers, backup, audit</td></tr>
+      <tr><td><b>Waiting-room board</b></td><td><code>justdeal24x7.com/board</code></td><td>The TV in the waiting area, public token display</td></tr>
+    </tbody>
+  </table>
+
+  <div class="ok" style="margin-top:22px">Security in one line: every code is revocable from Access codes, the server re-checks the role on every request, and patient codes only ever return that patient's own record.</div>
+
+</div></main>
+</body>
+</html>
