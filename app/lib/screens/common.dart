@@ -217,8 +217,8 @@ class _BoardScreenState extends State<BoardScreen> {
   Widget build(BuildContext context) {
     final rooms = (data?['rooms'] as List?) ?? [];
     return Scaffold(
-      backgroundColor: const Color(0xFF0A2350),
-      appBar: AppBar(backgroundColor: const Color(0xFF0A2350), title: const Text('Yash Clinic • Live Queue')),
+      backgroundColor: const Color(0xFF0A204B),
+      appBar: AppBar(backgroundColor: const Color(0xFF0A204B), title: const Text('Yash Clinic • Live Queue')),
       body: data == null ? const Center(child: CircularProgressIndicator()) : LayoutBuilder(builder: (c, box) {
         final cols = box.maxWidth > 900 ? 3 : box.maxWidth > 560 ? 2 : 1;
         return GridView.count(crossAxisCount: cols, padding: const EdgeInsets.all(16), crossAxisSpacing: 14, mainAxisSpacing: 14, childAspectRatio: cols == 1 ? 1.5 : 1.2, children: [

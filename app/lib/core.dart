@@ -202,7 +202,7 @@ String todayStr() => DateTime.now().toIso8601String().substring(0, 10);
 Color statusColor(String s) {
   switch (s) {
     case 'completed': case 'paid': case 'reported': case 'online': case 'dispensed': case 'approved': return const Color(0xFF1E8E3E);
-    case 'in-consult': case 'partial': case 'collected': return const Color(0xFF1A73E8);
+    case 'in-consult': case 'partial': case 'collected': return const Color(0xFF0C4EA2);
     case 'waiting': case 'triaged': case 'pending': case 'ordered': case 'unpaid': case 'expiring': return const Color(0xFFE37400);
     case 'cancelled': case 'offline': case 'expired': case 'rejected': return const Color(0xFFB3261E);
     default: return kMuted;
@@ -228,7 +228,7 @@ class Priority extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (p == 'normal') return const SizedBox.shrink();
-    final m = {'emergency': const Color(0xFFB3261E), 'senior': const Color(0xFF7B1FA2), 'vip': kAccent, 'followup': const Color(0xFF1A73E8)};
+    final m = {'emergency': const Color(0xFFB3261E), 'senior': const Color(0xFF7B1FA2), 'vip': kAccent, 'followup': const Color(0xFF0C4EA2)};
     return Pill(p.toUpperCase(), color: m[p] ?? kMuted);
   }
 }

@@ -333,7 +333,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                      colors: [const Color(0xFF0B2C74).withValues(alpha: .55), const Color(0xFF0B2C74).withValues(alpha: .28), const Color(0xFF0B2C74).withValues(alpha: .88)],
+                      colors: [const Color(0xFF0A204B).withValues(alpha: .55), const Color(0xFF0A204B).withValues(alpha: .28), const Color(0xFF0A204B).withValues(alpha: .88)],
                       stops: const [0, .5, 1],
                     ),
                   ),

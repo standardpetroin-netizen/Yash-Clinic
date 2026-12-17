@@ -778,7 +778,7 @@ class _OdontogramCardState extends State<OdontogramCard> {
   final sel = <int, String>{};
   static const upper = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28], lower = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
   static const cond = ['', 'Caries', 'Filled', 'Missing', 'RCT'];
-  Color _c(String? s) => s == 'Caries' ? const Color(0xFFB3261E) : s == 'Filled' ? const Color(0xFF1A73E8) : s == 'Missing' ? kMuted : s == 'RCT' ? kAccent : Colors.white;
+  Color _c(String? s) => s == 'Caries' ? const Color(0xFFB3261E) : s == 'Filled' ? const Color(0xFF0C4EA2) : s == 'Missing' ? kMuted : s == 'RCT' ? kAccent : Colors.white;
   Widget _row(List<int> teeth) => Row(children: [for (final t in teeth) Expanded(child: GestureDetector(
         onTap: () => setState(() { final cur = sel[t] ?? ''; final n = cond[(cond.indexOf(cur) + 1) % cond.length]; if (n.isEmpty) { sel.remove(t); } else { sel[t] = n; } }),
         child: Container(margin: const EdgeInsets.all(1.5), height: 34, alignment: Alignment.center, decoration: BoxDecoration(color: _c(sel[t]), borderRadius: BorderRadius.circular(7), border: Border.all(color: kBrand)), child: Text('$t', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: sel[t] == null ? kInk : Colors.white)))))]);
