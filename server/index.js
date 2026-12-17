@@ -125,6 +125,7 @@ app.post('/api/auth/login', (req, res) => {
     db.prepare("UPDATE users SET last_login_at=datetime('now') WHERE id=?").run(u.id);
   } catch (_) {}
   audit(u.id, 'login', 'user', u.id);
+  if (u.role === 'admin') { try { require('./modules/setup').markAdminOpened(); } catch (_) {} }
   res.json({ token, user: publicUser(u), clinic: db.prepare('SELECT * FROM clinics WHERE id=1').get() });
 });
 
@@ -1145,6 +1146,7 @@ global.__alarms = alarms;
 // live device fabric, patient capture into the case study, and code/ABHA sign-in
 const live = require('./live')({ app, db, auth, audit, notify, today, J, parse, bcrypt, jwt, SECRET, nowIso });
 const REL = require('./modules/reliability');
+require('./modules/setup')({ app, db });
 require('./modules/clinic9')({ app, db, auth, audit, J, parse, nowIso, today });
 const CLIN = require('./modules/clinical');
 const QUAL = require('./modules/quality');
@@ -1368,6 +1370,11 @@ app.get(['/admin', '/admin/'], (req, res) => {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   res.setHeader('Cache-Control', 'no-store');
   res.sendFile(path.join(__dirname, 'public', 'admin', 'index.html'));
+});
+app.get(['/setup', '/setup/'], (req, res) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  res.setHeader('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'public', 'site', 'setup.html'));
 });
 app.use('/', express.static(path.join(__dirname, 'public', 'site')));
 

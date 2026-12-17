@@ -259,6 +259,7 @@ module.exports = function mountLive({ app, db, auth, audit, notify, today, J, pa
       // staff code out until the next restart.
       const token = jwt.sign({ id: staff.id, role: staff.role, name: staff.name, tv: Number(staff.token_version || 0) }, SECRET, { expiresIn: '12h' });
       audit(staff.id, 'login', 'user', staff.id, 'code');
+      if (staff.role === 'admin') { try { require('./modules/setup').markAdminOpened(); } catch (_) {} }
       return res.json({ kind: 'staff', token, user: { id: staff.id, name: staff.name, role: staff.role, phone: staff.phone, specialty: staff.specialty, fee: staff.fee, reg_no: staff.reg_no } });
     }
     if (raw.length === 10) {

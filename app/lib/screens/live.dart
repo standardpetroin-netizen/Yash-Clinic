@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import '../core.dart';
 import '../i18n.dart';
 import '../design.dart';
@@ -791,6 +792,15 @@ class _AccessCodesScreenState extends State<AccessCodesScreen> {
     on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
   }
 
+  void _copyLink(Map u) {
+    final code = (u['login_code'] ?? '').toString().replaceAll('-', '');
+    if (code.isEmpty) return;
+    final base = Api.base.replaceAll(RegExp(r'/+$'), '');
+    final link = '$base/app/?code=$code';
+    Clipboard.setData(ClipboardData(text: link));
+    toast(context, I18n.t('Login link copied. Send it to them: it opens the app with their code filled in.'));
+  }
+
   @override
   Widget build(BuildContext context) => Loader<List>(key: key, load: () async => List.from(await Api.get('/api/staff/codes')), builder: (c, all, reload) {
         final staff = all.where((u) => u['role'] != 'patient').toList();
@@ -835,6 +845,12 @@ class _AccessCodesScreenState extends State<AccessCodesScreen> {
                     ]),
                   ])),
                   const SizedBox(width: 8),
+                  if ((u['login_code'] ?? '').toString().isNotEmpty)
+                    IconButton(
+                      tooltip: I18n.t('Copy login link'),
+                      onPressed: () => _copyLink(u),
+                      icon: const Icon(Icons.link_rounded, size: 18, color: T.brand),
+                    ),
                   OutlinedButton(onPressed: () => _issue(u), child: Text((u['login_code'] ?? '').toString().isEmpty ? I18n.t('Give code') : I18n.t('New code'))),
                   if ((u['login_code'] ?? '').toString().isNotEmpty) ...[
                     const SizedBox(width: 6),

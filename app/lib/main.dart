@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'core.dart';
 import 'push.dart';
@@ -189,7 +190,20 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    _prefillFromLink();
     if (Api.base.trim().isEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _serverDialog());
+  }
+
+  /// A role link such as /app/?code=DOC-4K7P2 opens the app with that code ready,
+  /// so the admin can hand each desk its own link instead of typing codes by hand.
+  void _prefillFromLink() {
+    if (!kIsWeb) return;
+    try {
+      final q = Uri.base.queryParameters;
+      final raw = (q['code'] ?? q['c'] ?? '').trim();
+      final clean = raw.replaceAll(RegExp(r'[^0-9A-Za-z]'), '').toUpperCase();
+      if (clean.length >= 6) codeCtl.text = clean;
+    } catch (_) {}
   }
 
   void _serverDialog() {
@@ -247,6 +261,10 @@ class _LoginScreenState extends State<LoginScreen> {
             Text(t('Patients get a 10-character code at reception: first 6 digits of the mobile + last 4 of Aadhaar.'), style: Tx.tiny),
           ]),
         ),
+        if (kIsWeb) ...[
+          const SizedBox(height: 6),
+          Center(child: Text(t('Opening this clinic for the first time? The admin code is on justdeal24x7.com/setup'), textAlign: TextAlign.center, style: Tx.tiny)),
+        ],
         const SizedBox(height: 10),
         Center(child: TextButton.icon(onPressed: _serverDialog, icon: const Icon(Icons.dns_outlined, size: 16), label: Text(Api.base.isEmpty ? t('Set server address') : Api.base.replaceFirst('https://', ''), style: const TextStyle(fontSize: 11.5)))),
       ]);

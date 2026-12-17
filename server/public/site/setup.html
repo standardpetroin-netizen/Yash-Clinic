@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Open your clinic · Yash Clinic</title>
+<style>
+  :root{--blue:#0C4EA2;--blue-600:#0A3F86;--navy:#0A204B;--heart:#E31C2D;--soft:#EEF6FF;--ink:#0A204B;--muted:#5A6B8C;--line:#D8E6F7}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--soft);-webkit-font-smoothing:antialiased}
+  a{color:var(--blue)}
+  .top{background:linear-gradient(120deg,#07152F,#0A204B 48%,#0C4EA2);color:#fff;padding:26px 0}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px}
+  .brand{display:flex;align-items:center;gap:12px;font-weight:900;font-size:19px;letter-spacing:-.02em}
+  .mark{width:38px;height:38px;border-radius:11px;background:#fff;color:var(--blue);display:grid;place-items:center;font-weight:900}
+  .top h1{font-size:clamp(26px,4.6vw,40px);line-height:1.06;letter-spacing:-.03em;margin:26px 0 10px;font-weight:900}
+  .top p{color:#C8DBF4;max-width:640px;line-height:1.6;margin:0 0 4px}
+  main{padding:34px 0 70px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:0 18px 44px rgba(10,32,75,.08)}
+  .code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:clamp(26px,7vw,44px);font-weight:800;letter-spacing:.16em;color:var(--navy);background:var(--soft);border:1.5px dashed #9FC4EE;border-radius:16px;padding:18px;text-align:center;margin:14px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:14px 20px;font-weight:800;font-size:15px;cursor:pointer;text-decoration:none;background:var(--blue);color:#fff}
+  .btn.ghost{background:#fff;color:var(--blue);border:1.5px solid var(--line)}
+  .btn.red{background:var(--heart)}
+  h2{font-size:20px;letter-spacing:-.02em;margin:34px 0 12px}
+  table{width:100%;border-collapse:collapse;font-size:14.5px}
+  th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  td b{color:var(--navy)}
+  .note{margin-top:18px;padding:16px 18px;border-radius:14px;background:#FFF4F5;border:1px solid #FBD5D9;color:#8A1220;font-size:13.5px;line-height:1.6}
+  .ok{margin-top:18px;padding:16px 18px;border-radius:14px;background:#EFFAF2;border:1px solid #C9EBD5;color:#14532D;font-size:13.5px;line-height:1.6}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}.card{padding:20px}}
+  .muted{color:var(--muted);font-size:13.5px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="top"><div class="wrap">
+  <div class="brand"><span class="mark">+</span> Yash Clinic</div>
+  <h1>Open your clinic</h1>
+  <p>This page exists for one reason: to hand you the admin code the first time, because every other code in the clinic is issued by the admin.</p>
+</div></div>
+
+<main><div class="wrap">
+  <div class="card">
+    <div id="loading" class="muted">Checking this clinic…</div>
+
+    <div id="fresh" style="display:none">
+      <div style="font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:800">Your admin code</div>
+      <div class="code" id="adminCode">—</div>
+      <div class="row">
+        <button class="btn" id="copyBtn">Copy code</button>
+        <a class="btn ghost" id="openApp" href="/app/">Open the app</a>
+        <a class="btn ghost" id="openConsole" href="/admin">Open the web console</a>
+      </div>
+      <div class="note"><b>This page closes for good after your first admin login.</b> Save the code now. If you lose it later, it can be re-issued from inside the console (Access codes).</div>
+    </div>
+
+    <div id="opened" style="display:none">
+      <div class="ok"><b>This clinic is already open.</b> The one-time admin code was shown here before the first admin login. Ask the admin for a code: staff codes are issued in the console under <b>Access codes</b>, and patients get a 10-character code at reception.</div>
+      <div class="row" style="margin-top:16px">
+        <a class="btn" href="/app/">Open the app</a>
+        <a class="btn ghost" href="/admin">Open the web console</a>
+      </div>
+    </div>
+  </div>
+
+  <h2>One app, one console, eight desks</h2>
+  <p class="muted">There is no separate app to download for each role. The code you sign in with decides which desk opens, and the server checks the role on every request.</p>
+  <table>
+    <thead><tr><th>Desk</th><th>What opens</th><th>Where the code comes from</th></tr></thead>
+    <tbody>
+      <tr><td><b>Admin</b></td><td>Everything: staff codes, money, stock, registers, backups</td><td>This page, once</td></tr>
+      <tr><td><b>Doctor</b></td><td>Today's queue, consultation, prescription, lab and pharmacy orders</td><td>Admin → Access codes</td></tr>
+      <tr><td><b>Reception</b></td><td>Registration, appointments, billing, patient codes</td><td>Admin → Access codes</td></tr>
+      <tr><td><b>Nurse</b></td><td>Triage, vitals, injections, day-care sheet</td><td>Admin → Access codes</td></tr>
+      <tr><td><b>Pharmacy</b></td><td>Stock, dispensing, purchase orders, expiry</td><td>Admin → Access codes</td></tr>
+      <tr><td><b>Lab</b></td><td>Samples, results, reports, quality control</td><td>Admin → Access codes</td></tr>
+      <tr><td><b>Patient</b></td><td>Own visits, reports, bills, prescriptions, video consult</td><td>Reception: first 6 mobile digits + last 4 Aadhaar</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Where the app lives</h2>
+  <div class="grid">
+    <div class="card" style="box-shadow:none">
+      <b>Android app</b>
+      <p class="muted">Install the Yash Clinic APK, open it, type your code. The app remembers the server and the session.</p>
+      <a class="btn ghost" href="/downloads/yash-clinic.apk">Download the APK</a>
+    </div>
+    <div class="card" style="box-shadow:none">
+      <b>Web console</b>
+      <p class="muted">Same desks in a browser at <b>/app</b> for staff, and the admin console at <b>/admin</b>. Nothing to install.</p>
+      <a class="btn ghost" href="/app/">Open the web app</a>
+    </div>
+  </div>
+</div></main>
+
+<script>
+(async function(){
+  const $ = (id) => document.getElementById(id);
+  let st = null;
+  try { st = await (await fetch('/api/setup/status', { cache: 'no-store' })).json(); } catch (e) {}
+  $('loading').style.display = 'none';
+  if (!st) { $('opened').style.display = 'block'; return; }
+  if (st.admin_code) {
+    $('fresh').style.display = 'block';
+    $('adminCode').textContent = st.admin_code;
+    $('openApp').href = '/app/?code=' + encodeURIComponent(st.admin_code);
+    $('copyBtn').onclick = async () => {
+      try { await navigator.clipboard.writeText(st.admin_code); $('copyBtn').textContent = 'Copied'; }
+      catch (e) { $('copyBtn').textContent = 'Select the code above'; }
+    };
+  } else {
+    $('opened').style.display = 'block';
+  }
+})();
+</script>
+</body>
+</html>
