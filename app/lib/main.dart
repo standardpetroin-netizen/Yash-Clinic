@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'core.dart';
+import 'push.dart';
 import 'screens/reception.dart';
 import 'screens/nurse.dart';
 import 'screens/doctor.dart';
@@ -23,6 +24,9 @@ void main() async {
   await Api.load();
   await I18n.load();
   runApp(const YashClinicApp());
+  // Firebase push is the only channel; it quietly no-ops until the owner pastes
+  // the config in Ops centre -> Messages.
+  if (Api.token != null) PushService.start();
 }
 
 class YashClinicApp extends StatelessWidget {

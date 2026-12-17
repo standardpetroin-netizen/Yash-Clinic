@@ -187,7 +187,7 @@ async function watchdog({ quiet = false } = {}) {
     try {
       const MSG = require('./messaging');
       const owner = d.prepare("SELECT phone FROM users WHERE role='admin' AND active=1 ORDER BY id LIMIT 1").get();
-      if (owner && owner.phone) MSG.queue({ channel: 'whatsapp', to: owner.phone, body: 'Yash Clinic monitor: ' + out.alerts.join(' • '), template: 'monitor' });
+      if (owner && owner.phone) MSG.queue({ channel: 'push', to: owner.phone, body: 'Yash Clinic monitor: ' + out.alerts.join(' • '), template: 'monitor' });
     } catch (_) {}
   }
   return out;

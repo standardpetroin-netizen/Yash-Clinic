@@ -118,7 +118,7 @@ Har module ke saamne API endpoints aur screens diye hain, taaki koi bhi develope
 ## 13. Notifications
 
 - WhatsApp/SMS queue (`notifications` table) on: registration, booking, check-in, token call, doctor delay, visit complete, lab report ready, Rx ready.
-- Provider-agnostic: plug a WhatsApp Cloud API / SMS gateway sender into `notify()` in `server/index.js`.
+- Firebase Cloud Messaging is the only channel: free, and it reaches the phone with the app closed.
 - API: `/api/notifications` (admin view of outbox).
 
 ## 14. Devices (IoMT)
@@ -146,7 +146,7 @@ Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam, Punjabi and Odia.
 
 ## Operations (added 17 Dec 2026)
 
-- Real WhatsApp / MSG91 SMS delivery with a durable outbox, retries and per-message errors
+- Real Firebase push delivery with a durable outbox, retries and per-message errors (no per-message cost)
 - GST invoice, thermal receipt, prescription, lab report, payslip and full patient record as PDFs
 - Expenses, profit and loss, day book, GSTR-1, HSN, TDS register and CSV exports for the CA
 - Pharmacy GRN: supplier bills create batches with expiry and cost; payables, near-expiry,

@@ -17,6 +17,7 @@ function init() {
   created_by INTEGER, next_attempt_at TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, sent_at TEXT
 )`);
   ensureColumn(d, 'message_outbox', 'provider', 'TEXT');
+  try { ensureColumn(d, 'message_outbox', 'title', 'TEXT'); } catch (_) {}
   ready = true;
 }
 
@@ -31,29 +32,13 @@ function storedCfg() {
 }
 function cfg() {
   const s = storedCfg();
-  const wa = s.whatsapp || {}, sm = s.msg91 || {};
-  return {
-    whatsapp: {
-      token: env('WHATSAPP_TOKEN') || wa.token || '',
-      phone_id: env('WHATSAPP_PHONE_ID') || wa.phone_id || '',
-      template: env('WHATSAPP_TEMPLATE') || wa.template || '',
-      template_lang: env('WHATSAPP_TEMPLATE_LANG') || wa.template_lang || 'en',
-    },
-    msg91: {
-      authkey: env('MSG91_AUTHKEY') || sm.authkey || '',
-      sender: env('MSG91_SENDER') || sm.sender || 'YASHCL',
-      template_id: env('MSG91_TEMPLATE_ID') || sm.template_id || '',
-    },
-    fcm: s.fcm || {},
-  };
+  return { fcm: s.fcm || {} };
 }
 
-function providerFor(channel) {
-  const c = cfg();
-  if (channel === 'whatsapp' && c.whatsapp.token && c.whatsapp.phone_id) return 'whatsapp_cloud';
-  if (channel === 'sms' && c.msg91.authkey) return 'msg91';
-  if (channel === 'email' && env('SMTP_URL')) return 'smtp';
-  return null;
+// One channel only: Firebase Cloud Messaging. It is free, it reaches the phone
+// with the app closed, and it needs no per-message billing.
+function providerFor() {
+  try { return require('./push').serviceAccount() ? 'push' : null; } catch { return null; }
 }
 
 function post(urlStr, headers, body) {
@@ -75,10 +60,10 @@ function queue(o) {
   init();
   const d = db();
   const phone = phoneDigits(o.phone);
-  const channel = o.channel || 'whatsapp';
+  const channel = o.channel || 'push';
   if (!phone) return null;
-  const r = d.prepare('INSERT INTO message_outbox(channel,to_phone,body,template,payload,status,patient_id,user_id,created_by,next_attempt_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-    .run(channel, phone, String(o.body || '').slice(0, 2000), o.template || null, o.payload ? J(o.payload) : null, 'queued', o.patient_id || null, o.user_id || null, o.created_by || null, nowIso());
+  const r = d.prepare('INSERT INTO message_outbox(channel,to_phone,body,template,payload,status,patient_id,user_id,created_by,next_attempt_at,title) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+    .run(channel, phone, String(o.body || '').slice(0, 2000), o.template || null, o.payload ? J(o.payload) : null, 'queued', o.patient_id || null, o.user_id || null, o.created_by || null, nowIso(), o.title || null);
   const id = r.lastInsertRowid;
   // Fire and forget: a slow gateway must never slow down a clinical action.
   deliver(id).catch((e) => console.error('[messaging] deliver', (e && e.message) || e));
@@ -97,31 +82,35 @@ async function deliver(id) {
     return d.prepare('SELECT * FROM message_outbox WHERE id=?').get(id);
   }
   try {
-    let res;
-    const c = cfg();
-    if (provider === 'whatsapp_cloud') {
-      const to = m.to_phone.length === 10 ? '91' + m.to_phone : m.to_phone;
-      const tpl = (m.template && (c.whatsapp.templates || {})[m.template]) || (m.template && env('WHATSAPP_TEMPLATE_' + String(m.template).toUpperCase())) || c.whatsapp.template || '';
-      const payload = parse(m.payload, {}) || {};
-      const body = tpl
-        ? { messaging_product: 'whatsapp', to, type: 'template', template: { name: tpl, language: { code: c.whatsapp.template_lang || 'en' }, components: [{ type: 'body', parameters: (payload.params || [m.body]).map((t) => ({ type: 'text', text: String(t) })) }] } }
-        : { messaging_product: 'whatsapp', to, type: 'text', text: { preview_url: false, body: m.body } };
-      res = await post(`https://graph.facebook.com/${c.whatsapp.api_version || 'v21.0'}/${c.whatsapp.phone_id}/messages`,
-        { Authorization: 'Bearer ' + c.whatsapp.token, 'Content-Type': 'application/json' }, J(body));
-    } else if (provider === 'msg91') {
-      const body = J({ sender: c.msg91.sender || 'YASHCL', route: '4', country: '91', sms: [{ message: m.body, to: [m.to_phone] }] });
-      res = await post('https://api.msg91.com/api/v2/sendsms', { authkey: c.msg91.authkey, 'Content-Type': 'application/json' }, body);
-    } else {
-      res = { status: 200, body: '{}' };
+    const PUSH = require('./push');
+    const d2 = db();
+    // Who should this land on? A staff member by user id, otherwise the patient's
+    // own app login(s), so a reminder reaches the person it is about.
+    let userIds = [];
+    if (m.user_id) userIds = [Number(m.user_id)];
+    else if (m.patient_id) userIds = d2.prepare('SELECT id FROM users WHERE patient_id=? AND active=1').all(Number(m.patient_id)).map((r) => r.id);
+    const marks = userIds.length ? userIds.map(() => '?').join(',') : null;
+    const tokens = marks ? d2.prepare(`SELECT token FROM device_tokens WHERE user_id IN (${marks})`).all(...userIds) : [];
+    if (!tokens.length) {
+      d2.prepare("UPDATE message_outbox SET status='no_device', provider='push', attempts=attempts+1, last_error=? WHERE id=?")
+        .run('No phone has registered for this person yet', id);
+      return d2.prepare('SELECT * FROM message_outbox WHERE id=?').get(id);
     }
-    const ok = res.status >= 200 && res.status < 300;
-    let providerId = null;
-    try { const p = JSON.parse(res.body); providerId = (p.messages && p.messages[0] && p.messages[0].id) || p.request_id || null; } catch {}
-    if (ok) {
-      d.prepare("UPDATE message_outbox SET status='sent', provider=?, provider_id=?, sent_at=?, attempts=attempts+1, last_error=NULL WHERE id=?")
-        .run(provider, providerId, nowIso(), id);
+    let sent = 0, failed = 0, lastErr = null;
+    for (const t of tokens) {
+      const r = await PUSH.sendToToken(t.token, {
+        title: m.title || 'Yash Clinic',
+        body: m.body,
+        critical: m.channel === 'alert',
+        data: { outbox_id: m.id, template: m.template || '', patient_id: m.patient_id || '' },
+      });
+      if (r.ok) sent += 1; else { failed += 1; lastErr = r.body || r.reason; }
+    }
+    if (sent > 0) {
+      d2.prepare("UPDATE message_outbox SET status='sent', provider='push', sent_at=?, attempts=attempts+1, last_error=? WHERE id=?")
+        .run(nowIso(), failed ? String(lastErr).slice(0, 200) : null, id);
     } else {
-      throw new Error(provider + ' HTTP ' + res.status + ': ' + String(res.body).slice(0, 200));
+      throw new Error('push failed: ' + String(lastErr).slice(0, 200));
     }
   } catch (e) {
     const attempts = (m.attempts || 0) + 1;
@@ -183,7 +172,8 @@ function mount(app, ctx) {
   app.get('/api/messages/stats', auth(['admin']), (req, res) => {
     const d = db();
     const by = d.prepare("SELECT status, COUNT(*) n FROM message_outbox GROUP BY status").all();
-    const channels = ['whatsapp', 'sms', 'email'].map((c) => ({ channel: c, ready: !!providerFor(c) }));
+    const devices = d.prepare('SELECT COUNT(*) n FROM device_tokens').get().n;
+    const channels = [{ channel: 'push', ready: !!providerFor(), devices }];
     res.json({ by_status: by, channels, total: by.reduce((s, x) => s + x.n, 0) });
   });
 
@@ -195,38 +185,38 @@ function mount(app, ctx) {
     res.json(m);
   });
 
-  // The owner pastes gateway credentials here (Admin -> Ops centre -> Messages),
-  // so a new WhatsApp/SMS provider never needs a hosting control panel.
+  // Firebase is the only channel. The owner pastes the service account (server
+  // side) and the client config (so the app can register its device) here.
   app.get('/api/messages/settings', auth(['admin']), (req, res) => {
     const c = cfg();
-    const mask = (v) => (v ? String(v).slice(0, 4) + '...' + String(v).slice(-3) : '');
+    const sa = require('./push').serviceAccount();
+    const client = (c.fcm && c.fcm.client) || {};
     res.json({
-      whatsapp: { phone_id: c.whatsapp.phone_id, token: mask(c.whatsapp.token), template: c.whatsapp.template, template_lang: c.whatsapp.template_lang, ready: !!(c.whatsapp.token && c.whatsapp.phone_id) },
-      msg91: { authkey: mask(c.msg91.authkey), sender: c.msg91.sender, template_id: c.msg91.template_id, ready: !!c.msg91.authkey },
-      fcm: { configured: !!require('./push').status().configured },
+      push: {
+        server_ready: !!sa,
+        project: sa ? sa.project_id : null,
+        client_ready: !!(client.apiKey && client.appId && client.projectId && client.messagingSenderId),
+        client: { apiKey: client.apiKey ? String(client.apiKey).slice(0, 6) + '...' : '', appId: client.appId || '', projectId: client.projectId || '', messagingSenderId: client.messagingSenderId || '' },
+        devices: db().prepare('SELECT COUNT(*) n FROM device_tokens').get().n,
+      },
     });
   });
   app.post('/api/messages/settings', auth(['admin']), (req, res) => {
     const b = req.body || {};
     const cur = storedCfg();
-    const next = { ...cur };
-    if (b.whatsapp) next.whatsapp = { ...(cur.whatsapp || {}), ...b.whatsapp };
-    if (b.msg91) next.msg91 = { ...(cur.msg91 || {}), ...b.msg91 };
-    if (b.fcm) next.fcm = { ...(cur.fcm || {}), ...b.fcm };
-    ['whatsapp.token', 'msg91.authkey'].forEach((k) => {
-      const [g, f] = k.split('.');
-      if (next[g] && typeof next[g][f] === 'string' && /^.{0,4}\.\.\..{0,3}$/.test(next[g][f])) next[g][f] = (cur[g] || {})[f] || '';
-    });
+    const next = { ...cur, fcm: { ...(cur.fcm || {}) } };
+    if (b.service_account !== undefined) next.fcm.service_account = String(b.service_account || '');
+    if (b.client && typeof b.client === 'object') next.fcm.client = { ...(next.fcm.client || {}), ...b.client };
     db().prepare("INSERT OR REPLACE INTO settings(key,value) VALUES('messaging',?)").run(J(next));
-    audit && audit(req.user.id, 'update', 'settings', 'messaging');
-    res.json({ ok: true, whatsapp_ready: !!(next.whatsapp && next.whatsapp.token && next.whatsapp.phone_id), sms_ready: !!(next.msg91 && next.msg91.authkey) });
+    try { require('./push').resetCache(); } catch (_) {}
+    const sa = require('./push').serviceAccount();
+    res.json({ ok: true, server_ready: !!sa, project: sa ? sa.project_id : null });
   });
   app.post('/api/messages/test', auth(['admin']), async (req, res) => {
-    const { phone, body, channel } = req.body || {};
-    if (!phoneDigits(phone)) return res.status(400).json({ error: 'Mobile number chahiye' });
-    const id = queue({ phone, body: body || 'Yash Clinic test message. Delivery is working.', channel: channel || 'whatsapp', created_by: req.user.id });
+    const { phone, body, user_id } = req.body || {};
+    const id = queue({ phone: phoneDigits(phone) || '0000000000', body: body || 'Yash Clinic test: push is working.', channel: 'push', user_id: user_id || req.user.id, created_by: req.user.id, title: 'Yash Clinic' });
     const m = await deliver(id);
-    res.json({ id, status: m.status, error: m.last_error || null, provider: m.provider || providerFor(channel || 'whatsapp') || 'none' });
+    res.json({ id, status: m.status, error: m.last_error || null, provider: 'push' });
   });
 
   // Bulk reminder run, also used by the daily job.

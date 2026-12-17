@@ -49,6 +49,7 @@ function request(opts, body) {
 }
 
 let cached = { token: null, exp: 0 };
+function resetCache() { cached = { token: null, exp: 0 }; }
 async function accessToken() {
   const sa = serviceAccount();
   if (!sa) return null;
@@ -143,6 +144,18 @@ function mount(app, ctx) {
     res.json({ ok: true });
   });
 
+  // The Firebase *client* config is public by design (it ships inside every app);
+  // it lets the phone initialise Firebase without a google-services.json file.
+  app.get('/api/public/firebase-config', (req, res) => {
+    try {
+      const row = require('../db').db.prepare("SELECT value FROM settings WHERE key='messaging'").get();
+      const cfg = row ? JSON.parse(row.value) : {};
+      const c = (cfg.fcm && cfg.fcm.client) || {};
+      if (!c.apiKey || !c.appId || !c.projectId || !c.messagingSenderId) return res.json({ configured: false });
+      res.json({ configured: true, apiKey: c.apiKey, appId: c.appId, projectId: c.projectId, messagingSenderId: c.messagingSenderId, storageBucket: c.storageBucket || `${c.projectId}.appspot.com` });
+    } catch { res.json({ configured: false }); }
+  });
+
   app.get('/api/push/status', auth(['admin']), (req, res) => {
     const d = db();
     const sa = serviceAccount();
@@ -166,4 +179,4 @@ function status() {
   return { configured: !!sa, project: sa ? sa.project_id : null };
 }
 
-module.exports = { mount, notifyUsers, notifyRole, serviceAccount, status };
+module.exports = { mount, notifyUsers, notifyRole, sendToToken, serviceAccount, status, resetCache };

@@ -33,7 +33,7 @@ Put nginx in front with TLS and `proxy_pass http://127.0.0.1:8080`.
 | `JWT_SECRET` | **Set this in production.** Long random string |
 | `DB_PATH` | SQLite file path (default `server/yashclinic.db`) |
 | `ABDM_CLIENT_ID` / `ABDM_CLIENT_SECRET` | ABHA/ABDM sandbox or production credentials. Without them ABHA runs in demo mode |
-| `WHATSAPP_TOKEN` / `WHATSAPP_PHONE_ID` | WhatsApp Cloud API sender (wire into `notify()` in `server/index.js`) |
+| `FIREBASE_SERVICE_ACCOUNT` | Firebase service account JSON (or paste it in Ops centre -> Messages) |
 | `API_BASE` | Only for the Flutter build (`--dart-define`), not the server |
 
 First boot creates the schema and demo data. Delete the demo data before go-live (see the go-live checklist).

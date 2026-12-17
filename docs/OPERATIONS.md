@@ -15,12 +15,9 @@ is written to `message_outbox` first and then delivered by whichever gateway is 
 
 | Env var | What it does |
 | --- | --- |
-| `WHATSAPP_TOKEN` | Permanent token of a WhatsApp Cloud API app |
 | `WHATSAPP_PHONE_ID` | The phone number id from Meta |
 | `WHATSAPP_API_VERSION` | Optional, default `v21.0` |
 | `WHATSAPP_TEMPLATE_<NAME>` | Optional approved template name per message kind (needed outside the 24h window) |
-| `MSG91_AUTHKEY` | MSG91 transactional SMS key |
-| `MSG91_SENDER` | 6-character sender id, e.g. `YASHCL` |
 
 Without keys, messages stay in the outbox as **no_provider** — kept, visible, retryable
 from the Ops centre, never silently marked as sent. The worker retries queued and failed
@@ -195,11 +192,10 @@ otherwise.
 | --- | --- |
 | Hosting (existing Hostinger plan) | already paid |
 | Database, PDFs, backups, ops centre | Rs 0, everything is in this repo |
-| WhatsApp Cloud API | free for the first 1,000 service conversations a month, then per conversation |
-| MSG91 SMS | paid per SMS. Leave the keys blank and nothing is spent |
-| Firebase push | free tier covers a single clinic many times over |
+| Firebase Cloud Messaging | free, unlimited for a clinic's volume. The only notification channel |
 | Second factor, SMS OTP, paid plugins | deliberately not used |
 
 There is no per-seat licence, no per-invoice fee and no paid dependency inside the code.
-The only variable cost is the message channel you switch on, and that is a choice, not a
-requirement: the outbox simply holds messages until a gateway exists.
+Notifications go out over Firebase Cloud Messaging only, which is free: no per-message SMS
+bill and no WhatsApp conversation charges. Until the Firebase keys are pasted in Ops centre
+-> Messages the outbox honestly reports `no_provider` and holds the message.

@@ -1207,7 +1207,7 @@ app.get('/api/ops/summary', auth(['admin']), (req, res) => {
       no_provider: count("SELECT COUNT(*) n FROM message_outbox WHERE status='no_provider'"),
       failed: count("SELECT COUNT(*) n FROM message_outbox WHERE status='failed'"),
       sent_today: count("SELECT COUNT(*) n FROM message_outbox WHERE status='sent' AND date(sent_at)=date('now')"),
-      channels: ['whatsapp', 'sms', 'email'].map((c) => ({ channel: c, ready: !!MSGM.providerFor(c) })),
+      channels: [{ channel: 'push', ready: !!MSGM.providerFor() }],
     },
     money: pnl ? { collected: pnl.revenue.collected, expenses: pnl.expenses.total, net: pnl.net, due: pnl.revenue.due } : null,
     pharmacy: { expiring_90d: Math.round(expiringValue * 100) / 100, payables: PH.payables().reduce((s, r) => s + (r.due || 0), 0) },

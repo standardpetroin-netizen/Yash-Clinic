@@ -128,7 +128,7 @@ function mount(app, ctx) {
       .run(me.id, b.visit_id || null, score, b.comment || null, b.tags ? JSON.stringify(b.tags) : null);
     if (score <= 2) {
       const admins = d.prepare("SELECT phone FROM users WHERE role='admin' AND active=1").all();
-      admins.forEach((a) => MSG.queue({ phone: a.phone, channel: 'sms', body: `Yash Clinic feedback: ${me.name} ne ${score}/5 diya. "${String(b.comment || '').slice(0, 90)}" - turant call karein.`, patient_id: me.id }));
+      admins.forEach((a) => MSG.queue({ phone: a.phone, channel: 'push', body: `Yash Clinic feedback: ${me.name} ne ${score}/5 diya. "${String(b.comment || '').slice(0, 90)}" - turant call karein.`, patient_id: me.id }));
     }
     res.json({ id: r.lastInsertRowid, score });
   });

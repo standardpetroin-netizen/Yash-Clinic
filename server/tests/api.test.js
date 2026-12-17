@@ -281,7 +281,7 @@ test('acquisition report groups patients by where they came from', async () => {
   assert.ok(r.by_source.some((s) => s.source === 'google'));
 });
 
-test('review ask queues a WhatsApp message and is logged', async () => {
+test('review ask queues a push message and is logged', async () => {
   const p = (await call('POST', '/api/patients', { name: 'Review Patient', phone: '9800000121', age: 33 }, T)).body;
   await call('POST', '/api/reviews/settings', { url: 'https://g.page/r/test' }, T);
   const ask = await call('POST', '/api/reviews/ask', { patient_id: p.id }, T);
@@ -341,6 +341,17 @@ test('storage migration moves blobs out of the database', async () => {
   assert.ok(typeof before.legacy_blobs === 'number');
   const mig = await call('POST', '/api/admin/storage/migrate', { limit: 50 }, T);
   assert.equal(mig.status, 200);
+});
+
+test('push is the only notification channel, and it never pretends to send', async () => {
+  const stats = await call('GET', '/api/messages/stats', undefined, T);
+  assert.equal(stats.body.channels.length, 1);
+  assert.equal(stats.body.channels[0].channel, 'push');
+  const sent = await call('POST', '/api/messages/test', {}, T);
+  assert.equal(sent.status, 200);
+  // No Firebase key in the test environment: it must say so, not claim success.
+  assert.ok(['no_provider', 'no_device', 'retry'].includes(sent.body.status), 'status was ' + sent.body.status);
+  assert.notEqual(sent.body.status, 'sent');
 });
 
 test('wrong passwords are rate limited', async () => {

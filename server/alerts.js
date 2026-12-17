@@ -107,7 +107,7 @@ module.exports = ({ app, db, auth, audit, notify, J, parse, nowIso, jwt, SECRET 
       const ids = who.map((u) => u.id);
       const staff = db.prepare(`SELECT id, name, phone FROM users WHERE id IN (${ids.map(() => '?').join(',')}) AND phone IS NOT NULL`).all(...ids);
       staff.forEach((u) => MSGM.queue({
-        phone: u.phone, channel: 'sms', template: 'danger_alert',
+        phone: u.phone, channel: 'push', template: 'danger_alert',
         body: `Yash Clinic ALERT: ${o.title}${o.body ? ' - ' + o.body : ''}`,
         user_id: u.id,
       }));

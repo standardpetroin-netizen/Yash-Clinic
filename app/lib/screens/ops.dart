@@ -163,13 +163,13 @@ class _Messages extends StatelessWidget {
         Color col(String? s) => s == 'sent' ? T.green : s == 'failed' ? T.red : s == 'no_provider' ? T.amber : T.brand;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Surface(
-            title: I18n.t('Delivery channels'),
-            sub: I18n.t('WhatsApp Cloud API or MSG91 SMS. Add the keys and the queue drains itself. WhatsApp Cloud is free for the first 1,000 service conversations a month; SMS is paid per message, so leave it blank to keep the bill at zero.'),
+            title: I18n.t('Delivery channel'),
+            sub: I18n.t('Firebase push only: free, and the phone rings even with the app closed. Nothing else is billed per message.'),
             action: Row(mainAxisSize: MainAxisSize.min, children: [
               OutlinedButton.icon(
                 onPressed: () => _keysSheet(c, reload),
                 icon: const Icon(Icons.vpn_key_outlined, size: 16),
-                label: Text(I18n.t('Gateway keys')),
+                label: Text(I18n.t('Firebase keys')),
               ),
               const SizedBox(width: 8),
               FilledButton.icon(
@@ -220,21 +220,18 @@ class _Messages extends StatelessWidget {
       });
 
 void _keysSheet(BuildContext c, Future<void> Function() reload) async {
-  final wa = TextEditingController();
-  final waPhone = TextEditingController();
-  final waTpl = TextEditingController();
-  final smsKey = TextEditingController();
-  final smsSender = TextEditingController(text: 'YASHCL');
-  final fcm = TextEditingController();
+  final sa = TextEditingController();
+  final apiKey = TextEditingController();
+  final appId = TextEditingController();
+  final projectId = TextEditingController();
+  final senderId = TextEditingController();
   try {
     final s = Map.from(await Api.get('/api/messages/settings'));
-    final w = Map.from(s['whatsapp'] ?? {});
-    final m = Map.from(s['msg91'] ?? {});
-    waPhone.text = '${w['phone_id'] ?? ''}';
-    waTpl.text = '${w['template'] ?? ''}';
-    smsSender.text = '${m['sender'] ?? 'YASHCL'}';
-    wa.text = '${w['token'] ?? ''}';
-    smsKey.text = '${m['authkey'] ?? ''}';
+    final push = Map.from(s['push'] ?? {});
+    final cl = Map.from(push['client'] ?? {});
+    appId.text = '${cl['appId'] ?? ''}';
+    projectId.text = '${cl['projectId'] ?? ''}';
+    senderId.text = '${cl['messagingSenderId'] ?? ''}';
   } catch (_) {}
   if (!c.mounted) return;
   await showModalBottomSheet(
@@ -245,23 +242,27 @@ void _keysSheet(BuildContext c, Future<void> Function() reload) async {
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          SheetHead(title: I18n.t('Gateway keys'), sub: I18n.t('Saved in this clinic\'s own database. Nothing is sent until these are right.')),
+          SheetHead(
+            title: I18n.t('Firebase push keys'),
+            sub: I18n.t('Firebase is the only channel: free, and it reaches the phone with the app closed. Both values come from one Firebase project (console.firebase.google.com).'),
+          ),
           const SizedBox(height: 8),
-          Field(label: 'WhatsApp phone number id', child: TextField(controller: waPhone, decoration: const InputDecoration(hintText: '123456789012345'))),
-          Field(label: 'WhatsApp access token', hint: I18n.t('leave as dots to keep the saved one'), child: TextField(controller: wa, decoration: const InputDecoration(hintText: 'EAAG...'))),
-          Field(label: 'Approved template name (optional)', child: TextField(controller: waTpl, decoration: const InputDecoration(hintText: 'appointment_reminder'))),
-          const SizedBox(height: 6),
-          Field(label: 'MSG91 auth key', child: TextField(controller: smsKey, decoration: const InputDecoration(hintText: 'authkey'))),
-          Field(label: 'SMS sender id', child: TextField(controller: smsSender)),
-          Field(label: 'Firebase service account JSON', hint: I18n.t('turns on background alarms when the app is closed'), child: TextField(controller: fcm, maxLines: 3, decoration: const InputDecoration(hintText: '{ "type": "service_account", ... }'))),
+          Field(label: I18n.t('Service account JSON (server side)'), hint: I18n.t('Project settings > Service accounts > Generate new private key'), child: TextField(controller: sa, maxLines: 3, decoration: const InputDecoration(hintText: '{ "type": "service_account", ... }'))),
+          Field(label: I18n.t('API key'), hint: I18n.t('Project settings > Your apps > Web/Android app'), child: TextField(controller: apiKey, decoration: const InputDecoration(hintText: 'AIza...'))),
+          Field(label: I18n.t('App id'), child: TextField(controller: appId, decoration: const InputDecoration(hintText: '1:123456789:android:abc123'))),
+          Field(label: I18n.t('Project id'), child: TextField(controller: projectId, decoration: const InputDecoration(hintText: 'yash-clinic'))),
+          Field(label: I18n.t('Sender id'), child: TextField(controller: senderId, decoration: const InputDecoration(hintText: '123456789'))),
           const SizedBox(height: 6),
           FilledButton(
             onPressed: () async {
               try {
-                final body = <String, dynamic>{
-                  'whatsapp': {'phone_id': waPhone.text.trim(), 'token': wa.text.trim(), 'template': waTpl.text.trim()},
-                  'msg91': {'authkey': smsKey.text.trim(), 'sender': smsSender.text.trim()},
-                  if (fcm.text.trim().isNotEmpty) 'fcm': {'service_account': fcm.text.trim()},
+                final body = <String, dynamic>{};
+                if (sa.text.trim().isNotEmpty) body['service_account'] = sa.text.trim();
+                body['client'] = {
+                  if (apiKey.text.trim().isNotEmpty) 'apiKey': apiKey.text.trim(),
+                  if (appId.text.trim().isNotEmpty) 'appId': appId.text.trim(),
+                  if (projectId.text.trim().isNotEmpty) 'projectId': projectId.text.trim(),
+                  if (senderId.text.trim().isNotEmpty) 'messagingSenderId': senderId.text.trim(),
                 };
                 await Api.post('/api/messages/settings', body);
                 if (c2.mounted) Navigator.pop(c2);
@@ -271,7 +272,7 @@ void _keysSheet(BuildContext c, Future<void> Function() reload) async {
                 if (c2.mounted) toast(c2, '$e', error: true);
               }
             },
-            child: Text(I18n.t('Save keys')),
+            child: Text(I18n.t('Save Firebase keys')),
           ),
         ]),
       ),
