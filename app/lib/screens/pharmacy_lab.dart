@@ -23,13 +23,20 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
         Container(
           color: Colors.white,
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
-          child: Row(children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // Phone: the title keeps the full width and the three tabs move under it.
+          // In one row on a 390px screen the tabs left the title 43px, so the
+          // subtitle printed one word per line down the screen.
+          child: LayoutBuilder(builder: (c, box) {
+            final title = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(I18n.t('Pharmacy'), style: Tx.h1),
               Text(I18n.t('Dispense prescriptions, watch stock and bill at the counter'), style: Tx.tiny),
-            ])),
-            SegTabs(items: [for (final t in _tabs) I18n.t(t)], index: tab, onChanged: (i) => setState(() => tab = i), scroll: false),
-          ]),
+            ]);
+            final tabs = SegTabs(items: [for (final t in _tabs) I18n.t(t)], index: tab, onChanged: (i) => setState(() => tab = i), scroll: box.maxWidth < 560);
+            if (box.maxWidth < 560) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: 10), tabs]);
+            }
+            return Row(children: [Expanded(child: title), const SizedBox(width: 12), tabs]);
+          }),
         ),
         const Divider(height: 1, color: T.line),
         Expanded(child: IndexedStack(index: tab, children: const [_PharmOrders(), _Inventory(), _CounterSale()])),
