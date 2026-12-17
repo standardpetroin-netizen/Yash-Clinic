@@ -1,8 +1,61 @@
-const Database = require('better-sqlite3');
 const bcrypt = require('bcryptjs');
 const path = require('path');
 
-const db = new Database(process.env.DB_PATH || path.join(__dirname, 'yashclinic.db'));
+// ---- SQLite driver cascade -------------------------------------------------
+// Shared hosting often ships a glibc older than the prebuilt better-sqlite3
+// binary expects ("/lib64/libm.so.6: version GLIBC_x not found"). Fall back to
+// Node's built-in SQLite so the clinic still runs on any Node 22.5+ host.
+function normalise(v) {
+  if (v === true) return 1;
+  if (v === false) return 0;
+  if (v === undefined) return null;
+  return v;
+}
+
+function wrapNodeSqlite(raw) {
+  return {
+    driver: 'node:sqlite',
+    exec: (sql) => raw.exec(sql),
+    pragma: (sql) => raw.exec('PRAGMA ' + sql),
+    prepare: (sql) => {
+      const st = raw.prepare(sql);
+      return {
+        run: (...a) => st.run(...a.map(normalise)),
+        get: (...a) => st.get(...a.map(normalise)),
+        all: (...a) => st.all(...a.map(normalise)),
+      };
+    },
+    close: () => raw.close(),
+  };
+}
+
+function openDatabase(file) {
+  const attempts = [];
+  try {
+    const Database = require('better-sqlite3');
+    const raw = new Database(file);
+    raw.driver = 'better-sqlite3';
+    return raw;
+  } catch (e) {
+    attempts.push('better-sqlite3: ' + ((e && e.message) || e));
+    console.error('[yash-clinic] better-sqlite3 unavailable:', (e && e.message) || e);
+  }
+  try {
+    const { DatabaseSync } = require('node:sqlite');
+    const wrapped = wrapNodeSqlite(new DatabaseSync(file));
+    console.log('[yash-clinic] using built-in node:sqlite');
+    return wrapped;
+  } catch (e) {
+    attempts.push('node:sqlite: ' + ((e && e.message) || e));
+    console.error('[yash-clinic] node:sqlite unavailable:', (e && e.message) || e);
+  }
+  const err = new Error('Koi SQLite driver load nahi hua (' + attempts.join(' | ') + ')');
+  throw err;
+}
+
+const dbFile = process.env.DB_PATH || path.join(__dirname, 'yashclinic.db');
+const db = openDatabase(dbFile);
+const dbDriver = db.driver || 'unknown';
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
@@ -288,4 +341,4 @@ function seed() {
 }
 seed();
 
-module.exports = { db, today };
+module.exports = { db, today, dbDriver, dbFile };

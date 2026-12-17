@@ -818,6 +818,8 @@ app.get('/api/health', (req, res) => res.json({
   app: 'Yash Clinic',
   time: nowIso(),
   database: dbError ? 'error' : 'ok',
+  driver: dbError ? null : require('./db').dbDriver,
+  node: process.version,
   detail: dbError ? String((dbError && dbError.message) || dbError).slice(0, 300) : undefined,
 }));
 app.use('/app', express.static(path.join(__dirname, 'public', 'app')));
