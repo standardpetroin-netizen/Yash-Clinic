@@ -1015,6 +1015,13 @@ app.get('/api/health', (req, res) => res.json({
 app.use('/app', express.static(path.join(__dirname, 'public', 'app')));
 app.use('/downloads', express.static(path.join(__dirname, 'public', 'downloads')));
 app.use('/board', (req, res) => res.sendFile(path.join(__dirname, 'public', 'board.html')));
+// The admin console lives on the website as well as in the app. It is a private staff surface:
+// never indexed, never cached, and the API behind it still checks the admin role on every call.
+app.get(['/admin', '/admin/'], (req, res) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  res.setHeader('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'public', 'admin', 'index.html'));
+});
 app.use('/', express.static(path.join(__dirname, 'public', 'site')));
 
 app.use((err, req, res, next) => {

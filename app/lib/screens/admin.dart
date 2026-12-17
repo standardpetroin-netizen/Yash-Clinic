@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import '../i18n.dart';
@@ -24,6 +25,14 @@ class AdminDashboard extends StatelessWidget {
           Section('Branches', [for (final b in branches) Card(child: ListTile(leading: const Icon(Icons.local_hospital, color: kBrand), title: Text(b['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${b['city']} • ${b['today_patients']} patients'), trailing: Text(inr(b['today_revenue']), style: const TextStyle(fontWeight: FontWeight.w800))))]),
           Section('Doctor payouts (is mahine)', [FutureBuilder(future: Api.get('/api/doctor-payouts'), builder: (c, s) => !s.hasData ? const LinearProgressIndicator() : Column(children: [for (final p in (s.data as List)) Card(child: ListTile(dense: true, title: Text(p['name']), subtitle: Text('${p['model']} ${p['rate']} • ${p['consultations']} consults • ${p['lab_referrals']} lab referrals'), trailing: Text(inr(p['payout']), style: const TextStyle(fontWeight: FontWeight.w800, color: kBrand))))]))]),
           Section('Audit trail', [FutureBuilder(future: Api.get('/api/audit'), builder: (c, s) => !s.hasData ? const SizedBox() : Column(children: [for (final a in (s.data as List).take(8)) ListTile(dense: true, leading: const Icon(Icons.history, size: 18), title: Text('${a['user_name'] ?? 'system'}: ${a['action']} ${a['entity']}'), subtitle: Text(a['created_at']))]))]),
+          // The same admin console also runs on the website; open it here without leaving the app flow.
+          Card(child: ListTile(
+            leading: const Icon(Icons.open_in_new, color: kBrand),
+            title: Text(I18n.t('Admin console on the web')),
+            subtitle: Text(I18n.t('Open the full console in a browser')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => launchUrl(Uri.parse('${Api.base}/admin'), mode: LaunchMode.externalApplication),
+          )),
         ]);
       });
 }

@@ -83,6 +83,7 @@ String t(String en) => I18n.t(en);
 
 const Map<String, Map<String, String>> _dict = {
   'hinglish': {
+    'The app will use this language everywhere.': 'App har jagah isi bhasha mein chalega.',
     // shell & login
     'Login': 'Login',
     'Logout': 'Logout',
@@ -205,6 +206,7 @@ const Map<String, Map<String, String>> _dict = {
   },
 
   'hi': {
+    'The app will use this language everywhere.': 'ऐप हर जगह इसी भाषा में चलेगा।',
     'Login': 'लॉगिन',
     'Logout': 'लॉगआउट',
     'Password': 'पासवर्ड',
@@ -320,6 +322,7 @@ const Map<String, Map<String, String>> _dict = {
   },
 
   'ur': {
+    'The app will use this language everywhere.': 'ایپ ہر جگہ اسی زبان میں چلے گی۔',
     'Login': 'لاگ ان',
     'Logout': 'لاگ آؤٹ',
     'Password': 'پاس ورڈ',

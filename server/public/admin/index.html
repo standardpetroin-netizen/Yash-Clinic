@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Yash Clinic · Admin console</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root{
+  --blue:#1463F3; --blue-600:#0B3FA8; --blue-050:#EAF1FF; --blue-100:#DCE6F7;
+  --ink:#0B1B3A; --muted:#6B7A99; --line:#E2E9F7; --bg:#F4F8FF; --white:#fff;
+  --green:#0E9F6E; --amber:#B7791F; --red:#D93025; --cyan:#00A6C0;
+  --radius:18px; --shadow:0 1px 2px rgba(11,27,58,.05), 0 12px 30px rgba(11,27,58,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--blue);text-decoration:none}
+h1,h2,h3,h4{margin:0;letter-spacing:-.02em}
+button{font:inherit;cursor:pointer}
+.hide{display:none !important}
+
+/* ---------- login ---------- */
+#login{min-height:100vh;display:grid;place-items:center;padding:24px;
+  background:radial-gradient(900px 520px at 78% -10%,#DCE8FF,transparent),radial-gradient(700px 460px at 8% 108%,#E7F0FF,transparent),var(--bg)}
+.login-card{width:100%;max-width:404px;background:var(--white);border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow);padding:26px}
+.brand{display:flex;align-items:center;gap:11px;margin-bottom:20px}
+.brand-badge{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--blue),#4F8BFF);display:grid;place-items:center;flex:0 0 auto}
+.brand-name{font-weight:900;font-size:17px;letter-spacing:-.02em}
+.brand-sub{font-size:12px;color:var(--muted)}
+label{display:block;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+input,select,textarea{width:100%;padding:12px 13px;border:1px solid var(--blue-100);border-radius:12px;background:var(--white);color:var(--ink);font:inherit;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(20,99,243,.14)}
+.field{margin-bottom:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:12px 16px;background:var(--blue);color:#fff;font-weight:800;box-shadow:0 8px 18px rgba(20,99,243,.22)}
+.btn:hover{background:#0F55D6}
+.btn.block{width:100%}
+.btn.ghost{background:var(--white);color:var(--ink);border:1px solid var(--blue-100);box-shadow:none}
+.btn.ghost:hover{background:var(--blue-050)}
+.btn.sm{padding:7px 11px;border-radius:9px;font-size:12.5px;box-shadow:none}
+.btn.danger{background:var(--red);box-shadow:0 8px 18px rgba(217,48,37,.2)}
+.btn.ok{background:var(--green);box-shadow:0 8px 18px rgba(14,159,110,.2)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.msg{margin-top:12px;font-size:13px;border-radius:10px;padding:10px 12px;display:none}
+.msg.err{display:block;background:#FDECEA;color:#8C1D18;border:1px solid #F7C8C3}
+.msg.info{display:block;background:var(--blue-050);color:var(--blue-600);border:1px solid #C9DCFF}
+.msg.good{display:block;background:#E7F7F0;color:#075E45;border:1px solid #B7E6D3}
+.hint{font-size:12px;color:var(--muted);margin-top:14px;text-align:center}
+
+/* ---------- shell ---------- */
+#app{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh}
+.side{background:var(--white);border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;overflow:auto}
+.side .brand{margin:2px 6px 16px}
+.nav-btn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:11px;border:0;background:transparent;color:var(--ink);font-weight:700;text-align:left;width:100%}
+.nav-btn:hover{background:var(--blue-050)}
+.nav-btn.on{background:var(--blue);color:#fff}
+.nav-btn .ic{width:18px;display:inline-grid;place-items:center;font-size:14px}
+.side-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.main{padding:22px 26px 60px;min-width:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px;flex-wrap:wrap}
+.topbar h1{font-size:23px}
+.topbar .sub{font-size:13px;color:var(--muted)}
+.who{display:flex;align-items:center;gap:10px}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--blue-050);color:var(--blue);display:grid;place-items:center;font-weight:900}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.chip{border:1px solid var(--blue-100);background:var(--white);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700}
+.chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+
+/* ---------- cards ---------- */
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(168px,1fr))}
+.card{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+.kpi .label{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.kpi .val{font-size:27px;font-weight:900;letter-spacing:-.03em;margin-top:6px}
+.kpi .foot{font-size:12px;color:var(--muted);margin-top:2px}
+.kpi.alert .val{color:var(--red)}
+.two{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px}
+.card h3{font-size:15px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+
+/* bars */
+.bars{display:flex;align-items:flex-end;gap:10px;height:132px;padding-top:8px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.bar .fill{width:100%;background:linear-gradient(180deg,#4F8BFF,var(--blue));border-radius:8px 8px 4px 4px;min-height:4px}
+.bar .d{font-size:11px;color:var(--muted);white-space:nowrap}
+
+/* tables */
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:620px}
+th{position:sticky;top:0;background:#F7FAFF;text-align:left;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid #F1F5FD;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#FAFCFF}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:800;letter-spacing:.02em;white-space:nowrap}
+.pill.g{background:#E7F7F0;color:#075E45}
+.pill.a{background:#FFF6E5;color:#8A5A00}
+.pill.r{background:#FDECEA;color:#8C1D18}
+.pill.b{background:var(--blue-050);color:var(--blue-600)}
+.pill.n{background:#F1F5FD;color:var(--muted)}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.empty{padding:26px;text-align:center;color:var(--muted);font-size:13.5px}
+.form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.section{margin-bottom:16px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:10px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px}
+
+/* live flow rail */
+.rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px}
+.stage{background:#F7FAFF;border:1px solid var(--line);border-radius:14px;padding:12px}
+.stage .n{font-size:22px;font-weight:900}
+.stage .l{font-size:11.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:11px 16px;border-radius:12px;font-size:13.5px;font-weight:600;opacity:0;pointer-events:none;transition:.22s;z-index:99;max-width:92vw}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media(max-width:960px){
+  #app{grid-template-columns:1fr}
+  .side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;gap:6px;border-right:0;border-bottom:1px solid var(--line);align-items:center}
+  .side .brand{width:100%;margin:0 0 8px}
+  .nav-btn{width:auto;padding:8px 11px;font-size:13px}
+  .side-foot{display:none}
+  .main{padding:16px 14px 60px}
+  .two{grid-template-columns:1fr}
+  .topbar h1{font-size:19px}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="login">
+  <div class="login-card">
+    <div class="brand">
+      <div class="brand-badge">
+        <svg width="24" height="24" viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 16 L21 26"/><path d="M27 16 L23 26"/>
+          <path d="M21 25 L21 31 C21 52 24 64 37 71 C49 77 62 74 69 66"/>
+          <circle cx="78" cy="57" r="9"/>
+          <path d="M34 43 h32 M44 33 v32" stroke-width="9"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">Yash Clinic</div>
+        <div class="brand-sub">Admin console</div>
+      </div>
+    </div>
+    <div class="field">
+      <label for="lphone">Mobile number</label>
+      <input id="lphone" inputmode="numeric" autocomplete="username" placeholder="9000000001">
+    </div>
+    <div class="field">
+      <label for="lpass">Password</label>
+      <input id="lpass" type="password" autocomplete="current-password" placeholder="••••••••">
+    </div>
+    <button class="btn block" id="loginBtn">Sign in as admin</button>
+    <div class="msg" id="loginMsg"></div>
+    <div class="hint">Staff accounts open the clinic app. This console is for the clinic owner and admin only.</div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hide">
+  <aside class="side">
+    <div class="brand">
+      <div class="brand-badge">
+        <svg width="22" height="22" viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 16 L21 26"/><path d="M27 16 L23 26"/>
+          <path d="M21 25 L21 31 C21 52 24 64 37 71 C49 77 62 74 69 66"/>
+          <circle cx="78" cy="57" r="9"/>
+          <path d="M34 43 h32 M44 33 v32" stroke-width="9"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">Yash Clinic</div>
+        <div class="brand-sub">Admin console</div>
+      </div>
+    </div>
+    <button class="nav-btn on" data-tab="overview"><span class="ic">▦</span> Overview</button>
+    <button class="nav-btn" data-tab="flow"><span class="ic">≡</span> Live flow</button>
+    <button class="nav-btn" data-tab="queue"><span class="ic">#</span> Queue</button>
+    <button class="nav-btn" data-tab="money"><span class="ic">₹</span> Money</button>
+    <button class="nav-btn" data-tab="staff"><span class="ic">★</span> Staff &amp; HR</button>
+    <button class="nav-btn" data-tab="devices"><span class="ic">◉</span> Devices</button>
+    <button class="nav-btn" data-tab="cctv"><span class="ic">▣</span> CCTV</button>
+    <button class="nav-btn" data-tab="audit"><span class="ic">◎</span> Audit trail</button>
+    <button class="nav-btn" data-tab="settings"><span class="ic">⚙</span> Settings</button>
+    <div class="side-foot">
+      <div id="clinicLine" class="small"></div>
+      <a href="/" class="small">← Back to the website</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1 id="tabTitle">Overview</h1>
+        <div class="sub" id="tabSub">Today at a glance</div>
+      </div>
+      <div class="who">
+        <div style="text-align:right">
+          <div style="font-weight:800" id="whoName">—</div>
+          <div class="small muted" id="whoRole">admin</div>
+        </div>
+        <div class="avatar" id="whoAvatar">A</div>
+        <button class="btn ghost sm" id="refreshBtn">Refresh</button>
+        <button class="btn ghost sm" id="logoutBtn">Sign out</button>
+      </div>
+    </div>
+
+    <!-- OVERVIEW -->
+    <section id="tab-overview">
+      <div class="grid kpis section" id="kpis"></div>
+      <div class="two section">
+        <div class="card">
+          <h3>Revenue, last 7 days <span class="small muted" id="weekTotal"></span></h3>
+          <div class="bars" id="weekBars"></div>
+        </div>
+        <div class="card">
+          <h3>Needs attention</h3>
+          <div id="attention" class="small"></div>
+        </div>
+      </div>
+      <div class="card section">
+        <h3>Today's pipeline <span class="small muted">every stage of the patient journey</span></h3>
+        <div class="rail" id="rail"></div>
+      </div>
+    </section>
+
+    <!-- LIVE FLOW -->
+    <section id="tab-flow" class="hide">
+      <div class="card section">
+        <h3>Hardware and pipeline health</h3>
+        <div class="rail" id="rail2"></div>
+        <div class="legend" id="flowLegend"></div>
+      </div>
+      <div class="two">
+        <div class="card">
+          <h3>Devices feeding the clinic</h3>
+          <div class="table-wrap"><table><thead><tr><th>Device</th><th>Category</th><th>Status</th><th>Last seen</th></tr></thead><tbody id="flowDevices"></tbody></table></div>
+        </div>
+        <div class="card">
+          <h3>Stuck right now</h3>
+          <div id="stuck" class="small"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUEUE -->
+    <section id="tab-queue" class="hide">
+      <div class="tabs">
+        <button class="chip on" data-q="today">Today</button>
+        <button class="chip" data-q="waiting">Waiting</button>
+        <button class="chip" data-q="all">All</button>
+      </div>
+      <div class="card section">
+        <h3>Appointments <span class="small muted" id="queueCount"></span></h3>
+        <div class="table-wrap"><table><thead><tr><th>Token</th><th>Patient</th><th>Doctor</th><th>Time</th><th>Status</th><th>Priority</th></tr></thead><tbody id="queueRows"></tbody></table></div>
+      </div>
+      <div class="card">
+        <h3>Website booking requests <span class="small muted">from the homepage form</span></h3>
+        <div class="table-wrap"><table><thead><tr><th>Patient</th><th>Phone</th><th>Preferred</th><th>Problem</th><th></th></tr></thead><tbody id="reqRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- MONEY -->
+    <section id="tab-money" class="hide">
+      <div class="grid kpis section" id="moneyKpis"></div>
+      <div class="card section">
+        <h3>UPI claims waiting for you</h3>
+        <div class="table-wrap"><table><thead><tr><th>Patient</th><th>Bill</th><th>Amount</th><th>UTR</th><th></th></tr></thead><tbody id="claimRows"></tbody></table></div>
+      </div>
+      <div class="two section">
+        <div class="card">
+          <h3>Recent bills</h3>
+          <div class="table-wrap"><table><thead><tr><th>#</th><th>Patient</th><th>Total</th><th>Paid</th><th>Status</th></tr></thead><tbody id="invoiceRows"></tbody></table></div>
+        </div>
+        <div class="card">
+          <h3>Doctor payouts, this month</h3>
+          <div class="table-wrap"><table><thead><tr><th>Doctor</th><th>Consults</th><th>Revenue</th><th>Payout</th></tr></thead><tbody id="payoutRows"></tbody></table></div>
+          <div style="margin-top:12px"><a class="btn ghost sm" id="exportLink" href="#" download>Download billing CSV</a></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAFF -->
+    <section id="tab-staff" class="hide">
+      <div class="card section">
+        <h3>Add a staff member</h3>
+        <div class="form-row">
+          <div><label>Name</label><input id="sName" placeholder="Dr. Anjali Verma"></div>
+          <div><label>Phone</label><input id="sPhone" placeholder="9876500011"></div>
+          <div><label>Role</label><select id="sRole"><option value="doctor">doctor</option><option value="nurse">nurse</option><option value="reception">reception</option><option value="pharmacy">pharmacy</option><option value="lab">lab</option><option value="admin">admin</option></select></div>
+          <div><label>Specialty</label><input id="sSpec" placeholder="General medicine"></div>
+          <div><label>Fee / salary ₹</label><input id="sFee" inputmode="numeric" placeholder="400"></div>
+          <div><button class="btn" id="addStaffBtn">Add staff</button></div>
+        </div>
+        <div class="msg" id="staffMsg"></div>
+      </div>
+      <div class="card section">
+        <h3>Team <span class="small muted" id="staffCount"></span></h3>
+        <div class="table-wrap"><table><thead><tr><th>Name</th><th>Role</th><th>Phone</th><th>Specialty</th><th>License</th><th>Active</th></tr></thead><tbody id="staffRows"></tbody></table></div>
+      </div>
+      <div class="two">
+        <div class="card">
+          <h3>Payroll, this month</h3>
+          <div class="table-wrap"><table><thead><tr><th>Name</th><th>Present</th><th>Leaves</th><th>Net ₹</th></tr></thead><tbody id="payrollRows"></tbody></table></div>
+        </div>
+        <div class="card">
+          <h3>Leave requests</h3>
+          <div class="table-wrap"><table><thead><tr><th>Name</th><th>Dates</th><th>Status</th><th></th></tr></thead><tbody id="leaveRows"></tbody></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEVICES -->
+    <section id="tab-devices" class="hide">
+      <div class="card section">
+        <h3>Connect a device</h3>
+        <div class="form-row">
+          <div><label>Name</label><input id="dName" placeholder="ECG Machine 2"></div>
+          <div><label>Category</label><select id="dCat"><option value="ecg">ecg</option><option value="analyzer">analyzer</option><option value="vitals">vitals</option><option value="biometric">biometric</option><option value="ultrasound">ultrasound</option><option value="xray">xray</option></select></div>
+          <div><label>Protocol</label><select id="dProto"><option value="hl7">hl7</option><option value="astm">astm</option><option value="ble">ble</option><option value="http">http</option><option value="tcp">tcp</option></select></div>
+          <div><label>Host</label><input id="dHost" placeholder="192.168.1.40"></div>
+          <div><label>Port</label><input id="dPort" inputmode="numeric" placeholder="6661"></div>
+          <div><button class="btn" id="addDeviceBtn">Add device</button></div>
+        </div>
+        <div class="msg" id="deviceMsg"></div>
+      </div>
+      <div class="card">
+        <h3>Clinic hardware <span class="small muted" id="deviceCount"></span></h3>
+        <div class="table-wrap"><table><thead><tr><th>Device</th><th>Category</th><th>Protocol</th><th>Location</th><th>Status</th><th>Last seen</th><th></th></tr></thead><tbody id="deviceRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- CCTV -->
+    <section id="tab-cctv" class="hide">
+      <div class="grid kpis section" id="cctvKpis"></div>
+      <div class="two section">
+        <div class="card">
+          <h3>Cameras</h3>
+          <div class="table-wrap"><table><thead><tr><th>Camera</th><th>Zone</th><th>Status</th><th>Last seen</th><th></th></tr></thead><tbody id="cameraRows"></tbody></table></div>
+        </div>
+        <div class="card">
+          <h3>Footfall today <span class="small muted" id="footPeak"></span></h3>
+          <div class="bars" id="footBars"></div>
+          <div class="legend"><span id="footAvg"></span><span id="footNow"></span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Who opened which camera</h3>
+        <div class="table-wrap"><table><thead><tr><th>When</th><th>Camera</th><th>User</th><th>Action</th></tr></thead><tbody id="cctvAuditRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- AUDIT -->
+    <section id="tab-audit" class="hide">
+      <div class="card">
+        <h3>Audit trail <span class="small muted">every sensitive action is logged</span></h3>
+        <div class="table-wrap"><table><thead><tr><th>When</th><th>User</th><th>Action</th><th>Entity</th><th>Detail</th></tr></thead><tbody id="auditRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="hide">
+      <div class="two section">
+        <div class="card">
+          <h3>Clinic</h3>
+          <div id="clinicInfo" class="small"></div>
+        </div>
+        <div class="card">
+          <h3>Patient feedback</h3>
+          <div class="table-wrap"><table><thead><tr><th>Rating</th><th>Comment</th><th>Routed to</th></tr></thead><tbody id="reviewRows"></tbody></table></div>
+        </div>
+      </div>
+      <div class="card section">
+        <h3>Branches</h3>
+        <div class="table-wrap"><table><thead><tr><th>Branch</th><th>City</th><th>Patients today</th><th>Revenue today</th></tr></thead><tbody id="branchRows"></tbody></table></div>
+      </div>
+      <div class="card">
+        <h3>Go live with a clean slate</h3>
+        <p class="small muted" style="margin:0 0 12px">Clears demo patients, appointments, visits, bills, lab and pharmacy orders, device events and feedback. Staff, doctors, drug list, lab tests, devices, cameras, settings and the audit trail stay.</p>
+        <div class="form-row">
+          <div><label>Type CLEAR ALL PATIENT DATA</label><input id="resetPhrase" placeholder="CLEAR ALL PATIENT DATA"></div>
+          <div><button class="btn danger" id="resetBtn">Clear patient data</button></div>
+        </div>
+        <div class="msg" id="resetMsg"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+  var API = '';
+  var token = sessionStorage.getItem('yc_admin_token') || '';
+  var me = null, clinic = null;
+  var cache = {};
+
+  function $(id){ return document.getElementById(id); }
+  function el(tag, cls, text){ var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+  function money(n){ n=Number(n||0); return '₹' + n.toLocaleString('en-IN', {maximumFractionDigits:0}); }
+  function when(s){ if(!s) return '—'; var d=new Date(s); if(isNaN(d)) return s; return d.toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}); }
+  function ago(s){ if(!s) return 'never'; var m=Math.round((Date.now()-new Date(s).getTime())/60000); if(isNaN(m)) return s; if(m<1) return 'just now'; if(m<60) return m+' min ago'; var h=Math.round(m/60); if(h<24) return h+' h ago'; return Math.round(h/24)+' d ago'; }
+  function toast(t){ var b=$('toast'); b.textContent=t; b.classList.add('show'); clearTimeout(b._t); b._t=setTimeout(function(){ b.classList.remove('show'); },2600); }
+  function statusPill(s){
+    var map={ booked:'n', waiting:'a', triaged:'b', 'in-consult':'b', completed:'g', cancelled:'r', pending:'a', paid:'g', partial:'a', unpaid:'r', offline:'r', online:'g', degraded:'a', new:'b', approved:'g', rejected:'r', contacted:'a', dropped:'n' };
+    return el('span','pill '+(map[s]||'n'), String(s||'—').replace(/-/g,' '));
+  }
+
+  function api(path, opts){
+    opts = opts || {};
+    var headers = { 'Accept':'application/json' };
+    if (opts.body) headers['Content-Type']='application/json';
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    return fetch(API + path, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function(r){
+      if (r.status === 401) { signOut(true); throw new Error('Session expired, sign in again.'); }
+      return r.text().then(function(t){
+        var data = null; try { data = t ? JSON.parse(t) : null; } catch(e) { data = t; }
+        if (!r.ok) { throw new Error((data && data.error) || ('Request failed (' + r.status + ')')); }
+        return data;
+      });
+    });
+  }
+
+  /* ---------------- auth ---------------- */
+  function signOut(expired){
+    token=''; me=null; sessionStorage.removeItem('yc_admin_token');
+    $('app').classList.add('hide'); $('login').classList.remove('hide');
+    if (expired) showLoginMsg('Your session ended. Please sign in again.', 'err');
+  }
+  function showLoginMsg(t, kind){ var m=$('loginMsg'); m.className='msg '+(kind||'err'); m.textContent=t; }
+
+  $('loginBtn').addEventListener('click', function(){
+    var phone=$('lphone').value.trim(), pass=$('lpass').value;
+    if(!phone || !pass){ showLoginMsg('Enter your mobile number and password.'); return; }
+    $('loginBtn').disabled = true; showLoginMsg('Signing in…','info');
+    fetch('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({phone:phone,password:pass}) })
+      .then(function(r){ return r.text().then(function(t){ var d=null; try{ d=JSON.parse(t);}catch(e){} if(!r.ok) throw new Error((d&&d.error)||'Login failed'); return d; }); })
+      .then(function(d){
+        if (!d.user || d.user.role !== 'admin') throw new Error('This account is not an admin. Use the clinic app for staff logins.');
+        token = d.token; me = d.user; clinic = d.clinic || null;
+        sessionStorage.setItem('yc_admin_token', token);
+        boot();
+      })
+      .catch(function(e){ showLoginMsg(e.message || 'Login failed'); })
+      .then(function(){ $('loginBtn').disabled = false; });
+  });
+  $('lpass').addEventListener('keydown', function(e){ if(e.key==='Enter') $('loginBtn').click(); });
+
+  /* ---------------- boot ---------------- */
+  function boot(){
+    $('login').classList.add('hide'); $('app').classList.remove('hide');
+    $('whoName').textContent = me.name || 'Admin';
+    $('whoRole').textContent = 'Administrator';
+    $('whoAvatar').textContent = (me.name||'A').trim().charAt(0).toUpperCase();
+    if (clinic) {
+      $('clinicLine').textContent = (clinic.name||'Yash Clinic') + (clinic.city ? ' · ' + clinic.city : '');
+      $('clinicInfo').innerHTML = '<div><b>' + (clinic.name||'Yash Clinic') + '</b></div>' +
+        '<div class="muted">' + [clinic.address, clinic.city, clinic.phone].filter(Boolean).join(' · ') + '</div>';
+    }
+    loadTab('overview');
+  }
+
+  $('logoutBtn').addEventListener('click', function(){ signOut(false); });
+  $('refreshBtn').addEventListener('click', function(){ loadTab(current, true); toast('Refreshed'); });
+
+  /* ---------------- tabs ---------------- */
+  var current = 'overview';
+  var titles = {
+    overview:['Overview','Today at a glance'],
+    flow:['Live flow','Patients, staff and hardware in one pipeline'],
+    queue:['Queue','Who is waiting and who is with the doctor'],
+    money:['Money','Collections, claims and payouts'],
+    staff:['Staff & HR','Team, payroll and leave'],
+    devices:['Devices','Clinic hardware connected to the software'],
+    cctv:['CCTV','Cameras, footfall and privacy audit'],
+    audit:['Audit trail','Every sensitive action, in order'],
+    settings:['Settings','Clinic, branches and a clean start']
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('.nav-btn'), function(b){
+    b.addEventListener('click', function(){
+      Array.prototype.forEach.call(document.querySelectorAll('.nav-btn'), function(x){ x.classList.remove('on'); });
+      b.classList.add('on');
+      loadTab(b.dataset.tab);
+    });
+  });
+  function loadTab(name, force){
+    current = name;
+    Array.prototype.forEach.call(document.querySelectorAll('.main > section'), function(s){ s.classList.add('hide'); });
+    $('tab-'+name).classList.remove('hide');
+    $('tabTitle').textContent = titles[name][0];
+    $('tabSub').textContent = titles[name][1];
+    var loaders = { overview:loadOverview, flow:loadFlow, queue:loadQueue, money:loadMoney, staff:loadStaff, devices:loadDevices, cctv:loadCctv, audit:loadAudit, settings:loadSettings };
+    (loaders[name]||function(){})(force);
+  }
+
+  /* ---------------- overview ---------------- */
+  function kpi(label, val, foot, alert){
+    var c = el('div','card kpi'+(alert?' alert':''));
+    c.appendChild(el('div','label',label));
+    c.appendChild(el('div','val',val));
+    if (foot) c.appendChild(el('div','foot',foot));
+    return c;
+  }
+  function loadOverview(){
+    api('/api/dashboard').then(function(d){
+      var k = $('kpis'); k.innerHTML='';
+      k.appendChild(kpi('Patients today', d.patients_today, 'appointments booked'));
+      k.appendChild(kpi('Waiting now', d.waiting, 'checked in, not seen'));
+      k.appendChild(kpi('Seen today', d.completed, 'consultations closed'));
+      k.appendChild(kpi('Collected today', money(d.revenue_today), 'cash + UPI + card'));
+      k.appendChild(kpi('Outstanding', money(d.outstanding), 'unpaid bills', d.outstanding>0));
+      k.appendChild(kpi('Total patients', d.total_patients, 'registered UHIDs'));
+      k.appendChild(kpi('Lab pending', d.pending_lab, 'samples to report'));
+      k.appendChild(kpi('Pharmacy pending', d.pending_pharmacy, 'prescriptions to dispense'));
+      k.appendChild(kpi('Devices offline', d.devices_offline, 'hardware not reporting', d.devices_offline>0));
+      k.appendChild(kpi('Cameras offline', d.cameras_offline, 'CCTV not reporting', d.cameras_offline>0));
+
+      var week = d.week_revenue || [];
+      var max = Math.max.apply(null, week.map(function(w){ return w.s; }).concat([1]));
+      var total = week.reduce(function(s,w){ return s+w.s; },0);
+      $('weekTotal').textContent = money(total) + ' in 7 days';
+      var bars = $('weekBars'); bars.innerHTML='';
+      if (!week.length) bars.appendChild(el('div','empty','No revenue recorded yet.'));
+      week.forEach(function(w){
+        var b = el('div','bar');
+        var fill = el('div','fill'); fill.style.height = Math.max(4, Math.round((w.s/max)*108)) + 'px';
+        fill.title = money(w.s);
+        b.appendChild(fill);
+        b.appendChild(el('div','d', String(w.d).slice(5)));
+        bars.appendChild(b);
+      });
+
+      var att = $('attention'); att.innerHTML='';
+      var items = [];
+      (d.license_alerts||[]).forEach(function(u){ items.push(['expiring', u.name + ' · license ' + u.license_expiry]); });
+      if (d.devices_offline) items.push(['offline', d.devices_offline + ' device(s) not reporting']);
+      if (d.cameras_offline) items.push(['offline', d.cameras_offline + ' camera(s) offline']);
+      if (d.outstanding>0) items.push(['money', money(d.outstanding) + ' still to collect']);
+      if (!items.length) att.appendChild(el('div','empty','Nothing needs you right now.'));
+      items.forEach(function(it){
+        var row = el('div'); row.style.cssText='display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #F1F5FD';
+        var dot = el('span','dot'); dot.style.background = it[0]==='money' ? 'var(--blue)' : it[0]==='offline' ? 'var(--red)' : 'var(--amber)'; dot.style.marginTop='6px';
+        row.appendChild(dot); row.appendChild(el('div',null,it[1]));
+        att.appendChild(row);
+      });
+      loadRail('rail');
+    }).catch(function(e){ $('kpis').innerHTML=''; $('kpis').appendChild(el('div','card kpi','Could not load dashboard', e.message)); });
+  }
+
+  function loadRail(target){
+    return api('/api/sync/status').then(function(s){
+      var stages = s.stages || s;
+      var box = $(target); if(!box) return; box.innerHTML='';
+      (Array.isArray(stages)?stages:[]).forEach(function(st){
+        var c = el('div','stage');
+        c.appendChild(el('div','n', String(st.n)));
+        c.appendChild(el('div','l', st.label));
+        box.appendChild(c);
+      });
+      if (s.devices && target==='rail') { /* nothing extra */ }
+      return s;
+    }).catch(function(){ var box=$(target); if(box) box.innerHTML='<div class="empty">Pipeline status unavailable.</div>'; });
+  }
+
+  /* ---------------- live flow ---------------- */
+  function loadFlow(){
+    loadRail('rail2').then(function(s){
+      if (!s) return;
+      var leg = $('flowLegend'); leg.innerHTML='';
+      var chips = [];
+      var devs = s.devices || [], cams = s.cameras || [];
+      var dOn = devs.filter(function(d){ return d.status !== 'offline'; }).length;
+      var cOn = cams.filter(function(c){ return c.status !== 'offline'; }).length;
+      chips.push(['Devices online', dOn + '/' + devs.length, dOn === devs.length ? 'var(--green)' : 'var(--amber)']);
+      chips.push(['Cameras online', cOn + '/' + cams.length, cOn === cams.length ? 'var(--green)' : 'var(--red)']);
+      chips.push(['Pipeline', s.healthy ? 'healthy' : 'needs a look', s.healthy ? 'var(--green)' : 'var(--amber)']);
+      chips.forEach(function(c){
+        var sp = el('span'); var d = el('span','dot'); d.style.background=c[2];
+        sp.appendChild(d); sp.appendChild(document.createTextNode(c[0] + ': ' + c[1])); leg.appendChild(sp);
+      });
+      var stuck = $('stuck'); stuck.innerHTML='';
+      var list = s.stuck || s.alerts || [];
+      if (!list.length) stuck.appendChild(el('div','empty','Nothing stuck. The queue is moving.'));
+      list.slice(0,12).forEach(function(x){
+        var row = el('div',null, typeof x === 'string' ? x : (x.message || x.text || JSON.stringify(x)));
+        row.style.cssText='padding:7px 0;border-bottom:1px solid #F1F5FD';
+        stuck.appendChild(row);
+      });
+    });
+    api('/api/devices').then(function(ds){
+      var tb = $('flowDevices'); tb.innerHTML='';
+      if (!ds.length) tb.innerHTML = '<tr><td colspan="4" class="empty">No devices yet.</td></tr>';
+      ds.slice(0,10).forEach(function(d){
+        var tr = el('tr');
+        tr.appendChild(el('td',null,d.name));
+        tr.appendChild(el('td',null,d.category));
+        var td = el('td'); td.appendChild(statusPill(d.status || (d.stale?'offline':'online'))); tr.appendChild(td);
+        tr.appendChild(el('td',null,ago(d.last_seen)));
+        tb.appendChild(tr);
+      });
+    }).catch(function(){});
+  }
+
+  /* ---------------- queue ---------------- */
+  var qMode='today';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-q]'), function(b){
+    b.addEventListener('click', function(){
+      Array.prototype.forEach.call(document.querySelectorAll('[data-q]'), function(x){ x.classList.remove('on'); });
+      b.classList.add('on'); qMode=b.dataset.q; loadQueue(true);
+    });
+  });
+  function loadQueue(force){
+    var today = new Date().toISOString().slice(0,10);
+    var q = '/api/appointments?';
+    if (qMode==='today') q += 'date=' + today;
+    if (qMode==='waiting') q += 'status=waiting';
+    api(q).then(function(rows){
+      var tb = $('queueRows'); tb.innerHTML='';
+      $('queueCount').textContent = rows.length + ' row(s)';
+      if (!rows.length) tb.innerHTML='<tr><td colspan="6" class="empty">Nothing here right now.</td></tr>';
+      rows.slice(0,80).forEach(function(a){
+        var tr = el('tr');
+        tr.appendChild(el('td',null,'#' + a.token));
+        var p = el('td'); p.innerHTML = '<b>' + (a.patient_name||a.name||'Patient') + '</b>' + (a.uhid? '<div class="small muted">'+a.uhid+'</div>':'');
+        tr.appendChild(p);
+        tr.appendChild(el('td',null,a.doctor_name||'—'));
+        tr.appendChild(el('td',null,(a.slot_time||a.time||a.date||'—')));
+        var st = el('td'); st.appendChild(statusPill(a.status)); tr.appendChild(st);
+        tr.appendChild(el('td',null,a.priority||'normal'));
+        tb.appendChild(tr);
+      });
+    }).catch(function(e){ $('queueRows').innerHTML='<tr><td colspan="6" class="empty">'+e.message+'</td></tr>'; });
+
+    api('/api/appointment-requests').then(function(rows){
+      var tb = $('reqRows'); tb.innerHTML='';
+      if (!rows.length) tb.innerHTML='<tr><td colspan="5" class="empty">No new website requests.</td></tr>';
+      rows.forEach(function(r){
+        var tr = el('tr');
+        tr.appendChild(el('td',null,r.name||r.patient_name||'—'));
+        tr.appendChild(el('td',null,r.phone||'—'));
+        tr.appendChild(el('td',null,[r.preferred_date||r.date, r.preferred_time||r.time].filter(Boolean).join(' ')||'—'));
+        tr.appendChild(el('td',null,r.problem||r.reason||'—'));
+        var td = el('td'); var wrap = el('div','row-actions');
+        [['contacted','Mark contacted'],['booked','Booked'],['dropped','Drop']].forEach(function(pair){
+          var b = el('button','btn ghost sm', pair[1]);
+          b.addEventListener('click', function(){
+            api('/api/appointment-requests/'+r.id, { method:'PUT', body:{ status: pair[0] } })
+              .then(function(){ toast('Request marked ' + pair[0]); loadQueue(true); })
+              .catch(function(e){ toast(e.message); });
+          });
+          wrap.appendChild(b);
+        });
+        td.appendChild(wrap); tr.appendChild(td);
+        tb.appendChild(tr);
+      });
+    }).catch(function(){});
+  }
+
+  /* ---------------- money ---------------- */
+  function loadMoney(){
+    var today = new Date().toISOString().slice(0,10);
+    api('/api/billing/reconciliation?date=' + today).then(function(r){
+      var k = $('moneyKpis'); k.innerHTML='';
+      k.appendChild(kpi('Billed today', money(r.billed), r.invoices + ' bills'));
+      k.appendChild(kpi('Collected', money(r.collected), 'all modes'));
+      k.appendChild(kpi('Outstanding', money(r.outstanding), 'to collect', r.outstanding>0));
+      k.appendChild(kpi('Shift', r.closed?'Closed':'Open', r.closed?'reconciled':'still running'));
+      var modes = r.by_mode||{};
+      Object.keys(modes).forEach(function(m){ k.appendChild(kpi(m.toUpperCase(), money(modes[m]), 'collected today')); });
+    }).catch(function(){ $('moneyKpis').innerHTML='<div class="card kpi">Reconciliation unavailable</div>'; });
+
+    api('/api/upi-claims').then(function(rows){
+      var tb=$('claimRows'); tb.innerHTML='';
+      if(!rows.length) tb.innerHTML='<tr><td colspan="5" class="empty">No pending UPI claims.</td></tr>';
+      rows.forEach(function(c){
+        var tr=el('tr');
+        tr.appendChild(el('td',null,(c.patient_name||'Patient') + (c.uhid?' · '+c.uhid:'')));
+        tr.appendChild(el('td',null,'#'+c.invoice_id));
+        tr.appendChild(el('td',null,money(c.amount)));
+        tr.appendChild(el('td',null,c.utr||'—'));
+        var td=el('td'); var w=el('div','row-actions');
+        var ok=el('button','btn ok sm','Approve'), no=el('button','btn ghost sm','Reject');
+        ok.addEventListener('click',function(){ api('/api/upi-claims/'+c.id+'/decide',{method:'POST',body:{approve:true}}).then(function(){toast('Claim approved');loadMoney();}).catch(function(e){toast(e.message);}); });
+        no.addEventListener('click',function(){ api('/api/upi-claims/'+c.id+'/decide',{method:'POST',body:{approve:false}}).then(function(){toast('Claim rejected');loadMoney();}).catch(function(e){toast(e.message);}); });
+        w.appendChild(ok); w.appendChild(no); td.appendChild(w); tr.appendChild(td);
+        tb.appendChild(tr);
+      });
+    }).catch(function(){});
+
+    api('/api/invoices').then(function(rows){
+      var tb=$('invoiceRows'); tb.innerHTML='';
+      if(!rows.length) tb.innerHTML='<tr><td colspan="5" class="empty">No bills yet.</td></tr>';
+      rows.slice(0,20).forEach(function(i){
+        var tr=el('tr');
+        tr.appendChild(el('td',null,'#'+i.id));
+        tr.appendChild(el('td',null,i.patient_name||'—'));
+        tr.appendChild(el('td',null,money(i.total)));
+        tr.appendChild(el('td',null,money(i.paid)));
+        var st=el('td'); st.appendChild(statusPill(i.status)); tr.appendChild(st);
+        tb.appendChild(tr);
+      });
+    }).catch(function(){});
+
+    api('/api/doctor-payouts').then(function(rows){
+      var tb=$('payoutRows'); tb.innerHTML='';
+      if(!rows.length) tb.innerHTML='<tr><td colspan="4" class="empty">No doctors yet.</td></tr>';
+      rows.forEach(function(p){
+        var tr=el('tr');
+        tr.appendChild(el('td',null,p.name));
+        tr.appendChild(el('td',null,String(p.consultations)));
+        tr.appendChild(el('td',null,money(p.revenue)));
+        tr.appendChild(el('td',null,money(p.payout)));
+        tb.appendChild(tr);
+      });
+    }).catch(function(){});
+
+    var ex=$('exportLink');
+    ex.onclick=function(ev){
+      ev.preventDefault();
+      fetch('/api/billing/export', { headers:{ Authorization:'Bearer '+token } })
+        .then(function(r){ if(!r.ok) throw new Error('Export failed'); return r.blob(); })
+        .then(function(b){ var u=URL.createObjectURL(b); var a=document.createElement('a'); a.href=u; a.download='yash-billing.csv'; a.click(); URL.revokeObjectURL(u); toast('Billing CSV downloaded'); })
+        .catch(function(e){ toast(e.message); });
+    };
+  }
+
+  /* ---------------- staff ---------------- */
+  function loadStaff(){
+    api('/api/staff').then(function(rows){
+      var tb=$('staffRows'); tb.innerHTML='';
+      $('staffCount').textContent = rows.length + ' people';
+      rows.forEach(function(u){
+        var tr=el('tr');
+        tr.appendChild(el('td',null,u.name));
+        tr.appendChild(el('td',null,u.role));
+        tr.appendChild(el('td',null,u.phone||'—'));
+        tr.appendChild(el('td',null,u.specialty||'—'));
+        var lic=el('td');
+        if(u.license_alert){ lic.appendChild(el('span','pill '+(u.license_alert==='expired'?'r':'a'), u.license_alert)); }
+        else lic.textContent = u.license_expiry || '—';
+        tr.appendChild(lic);
+        var act=el('td'); var w=el('div','row-actions');
+        var b=el('button','btn ghost sm', u.active ? 'Disable' : 'Enable');
+        b.addEventListener('click', function(){
+          api('/api/staff/'+u.id, { method:'PUT', body:{ active: u.active ? 0 : 1 } })
+            .then(function(){ toast(u.name + (u.active?' disabled':' enabled')); loadStaff(); })
+            .catch(function(e){ toast(e.message); });
+        });
+        w.appendChild(b); act.appendChild(w); tr.appendChild(act);
+        tb.appendChild(tr);
+      });
+    }).catch(function(e){ $('staffRows').innerHTML='<tr><td colspan="6" class="empty">'+e.message+'</td></tr>'; });
+
+    api('/api/payroll').then(function(pay){
+      var rows = (pay && pay.rows) ? pay.rows : (Array.isArray(pay) ? pay : []);
+      var tb=$('payrollRows'); tb.innerHTML='';
+      if(!rows.length) tb.innerHTML='<tr><td colspan="4" class="empty">No payroll rows.</td></tr>';
+      rows.forEach(function(p){
+        var tr=el('tr');
+        tr.appendChild(el('td',null,p.name||p.user_name||'—'));
+        tr.appendChild(el('td',null,String(p.present!=null?p.present:p.present_days!=null?p.present_days:'—')));
+        tr.appendChild(el('td',null,String(p.leaves!=null?p.leaves:'—')));
+        tr.appendChild(el('td',null,money(p.net!=null?p.net:p.net_pay)));
+        tb.appendChild(tr);
+      });
+    }).catch(function(){});
+
+    api('/api/leaves').then(function(rows){
+      var tb=$('leaveRows'); tb.innerHTML='';
+      var pend = rows.filter(function(l){ return l.status==='pending'; });
+      if(!pend.length) tb.innerHTML='<tr><td colspan="4" class="empty">No leave requests waiting.</td></tr>';
+      pend.forEach(function(l){
+        var tr=el('tr');
+        tr.appendChild(el('td',null,l.name||'—'));
+        tr.appendChild(el('td',null,(l.from_date||'')+' → '+(l.to_date||'')));
+        var st=el('td'); st.appendChild(statusPill(l.status)); tr.appendChild(st);
+        var td=el('td'); var w=el('div','row-actions');
+        var ok=el('button','btn ok sm','Approve'), no=el('button','btn ghost sm','Reject');
+        ok.addEventListener('click',function(){ api('/api/leaves/'+l.id+'/decide',{method:'POST',body:{status:'approved'}}).then(function(){toast('Leave approved');loadStaff();}).catch(function(e){toast(e.message);}); });
+        no.addEventListener('click',function(){ api('/api/leaves/'+l.id+'/decide',{method:'POST',body:{status:'rejected'}}).then(function(){toast('Leave rejected');loadStaff();}).catch(function(e){toast(e.message);}); });
+        w.appendChild(ok); w.appendChild(no); td.appendChild(w); tr.appendChild(td);
+        tb.appendChild(tr);
+      });
+    }).catch(function(){});
+  }
+
+  $('addStaffBtn').addEventListener('click', function(){
+    var body = {
+      name: $('sName').value.trim(), phone: $('sPhone').value.trim(), role: $('sRole').value,
+      specialty: $('sSpec').value.trim() || undefined,
+      fee: Number($('sFee').value || 0), salary: Number($('sFee').value || 0)
+    };
+    var m=$('staffMsg');
+    if(!body.name || !body.phone){ m.className='msg err'; m.textContent='Name and phone are required.'; return; }
+    api('/api/staff', { method:'POST', body: body }).then(function(){
+      m.className='msg good'; m.textContent = body.name + ' added. They sign in with the phone number and the temporary password welcome123.';
+      $('sName').value=''; $('sPhone').value=''; $('sSpec').value=''; $('sFee').value='';
+      loadStaff();
+    }).catch(function(e){ m.className='msg err'; m.textContent=e.message; });
+  });
+
+  /* ---------------- devices ---------------- */
+  function loadDevices(){
+    api('/api/devices').then(function(rows){
+      var tb=$('deviceRows'); tb.innerHTML='';
+      $('deviceCount').textContent = rows.length + ' devices';
+      if(!rows.length) tb.innerHTML='<tr><td colspan="7" class="empty">No devices connected yet.</td></tr>';
+      rows.forEach(function(d){
+        var tr=el('tr');
+        tr.appendChild(el('td',null,d.name));
+        tr.appendChild(el('td',null,d.category));
+        tr.appendChild(el('td',null,d.protocol||'—'));
+        tr.appendChild(el('td',null,d.location||'—'));
+        var st=el('td'); st.appendChild(statusPill(d.status||(d.stale?'offline':'online'))); tr.appendChild(st);
+        tr.appendChild(el('td',null,ago(d.last_seen)));
+        var td=el('td'); var w=el('div','row-actions');
+        var t=el('button','btn ghost sm','Test');
+        t.addEventListener('click', function(){
+          t.disabled=true;
+          api('/api/devices/'+d.id+'/test',{method:'POST'}).then(function(r){ toast(r.message || (r.ok?'Device reachable':'No response')); })
+            .catch(function(e){ toast(e.message); }).then(function(){ t.disabled=false; });
+        });
+        w.appendChild(t); td.appendChild(w); tr.appendChild(td);
+        tb.appendChild(tr);
+      });
+    }).catch(function(e){ $('deviceRows').innerHTML='<tr><td colspan="7" class="empty">'+e.message+'</td></tr>'; });
+  }
+  $('addDeviceBtn').addEventListener('click', function(){
+    var body={ name:$('dName').value.trim(), category:$('dCat').value, protocol:$('dProto').value, host:$('dHost').value.trim()||null, port:Number($('dPort').value||0)||null };
+    var m=$('deviceMsg');
+    if(!body.name){ m.className='msg err'; m.textContent='Give the device a name.'; return; }
+    api('/api/devices',{method:'POST',body:body}).then(function(r){
+      m.className='msg good'; m.textContent='Device added. Edge agent token: ' + r.token;
+      $('dName').value=''; $('dHost').value=''; $('dPort').value='';
+      loadDevices();
+    }).catch(function(e){ m.className='msg err'; m.textContent=e.message; });
+  });
+
+  /* ---------------- cctv ---------------- */
+  function loadCctv(){
+    api('/api/cctv/health').then(function(h){
+      var k=$('cctvKpis'); k.innerHTML='';
+      k.appendChild(kpi('Cameras', h.total, 'in the clinic'));
+      k.appendChild(kpi('Online', h.online, 'streaming', false));
+      k.appendChild(kpi('Offline', (h.offline||[]).length, 'not reporting', (h.offline||[]).length>0));
+      (h.nvr||[]).forEach(function(n){ k.appendChild(kpi(n.name, n.status, 'disk ' + n.disk_used_pct + '% used')); });
+    }).catch(function(){ $('cctvKpis').innerHTML=''; });
+
+    api('/api/cctv/cameras').then(function(rows){
+      var tb=$('cameraRows'); tb.innerHTML='';
+      if(!rows.length) tb.innerHTML='<tr><td colspan="5" class="empty">No cameras configured.</td></tr>';
+      rows.forEach(function(c){
+        var tr=el('tr');
+        tr.appendChild(el('td',null,c.name));
+        tr.appendChild(el('td',null,c.zone||'—'));
+        var st=el('td'); st.appendChild(statusPill(c.status)); tr.appendChild(st);
+        tr.appendChild(el('td',null,ago(c.last_seen)));
+        var td=el('td'); var w=el('div','row-actions');
+        var v=el('button','btn ghost sm','Open view');
+        v.addEventListener('click', function(){
+          api('/api/cctv/cameras/'+c.id+'/view',{method:'POST'}).then(function(r){ toast(r.message || 'Camera view opened and logged'); loadCctv(); })
+            .catch(function(e){ toast(e.message); });
+        });
+        var ex=el('button','btn ghost sm','Export clip');
+        ex.addEventListener('click', function(){
+          api('/api/cctv/cameras/'+c.id+'/export',{method:'POST',body:{minutes:10}}).then(function(r){ toast(r.message || 'Clip export requested'); })
+            .catch(function(e){ toast(e.message); });
+        });
+        w.appendChild(v); if(!c.sensitive) w.appendChild(ex); td.appendChild(w); tr.appendChild(td);
+        tb.appendChild(tr);
+      });
+    }).catch(function(e){ $('cameraRows').innerHTML='<tr><td colspan="5" class="empty">'+e.message+'</td></tr>'; });
+
+    api('/api/cctv/footfall').then(function(f){
+      var rows=f.rows||[]; var max=Math.max.apply(null, rows.map(function(r){return r.count;}).concat([1]));
+      $('footPeak').textContent = f.peak_hour!=null ? ('peak ' + f.peak_hour + ':00') : '';
+      $('footAvg').textContent = 'Average wait in lobby: ' + (f.avg_dwell_min||0) + ' min';
+      $('footNow').textContent = 'In the clinic now: ' + (f.occupancy_now||0);
+      var bars=$('footBars'); bars.innerHTML='';
+      if(!rows.length){ bars.appendChild(el('div','empty','Footfall starts recording with the cameras.')); return; }
+      rows.forEach(function(r){
+        var b=el('div','bar'); var fill=el('div','fill');
+        fill.style.height=Math.max(4,Math.round((r.count/max)*108))+'px'; fill.title=r.count+' people';
+        b.appendChild(fill); b.appendChild(el('div','d', r.hour + 'h')); bars.appendChild(b);
+      });
+    }).catch(function(){});
+
+    api('/api/cctv/audit').then(function(rows){
+      var tb=$('cctvAuditRows'); tb.innerHTML='';
+      if(!rows||!rows.length) tb.innerHTML='<tr><td colspan="4" class="empty">No camera access logged yet.</td></tr>';
+      (rows||[]).slice(0,30).forEach(function(a){
+        var tr=el('tr');
+        tr.appendChild(el('td',null,when(a.at||a.created_at)));
+        tr.appendChild(el('td',null,String(a.camera_id||a.camera_name||'—')));
+        tr.appendChild(el('td',null,a.user_name||String(a.user_id||'—')));
+        tr.appendChild(el('td',null,a.action||'—'));
+        tb.appendChild(tr);
+      });
+    }).catch(function(){});
+  }
+
+  /* ---------------- audit ---------------- */
+  function loadAudit(){
+    api('/api/audit').then(function(rows){
+      var tb=$('auditRows'); tb.innerHTML='';
+      if(!rows.length) tb.innerHTML='<tr><td colspan="5" class="empty">Nothing logged yet.</td></tr>';
+      rows.slice(0,120).forEach(function(a){
+        var tr=el('tr');
+        tr.appendChild(el('td',null,when(a.created_at||a.at)));
+        tr.appendChild(el('td',null,a.user_name||String(a.user_id||'—')));
+        tr.appendChild(el('td',null,a.action||'—'));
+        tr.appendChild(el('td',null,(a.entity||'—') + (a.entity_id? ' #'+a.entity_id : '')));
+        tr.appendChild(el('td',null,a.detail? String(a.detail).slice(0,80) : '—'));
+        tb.appendChild(tr);
+      });
+    }).catch(function(e){ $('auditRows').innerHTML='<tr><td colspan="5" class="empty">'+e.message+'</td></tr>'; });
+  }
+
+  /* ---------------- settings ---------------- */
+  function loadSettings(){
+    api('/api/branches').then(function(rows){
+      var tb=$('branchRows'); tb.innerHTML='';
+      if(!rows.length) tb.innerHTML='<tr><td colspan="4" class="empty">No branches.</td></tr>';
+      rows.forEach(function(b){
+        var tr=el('tr');
+        tr.appendChild(el('td',null,b.name));
+        tr.appendChild(el('td',null,b.city||'—'));
+        tr.appendChild(el('td',null,String(b.today_patients)));
+        tr.appendChild(el('td',null,money(b.today_revenue)));
+        tb.appendChild(tr);
+      });
+    }).catch(function(){});
+    api('/api/reviews').then(function(rows){
+      var tb=$('reviewRows'); tb.innerHTML='';
+      if(!rows.length) tb.innerHTML='<tr><td colspan="3" class="empty">No feedback yet.</td></tr>';
+      rows.slice(0,15).forEach(function(r){
+        var tr=el('tr');
+        tr.appendChild(el('td',null,String(r.rating)+' ★'));
+        tr.appendChild(el('td',null,(r.comment||'—').slice(0,70)));
+        tr.appendChild(el('td',null,r.routed||'—'));
+        tb.appendChild(tr);
+      });
+    }).catch(function(){});
+  }
+
+  $('resetBtn').addEventListener('click', function(){
+    var phrase=$('resetPhrase').value.trim(), m=$('resetMsg');
+    if(phrase!=='CLEAR ALL PATIENT DATA'){ m.className='msg err'; m.textContent='Type the phrase exactly: CLEAR ALL PATIENT DATA'; return; }
+    if(!confirm('This clears every patient, appointment, bill and order. Staff and settings stay. Continue?')) return;
+    $('resetBtn').disabled=true;
+    api('/api/admin/reset-demo-data',{method:'POST',body:{confirm:phrase}}).then(function(r){
+      m.className='msg good'; m.textContent='Cleared. UHIDs restart at YC-000001. Kept: ' + (r.kept||'staff and settings') + '.';
+      $('resetPhrase').value=''; loadTab('overview', true);
+    }).catch(function(e){ m.className='msg err'; m.textContent=e.message; })
+      .then(function(){ $('resetBtn').disabled=false; });
+  });
+
+  /* ---------------- resume session ---------------- */
+  if (token) {
+    api('/api/me').then(function(u){
+      me = u.user || u; clinic = u.clinic || null;
+      if (!me || me.role !== 'admin') { signOut(true); return; }
+      boot();
+    }).catch(function(){ signOut(true); });
+  }
+})();
+</script>
+</body>
+</html>

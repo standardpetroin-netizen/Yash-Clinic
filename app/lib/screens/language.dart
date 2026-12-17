@@ -32,10 +32,10 @@ class LanguageScreen extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(height: 20),
-                const Text('Choose your language', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: kInk)),
+                Text(I18n.t('Choose your language'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: kInk)),
                 const SizedBox(height: 4),
-                const Text('The app will use this language everywhere. You can change it later from the menu.',
-                    style: TextStyle(fontSize: 12.5, color: kMuted)),
+                Text('${I18n.t('The app will use this language everywhere.')} ${I18n.t('You can change this later from the menu.')}',
+                    style: const TextStyle(fontSize: 12.5, color: kMuted)),
                 const SizedBox(height: 16),
                 LayoutBuilder(builder: (context, c) {
                   final cols = c.maxWidth > 560 ? 3 : 2;

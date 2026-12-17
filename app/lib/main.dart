@@ -26,9 +26,14 @@ class YashClinicApp extends StatelessWidget {
         builder: (context, _, __) => MaterialApp(
           title: 'Yash Clinic', debugShowCheckedModeBanner: false, theme: buildTheme(),
           // Urdu reads right to left; every other language keeps the LTR layout.
-          builder: (context, child) => Directionality(
-            textDirection: I18n.isRtl ? TextDirection.rtl : TextDirection.ltr,
-            child: child ?? const SizedBox.shrink(),
+          // The key rebuilds the screens when the language changes, so a switch
+          // applies immediately instead of after the next navigation.
+          builder: (context, child) => KeyedSubtree(
+            key: ValueKey('lang-${I18n.code}'),
+            child: Directionality(
+              textDirection: I18n.isRtl ? TextDirection.rtl : TextDirection.ltr,
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
           home: const Gate(),
         ),
