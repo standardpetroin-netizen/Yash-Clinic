@@ -100,3 +100,15 @@ Keep 30 days and copy off-server (S3/Drive). The `documents` table holds ECG/ima
 - Single clinic: this setup is enough; SQLite handles a busy OPD comfortably.
 - Multi-branch with many concurrent writers: move to PostgreSQL (swap `better-sqlite3` calls in `server/db.js` for a `pg` pool), and run one Edge Agent (MediaMTX relay) per site.
 - Always serve the API over HTTPS: the app disables cleartext traffic in production (cleartext is enabled only for LAN commissioning).
+
+## Go-live: clearing the demo data
+
+The server ships with a demo clinic (three sample patients) so every screen has something to show.
+Before the first real patient, an admin can clear all patient-side records in one call. Staff, doctors, drug and lab catalogues, devices, cameras, settings and the audit trail are kept, and the next patient gets `YC-000001`.
+
+```
+POST /api/admin/reset-demo-data      (admin token)
+{ "confirm": "CLEAR ALL PATIENT DATA" }
+```
+
+It refuses without the exact phrase, is admin-only, runs in one transaction (all or nothing) and is written to the audit trail.

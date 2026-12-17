@@ -956,6 +956,26 @@ app.get('/api/sync/status', auth(['admin', 'reception', 'doctor', 'nurse']), (re
   res.json({ at: nowIso(), stages, devices, cameras: Object.fromEntries(cams.map((x) => [x.status, x.c])), stuck, feed, healthy: stuck.length === 0 });
 });
 
+
+// Go-live reset: clears every patient-side record (patients, visits, bills, lab, pharmacy orders, device readings, notifications)
+// but KEEPS staff, doctors, drug catalogue, lab test catalogue, devices, cameras, settings and the audit trail.
+// Admin only, and it refuses to run unless the caller types the exact phrase, so it cannot fire by accident.
+app.post('/api/admin/reset-demo-data', auth(['admin']), (req, res) => {
+  if ((req.body || {}).confirm !== 'CLEAR ALL PATIENT DATA') return res.status(400).json({ error: 'Confirm phrase galat hai. Exact likhein: CLEAR ALL PATIENT DATA' });
+  const before = {}; const tables = ['patients', 'appointments', 'appointment_requests', 'vitals', 'visits', 'prescriptions', 'documents', 'lab_orders', 'pharmacy_orders', 'invoices', 'wallets', 'device_events', 'notifications', 'reviews', 'video_rooms', 'video_bookmarks', 'footfall', 'camera_audit'];
+  db.exec('BEGIN');
+  try {
+    for (const t of tables) { try { before[t] = db.prepare(`SELECT COUNT(*) c FROM ${t}`).get().c; db.prepare(`DELETE FROM ${t}`).run(); } catch (e) { before[t] = 'skip'; } }
+    db.prepare("DELETE FROM users WHERE role='patient'").run();
+    db.prepare("DELETE FROM settings WHERE key='upi_claims'").run();
+    try { db.prepare("DELETE FROM sqlite_sequence WHERE name IN ('patients','appointments','visits','invoices','lab_orders','pharmacy_orders','vitals','documents','prescriptions')").run(); } catch (e) { /* no sequence table yet */ }
+    db.prepare("UPDATE devices SET last_payload=NULL").run();
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); return res.status(500).json({ error: 'Reset fail hua, kuch nahi badla: ' + e.message }); }
+  audit(req.user.id, 'reset-demo-data', 'clinic', 1);
+  res.json({ ok: true, cleared: before, kept: 'staff, doctors, drugs, lab tests, devices, cameras, settings, audit trail' });
+});
+
 app.get('/api/dashboard', auth(['admin', 'reception', 'doctor']), (req, res) => {
   const d = today();
   const q = (s, ...a) => db.prepare(s).get(...a);
