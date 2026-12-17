@@ -1,0 +1,36 @@
+# dependencies
+node_modules/
+server/node_modules/
+
+# database + runtime
+*.db
+*.db-shm
+*.db-wal
+server/yashclinic.db*
+.env
+.env.*
+
+# flutter / dart
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/build/
+app/.packages
+app/pubspec_overrides.yaml
+app/android/.gradle/
+app/android/local.properties
+app/android/app/debug/
+app/android/app/profile/
+app/android/app/release/
+app/**/*.iml
+
+# large binaries (shipped as GitHub Release assets instead)
+server/public/downloads/*.apk
+*.apk
+
+# os / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log

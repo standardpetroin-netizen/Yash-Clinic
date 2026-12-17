@@ -1,0 +1,202 @@
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+import '../core.dart';
+
+// ======================= Admin dashboard =======================
+class AdminDashboard extends StatelessWidget {
+  const AdminDashboard({super.key});
+  @override
+  Widget build(BuildContext context) => Loader<Map>(load: () async => {'d': await Api.get('/api/dashboard'), 'b': await Api.get('/api/branches'), 'cam': await Api.get('/api/cctv/health')}, builder: (c, m, r) {
+        final d = m['d'] as Map; final branches = m['b'] as List; final week = (d['week_revenue'] as List); final alerts = d['license_alerts'] as List; final cam = m['cam'] as Map;
+        return ListView(padding: const EdgeInsets.all(14), children: [
+          GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.6, children: [
+            StatCard('Aaj ka revenue', inr(d['revenue_today']), Icons.currency_rupee, color: const Color(0xFF1E8E3E)), StatCard('Outstanding', inr(d['outstanding']), Icons.pending_actions, color: kAccent),
+            StatCard('Aaj ke patients', '${d['patients_today']}', Icons.groups), StatCard('Queue mein', '${d['waiting']}', Icons.hourglass_bottom, color: const Color(0xFF1A73E8)),
+            StatCard('Lab pending', '${d['pending_lab']}', Icons.biotech, color: const Color(0xFF7B1FA2)), StatCard('Pharmacy pending', '${d['pending_pharmacy']}', Icons.medication, color: const Color(0xFF00897B)),
+          ]),
+          if ((d['devices_offline'] as int) > 0 || (cam['offline'] as List).isNotEmpty) Card(color: const Color(0xFFFDECEA), child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [const Icon(Icons.error_outline, color: Color(0xFFB3261E)), const SizedBox(width: 10), Expanded(child: Text('${d['devices_offline']} device aur ${(cam['offline'] as List).length} camera offline hai', style: const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w700)))]))),
+          if (alerts.isNotEmpty) Card(color: const Color(0xFFFFF4E5), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('License renewal alerts', style: TextStyle(fontWeight: FontWeight.w800)), for (final a in alerts) Text('• ${a['name']}: ${a['license_expiry']}')]))),
+          Section('Pichle 7 din ki collection', [Card(child: Padding(padding: const EdgeInsets.fromLTRB(10, 18, 18, 10), child: SizedBox(height: 170, child: week.isEmpty ? const Empty('Abhi data nahi') : BarChart(BarChartData(
+            gridData: const FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: FlTitlesData(topTitles: const AxisTitles(), rightTitles: const AxisTitles(), leftTitles: const AxisTitles(), bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, getTitlesWidget: (v, _) => Text(week[v.toInt()]['d'].toString().substring(8), style: const TextStyle(fontSize: 10, color: kMuted))))),
+            barGroups: [for (var i = 0; i < week.length; i++) BarChartGroupData(x: i, barRods: [BarChartRodData(toY: (week[i]['s'] as num).toDouble(), color: kBrand, width: 22, borderRadius: BorderRadius.circular(6))])],
+          )))))]),
+          Section('Branches', [for (final b in branches) Card(child: ListTile(leading: const Icon(Icons.local_hospital, color: kBrand), title: Text(b['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${b['city']} • ${b['today_patients']} patients'), trailing: Text(inr(b['today_revenue']), style: const TextStyle(fontWeight: FontWeight.w800))))]),
+          Section('Doctor payouts (is mahine)', [FutureBuilder(future: Api.get('/api/doctor-payouts'), builder: (c, s) => !s.hasData ? const LinearProgressIndicator() : Column(children: [for (final p in (s.data as List)) Card(child: ListTile(dense: true, title: Text(p['name']), subtitle: Text('${p['model']} ${p['rate']} • ${p['consultations']} consults • ${p['lab_referrals']} lab referrals'), trailing: Text(inr(p['payout']), style: const TextStyle(fontWeight: FontWeight.w800, color: kBrand))))]))]),
+          Section('Audit trail', [FutureBuilder(future: Api.get('/api/audit'), builder: (c, s) => !s.hasData ? const SizedBox() : Column(children: [for (final a in (s.data as List).take(8)) ListTile(dense: true, leading: const Icon(Icons.history, size: 18), title: Text('${a['user_name'] ?? 'system'}: ${a['action']} ${a['entity']}'), subtitle: Text(a['created_at']))]))]),
+        ]);
+      });
+}
+
+// ======================= HR =======================
+class HrScreen extends StatefulWidget {
+  const HrScreen({super.key});
+  @override
+  State<HrScreen> createState() => _HrScreenState();
+}
+
+class _HrScreenState extends State<HrScreen> with SingleTickerProviderStateMixin {
+  late TabController tab;
+  @override
+  void initState() { super.initState(); tab = TabController(length: 5, vsync: this); }
+  @override
+  void dispose() { tab.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Container(color: Colors.white, child: TabBar(controller: tab, isScrollable: true, labelColor: kBrand, indicatorColor: kBrand, tabs: const [Tab(text: 'Staff'), Tab(text: 'Attendance'), Tab(text: 'Roster & Leave'), Tab(text: 'Payroll'), Tab(text: 'Tasks')])),
+        Expanded(child: TabBarView(controller: tab, children: const [_StaffTab(), _AttendanceTab(), _RosterTab(), _PayrollTab(), _TasksTab()])),
+      ]);
+}
+
+class _StaffTab extends StatelessWidget {
+  const _StaffTab();
+  Future<void> _add(BuildContext context, VoidCallback reload) async {
+    final name = TextEditingController(), phone = TextEditingController(), reg = TextEditingController(), salary = TextEditingController(), lic = TextEditingController(); String role = 'nurse';
+    final ok = await sheet<bool>(context, (c) => StatefulBuilder(builder: (c, set) => Padding(padding: const EdgeInsets.all(18), child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('Naya staff member', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), const SizedBox(height: 12),
+      TextField(controller: name, decoration: const InputDecoration(labelText: 'Naam')), const SizedBox(height: 10), TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile (login ID)')), const SizedBox(height: 10),
+      DropdownButtonFormField<String>(initialValue: role, decoration: const InputDecoration(labelText: 'Role'), items: [for (final r in const ['doctor', 'nurse', 'reception', 'pharmacy', 'lab', 'support']) DropdownMenuItem(value: r, child: Text(r))], onChanged: (v) => set(() => role = v!)), const SizedBox(height: 10),
+      TextField(controller: reg, decoration: const InputDecoration(labelText: 'Council / license no.')), const SizedBox(height: 10), TextField(controller: lic, decoration: const InputDecoration(labelText: 'License expiry (YYYY-MM-DD)')), const SizedBox(height: 10), TextField(controller: salary, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Monthly salary ₹')), const SizedBox(height: 14),
+      FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Add karein (default password: welcome123)')),
+    ])))));
+    if (ok == true) { try { await Api.post('/api/staff', {'name': name.text, 'phone': phone.text, 'role': role, 'reg_no': reg.text, 'license_expiry': lic.text.isEmpty ? null : lic.text, 'salary': int.tryParse(salary.text) ?? 0}); reload(); } on ApiError catch (e) { if (context.mounted) toast(context, e.message, error: true); } }
+  }
+  @override
+  Widget build(BuildContext context) => Loader<List>(load: () async => List.from(await Api.get('/api/staff')), builder: (c, l, r) => Scaffold(backgroundColor: Colors.transparent,
+        floatingActionButton: FloatingActionButton.extended(onPressed: () => _add(c, r), backgroundColor: kAccent, foregroundColor: Colors.white, icon: const Icon(Icons.person_add), label: const Text('Staff add')),
+        body: ListView(padding: const EdgeInsets.fromLTRB(14, 10, 14, 90), children: [for (final s in l) Card(child: ListTile(
+          leading: CircleAvatar(backgroundColor: kBrand.withValues(alpha: .12), child: Text(s['name'][0], style: const TextStyle(color: kBrand, fontWeight: FontWeight.w800))),
+          title: Text(s['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${s['role']}${s['specialty'] != null ? ' • ${s['specialty']}' : ''}${s['reg_no'] != null ? '\nReg: ${s['reg_no']}' : ''}'), isThreeLine: s['reg_no'] != null,
+          trailing: s['license_alert'] != null ? Pill('license ${s['license_alert']}', color: s['license_alert'] == 'expired' ? const Color(0xFFB3261E) : kAccent) : Text(s['salary'] > 0 ? inr(s['salary']) : '', style: const TextStyle(fontWeight: FontWeight.w700)),
+        ))]),
+      ));
+}
+
+class _AttendanceTab extends StatelessWidget {
+  const _AttendanceTab();
+  @override
+  Widget build(BuildContext context) => Loader<List>(load: () async => List.from(await Api.get('/api/attendance', {'date': todayStr()})), builder: (c, l, r) => ListView(padding: const EdgeInsets.all(14), children: [
+        const Text('Aaj ki attendance (biometric + geo-fenced app)', style: TextStyle(fontWeight: FontWeight.w800)),
+        if (l.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Empty('Aaj abhi kisi ne punch nahi kiya', icon: Icons.fingerprint)),
+        for (final a in l) Card(child: ListTile(leading: Icon(a['source'] == 'biometric' ? Icons.fingerprint : Icons.location_on, color: kBrand), title: Text(a['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${a['role']} • via ${a['source']}'), trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [Text('In ${a['check_in']}'), Text(a['check_out'] != null ? 'Out ${a['check_out']}' : 'on duty', style: const TextStyle(color: kMuted, fontSize: 12))]))),
+      ]));
+}
+
+class _RosterTab extends StatelessWidget {
+  const _RosterTab();
+  @override
+  Widget build(BuildContext context) => Loader<Map>(load: () async => {'r': await Api.get('/api/roster'), 'l': await Api.get('/api/leaves'), 's': await Api.get('/api/staff')}, builder: (c, m, reload) {
+        final roster = m['r'] as List; final leaves = m['l'] as List; final byDate = <String, List>{}; for (final x in roster) { byDate.putIfAbsent(x['date'], () => []).add(x); }
+        return ListView(padding: const EdgeInsets.all(14), children: [
+          Section('Leave requests', [
+            if (leaves.isEmpty) const Text('Koi leave request nahi', style: TextStyle(color: kMuted)),
+            for (final l in leaves) Card(child: ListTile(title: Text('${l['name']}: ${l['from_date']} → ${l['to_date']}'), subtitle: Text(l['reason'] ?? ''), trailing: l['status'] == 'pending' ? Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(icon: const Icon(Icons.check_circle, color: Color(0xFF1E8E3E)), onPressed: () async { await Api.post('/api/leaves/${l['id']}/decide', {'status': 'approved'}); reload(); }),
+              IconButton(icon: const Icon(Icons.cancel, color: Color(0xFFB3261E)), onPressed: () async { await Api.post('/api/leaves/${l['id']}/decide', {'status': 'rejected'}); reload(); }),
+            ]) : Pill(l['status']))),
+          ]),
+          Section('Is hafte ka duty roster', [for (final e in byDate.entries) Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(e.key, style: const TextStyle(fontWeight: FontWeight.w800)), const SizedBox(height: 6), Wrap(spacing: 6, runSpacing: 6, children: [for (final s in e.value) Chip(avatar: Icon(s['shift'] == 'morning' ? Icons.wb_sunny : Icons.nights_stay, size: 15), label: Text('${s['name'].toString().split(' ').first} • ${s['shift']}', style: const TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact)])])))]),
+        ]);
+      });
+}
+
+class _PayrollTab extends StatelessWidget {
+  const _PayrollTab();
+  @override
+  Widget build(BuildContext context) => Loader<Map>(load: () async => Map.from(await Api.get('/api/payroll')), builder: (c, d, r) => ListView(padding: const EdgeInsets.all(14), children: [
+        Card(color: kBrand, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Payroll ${d['month']}', style: const TextStyle(color: Colors.white70)), Text(inr(d['total']), style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900)), const Text('Attendance-linked deductions + doctor commission + overtime', style: TextStyle(color: Colors.white70, fontSize: 12))]))),
+        for (final p in (d['rows'] as List)) Card(child: ListTile(title: Text(p['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${p['role']} • base ${inr(p['base'])} • present ${p['present_days']}d${p['incentive'] > 0 ? ' • commission ${inr(p['incentive'])}' : ''}${p['deductions'] > 0 ? ' • kat ${inr(p['deductions'])}' : ''}${p['overtime'] > 0 ? ' • OT ${inr(p['overtime'])}' : ''}'), trailing: Text(inr(p['net']), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)))),
+        FilledButton.icon(onPressed: () async { await Api.get('/api/payroll', {'finalize': '1'}); if (c.mounted) toast(c, 'Payroll finalize ho gaya'); }, icon: const Icon(Icons.lock), label: const Text('Payroll finalize karein')),
+      ]));
+}
+
+class _TasksTab extends StatelessWidget {
+  const _TasksTab();
+  @override
+  Widget build(BuildContext context) => Loader<List>(load: () async => List.from(await Api.get('/api/tasks')), builder: (c, l, r) => ListView(padding: const EdgeInsets.all(14), children: [
+        const Text('Daily operational checklists', style: TextStyle(fontWeight: FontWeight.w800)),
+        for (final t in l) Card(child: ListTile(leading: Icon(t['done'] == 1 ? Icons.check_circle : Icons.radio_button_unchecked, color: t['done'] == 1 ? const Color(0xFF1E8E3E) : kMuted), title: Text(t['title']), subtitle: Text('${t['category']} • ${t['assignee'] ?? '-'}${t['value'] != null ? ' • ${t['value']}' : ''}'))),
+      ]));
+}
+
+// ======================= Devices (IoMT) =======================
+class DevicesScreen extends StatelessWidget {
+  const DevicesScreen({super.key});
+  static const icons = {'ecg': Icons.monitor_heart, 'vitals': Icons.bloodtype, 'poc': Icons.air, 'lab': Icons.biotech, 'imaging': Icons.image_search, 'biometric': Icons.fingerprint};
+  @override
+  Widget build(BuildContext context) => Loader<List>(load: () async => List.from(await Api.get('/api/devices')), builder: (c, l, reload) {
+        final on = l.where((d) => d['status'] == 'online').length;
+        return ListView(padding: const EdgeInsets.all(14), children: [
+          Row(children: [Expanded(child: StatCard('Online', '$on / ${l.length}', Icons.sensors, color: const Color(0xFF1E8E3E))), const SizedBox(width: 10), Expanded(child: StatCard('Offline', '${l.length - on}', Icons.sensors_off, color: const Color(0xFFB3261E)))]),
+          const SizedBox(height: 4),
+          Card(color: const Color(0xFFE9F6F7), child: const Padding(padding: EdgeInsets.all(12), child: Text('Ye sab devices clinic ke Edge Agent se jude hote hain (USB / BLE / HL7 / ASTM / DICOM / ADMS). Edge Agent sirf outbound HTTPS se cloud se baat karta hai: koi inbound port khulta nahi.', style: TextStyle(fontSize: 12.5, height: 1.4)))),
+          for (final d in l) Card(child: ListTile(
+            leading: CircleAvatar(backgroundColor: statusColor(d['status']).withValues(alpha: .12), child: Icon(icons[d['category']] ?? Icons.devices, color: statusColor(d['status']))),
+            title: Text(d['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${d['model']}\n${d['protocol']} • ${d['location']}'), isThreeLine: true,
+            trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Pill(d['status']), if (d['stale'] == true && d['status'] == 'online') const Text('stale', style: TextStyle(fontSize: 10, color: kAccent))]),
+            onTap: () => sheet(c, (x) => DeviceDetail(d: Map.from(d))),
+          )),
+        ]);
+      });
+}
+
+class DeviceDetail extends StatelessWidget {
+  final Map d; const DeviceDetail({super.key, required this.d});
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.all(18), child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(d['name'], style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)), const SizedBox(height: 8),
+        kv('Model', d['model']), kv('Protocol', d['protocol']), kv('Host', d['host'] != null ? '${d['host']}:${d['port'] ?? ''}' : 'Edge Agent (USB/BLE)'), kv('Location', d['location']), kv('Last seen', d['last_seen']),
+        if (Api.role == 'admin') ...[kv('Device token', d['token']), const SizedBox(height: 10), FilledButton.icon(onPressed: () async { try { final r = await Api.post('/api/devices/${d['id']}/test'); if (context.mounted) toast(context, r['ok'] == true ? 'Connected${r['latency_ms'] != null ? ' (${r['latency_ms']} ms)' : ''}' : (r['message'] ?? 'Connect nahi hua'), error: r['ok'] != true); } on ApiError catch (e) { if (context.mounted) toast(context, e.message, error: true); } }, icon: const Icon(Icons.network_check), label: const Text('Connection test'))],
+        const SizedBox(height: 8), const Text('Recent events', style: TextStyle(fontWeight: FontWeight.w800)),
+        FutureBuilder(future: Api.get('/api/devices/${d['id']}/events'), builder: (c, s) => !s.hasData ? const Padding(padding: EdgeInsets.all(10), child: LinearProgressIndicator()) : Column(children: [for (final e in (s.data as List).take(6)) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: const Icon(Icons.bolt, size: 18), title: Text('${e['kind']} → ${e['linked_to'] ?? ''}'), subtitle: Text(e['created_at']))])),
+      ])));
+}
+
+// ======================= CCTV =======================
+class CctvScreen extends StatefulWidget {
+  const CctvScreen({super.key});
+  @override
+  State<CctvScreen> createState() => _CctvScreenState();
+}
+
+class _CctvScreenState extends State<CctvScreen> {
+  final key = GlobalKey<LoaderState<Map>>();
+  Future<Map> _load() async {
+    final cams = await Api.get('/api/cctv/cameras'); final admin = Api.role == 'admin';
+    return {'cams': cams, if (admin) 'health': await Api.get('/api/cctv/health'), if (admin) 'foot': await Api.get('/api/cctv/footfall'), if (admin) 'bm': await Api.get('/api/cctv/bookmarks'), if (admin) 'audit': await Api.get('/api/cctv/audit')};
+  }
+  Future<void> _open(Map c) async {
+    try {
+      final r = await Api.post('/api/cctv/cameras/${c['id']}/view');
+      if (!mounted) return;
+      showDialog(context: context, builder: (ctx) => Dialog(child: Padding(padding: const EdgeInsets.all(16), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(height: 190, decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(12)), alignment: Alignment.center, child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.videocam, color: Colors.white54, size: 44), const SizedBox(height: 6), Text(c['name'], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), const Text('● LIVE (WebRTC relay)', style: TextStyle(color: Color(0xFF4CE0A0), fontSize: 12))])),
+        const SizedBox(height: 10), Text(r['note'] ?? '', style: const TextStyle(fontSize: 12, color: kMuted)), Text('Relay: ${r['webrtc_whep']}', style: const TextStyle(fontSize: 11, fontFamily: 'monospace')),
+        const SizedBox(height: 6), const Text('Ye view audit log mein record ho gaya.', style: TextStyle(fontSize: 12)),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+      ]))));
+      key.currentState?.reload();
+    } on ApiError catch (e) { if (mounted) toast(context, e.message, error: true); }
+  }
+  @override
+  Widget build(BuildContext context) => Loader<Map>(key: key, load: _load, builder: (c, m, r) {
+        final cams = m['cams'] as List; final foot = m['foot'] as Map?; final bm = m['bm'] as List?; final audit = m['audit'] as List?; final health = m['health'] as Map?;
+        return ListView(padding: const EdgeInsets.all(14), children: [
+          if (health != null) Row(children: [Expanded(child: StatCard('Cameras online', '${health['online']} / ${health['total']}', Icons.videocam, color: const Color(0xFF1E8E3E))), const SizedBox(width: 10), Expanded(child: StatCard('NVR disk', '${(health['nvr'] as List).first['disk_used_pct']}%', Icons.storage, color: kAccent))]),
+          GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.25, children: [
+            for (final cam in cams) InkWell(onTap: cam['masked'] == true || cam['status'] == 'offline' ? () => toast(context, cam['masked'] == true ? 'Privacy zone: is camera ka feed masked hai' : 'Camera offline hai', error: true) : () => _open(Map.from(cam)), borderRadius: BorderRadius.circular(16), child: Container(
+              decoration: BoxDecoration(color: const Color(0xFF0B1F23), borderRadius: BorderRadius.circular(16)), padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [Icon(cam['masked'] == true ? Icons.visibility_off : Icons.videocam, color: Colors.white54, size: 18), const Spacer(), Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: cam['status'] == 'offline' ? const Color(0xFFB3261E) : cam['masked'] == true ? kAccent : const Color(0xFF4CE0A0)))]),
+                const Spacer(), Text(cam['name'], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)), Text('${cam['zone']} • ${cam['brand']}', style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                Text(cam['masked'] == true ? 'PRIVACY MASK' : cam['status'].toString().toUpperCase(), style: TextStyle(color: cam['status'] == 'offline' ? const Color(0xFFFF8A80) : const Color(0xFF7FD4DC), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1)),
+              ]))),
+          ]),
+          if (foot != null) Section('Waiting room footfall (AI analytics)', [Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Peak: ${foot['peak_hour']} • Avg dwell ${foot['avg_dwell_min']} min • Abhi ~${foot['occupancy_now']} log', style: const TextStyle(fontWeight: FontWeight.w700)), const SizedBox(height: 12),
+            SizedBox(height: 120, child: BarChart(BarChartData(gridData: const FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: FlTitlesData(topTitles: const AxisTitles(), rightTitles: const AxisTitles(), leftTitles: const AxisTitles(), bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, getTitlesWidget: (v, _) => Text((foot['rows'] as List)[v.toInt()]['hour'].toString().substring(0, 2), style: const TextStyle(fontSize: 9))))), barGroups: [for (var i = 0; i < (foot['rows'] as List).length; i++) BarChartGroupData(x: i, barRods: [BarChartRodData(toY: ((foot['rows'] as List)[i]['count'] as num).toDouble(), color: kBrand, width: 12, borderRadius: BorderRadius.circular(4))])]))),
+          ])))]),
+          if (bm != null && bm.isNotEmpty) Section('Event-linked video bookmarks', [for (final b in bm.take(5)) Card(child: ListTile(dense: true, leading: const Icon(Icons.bookmark, color: kAccent), title: Text(b['event']), subtitle: Text('${b['camera_name']} • ${b['created_at']}')))]),
+          if (audit != null) Section('Kisne footage dekhi (audit log)', [if (audit.isEmpty) const Text('Abhi koi view nahi', style: TextStyle(color: kMuted)), for (final a in audit.take(6)) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: const Icon(Icons.shield_outlined, size: 18), title: Text('${a['user_name']} ne ${a['action']} kiya: ${a['camera_name']}'), subtitle: Text(a['created_at']))]),
+        ]);
+      });
+}
