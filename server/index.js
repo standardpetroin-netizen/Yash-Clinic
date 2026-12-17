@@ -276,6 +276,23 @@ app.put('/api/appointment-requests/:id', auth(['reception', 'admin']), (req, res
   res.json({ ok: true });
 });
 
+// What the public site is allowed to know about the clinic.
+app.get('/api/public/clinic-info', (req, res) => {
+  const docs = db.prepare("SELECT id,name,specialty,fee,reg_no FROM users WHERE role='doctor' AND active=1 ORDER BY id").all();
+  res.json({
+    clinic: 'Yash Clinic',
+    address: '12, Vijay Nagar Main Road, Indore, Madhya Pradesh 452010',
+    phone: '+91 98765 43210',
+    email: 'care@yashclinic.in',
+    hours: [
+      { days: 'Monday - Friday', slots: '9:30 am - 1:30 pm, 5:00 - 8:00 pm' },
+      { days: 'Saturday', slots: '9:30 am - 1:30 pm' },
+      { days: 'Sunday', slots: 'Emergency calls only' }
+    ],
+    doctors: docs
+  });
+});
+
 app.get('/api/public/board', (req, res) => {
   const docs = db.prepare("SELECT id,name,specialty FROM users WHERE role='doctor' AND active=1").all();
   res.json({ clinic: 'Yash Clinic', time: nowIso(), rooms: docs.map((d) => { const q = queueFor(d.id, today()); return { doctor: d.name, specialty: d.specialty, room: 'Room ' + (((d.id - 2) % 3) + 1), current: q.current && q.current.token, next: q.next && q.next.token, waiting: q.waiting.length, eta_min: q.waiting.length ? q.waiting[0].eta_min : 0 }; }) });
