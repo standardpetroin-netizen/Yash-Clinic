@@ -626,6 +626,21 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   .ecg-stats b{font-size:15px}
   .ecg-stats small{font-size:10px}
 }
+
+/* ---------- phones: a real menu strip instead of no navigation at all ---------- */
+@media (max-width:980px){
+  .nav-in{flex-wrap:wrap;height:auto;padding:10px 20px 0;white-space:normal;row-gap:0}
+  .nav-links{display:flex;order:4;width:calc(100% + 40px);margin:0 -20px;padding:9px 20px 11px;overflow-x:auto;gap:8px;font-size:13.5px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .nav-links::-webkit-scrollbar{display:none}
+  .nav-links a{flex:0 0 auto;padding:9px 13px;border-radius:999px;background:var(--soft);color:var(--ink);font-weight:700;white-space:nowrap}
+  .nav-links a:hover{background:#DCEBFF;color:var(--blue)}
+  html{scroll-padding-top:120px}
+}
+@media (max-width:400px){
+  .nav-in{padding:8px 14px 0}
+  .nav-links{width:calc(100% + 28px);margin:0 -14px;padding:8px 14px 10px;gap:7px;font-size:12.5px}
+  .nav-links a{padding:8px 11px}
+}
 </style>
 </head>
 <body>
