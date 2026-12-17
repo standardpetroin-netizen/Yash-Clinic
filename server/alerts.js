@@ -203,7 +203,8 @@ module.exports = ({ app, db, auth, audit, notify, J, parse, nowIso, jwt, SECRET 
 
   // The patient's own file, resolved from their token: the portal does not know row ids.
   app.get('/api/my/prescriptions', auth(['patient']), (req, res) => {
-    const p = db.prepare('SELECT id FROM patients WHERE user_id=? ORDER BY id LIMIT 1').get(req.user.id);
+    const p = (req.user.patient_id && db.prepare('SELECT id FROM patients WHERE id=?').get(req.user.patient_id))
+      || db.prepare('SELECT id FROM patients WHERE user_id=? ORDER BY id LIMIT 1').get(req.user.id);
     if (!p) return res.json([]);
     res.json(db.prepare(`SELECT f.id,f.title,f.note,f.mime,f.bytes,f.created_at,u.name uploaded_by_name,d.name doctor_name
       FROM prescription_files f LEFT JOIN users u ON u.id=f.uploaded_by LEFT JOIN users d ON d.id=f.doctor_id

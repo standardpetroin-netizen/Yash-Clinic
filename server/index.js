@@ -955,8 +955,8 @@ require('./hr')({ app, db, auth, audit, notify, today, J, parse });
     const already = db.prepare('SELECT id FROM users WHERE phone=?').get(OWNER_PHONE);
     if (already) return;
     const admin = db.prepare("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1").get();
-    if (admin) db.prepare("UPDATE users SET phone=?, password=?, name=COALESCE(NULLIF(name,''),'Manish') WHERE id=?")
-      .run(OWNER_PHONE, bcrypt.hashSync(OWNER_PASS, 8), admin.id);
+    if (admin) db.prepare('UPDATE users SET phone=?, password=?, name=? WHERE id=?')
+      .run(OWNER_PHONE, bcrypt.hashSync(OWNER_PASS, 8), 'Manish', admin.id);
     else db.prepare("INSERT INTO users(name,phone,password,role) VALUES('Manish',?,?,'admin')").run(OWNER_PHONE, bcrypt.hashSync(OWNER_PASS, 8));
     console.log('[yash-clinic] owner console login set to', OWNER_PHONE);
   } catch (e) { console.error('owner credentials', e.message); }

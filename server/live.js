@@ -273,7 +273,8 @@ module.exports = function mountLive({ app, db, auth, audit, notify, today, J, pa
 
   // patient's own transparency view: the machines watching them, and their captures
   app.get('/api/my/live', auth(['patient']), (req, res) => {
-    const p = db.prepare('SELECT id FROM patients WHERE user_id=? ORDER BY id LIMIT 1').get(req.user.id);
+    const p = (req.user.patient_id && db.prepare('SELECT id FROM patients WHERE id=?').get(req.user.patient_id))
+      || db.prepare('SELECT id FROM patients WHERE user_id=? ORDER BY id LIMIT 1').get(req.user.id);
     if (!p) return res.json({ streams: [], captures: [] });
     const since = new Date(Date.now() - 30 * 60000).toISOString().replace('T', ' ').replace(/\..*/, '');
     const rows = db.prepare(`SELECT e.id, e.kind, e.payload, e.created_at, d.name dname, d.category, d.location FROM device_events e
@@ -336,7 +337,7 @@ module.exports = function mountLive({ app, db, auth, audit, notify, today, J, pa
     } else if (!p.user_id) {
       db.prepare('UPDATE patients SET user_id=? WHERE id=?').run(u.id, p.id);
     }
-    const token = jwt.sign({ id: u.id, role: 'patient', name: u.name }, SECRET, { expiresIn: '30d' });
+    const token = jwt.sign({ id: u.id, role: 'patient', name: u.name, patient_id: p.id }, SECRET, { expiresIn: '30d' });
     return { token, user: { id: u.id, name: u.name, phone: u.phone, role: 'patient', patient_id: p.id } };
   }
 
