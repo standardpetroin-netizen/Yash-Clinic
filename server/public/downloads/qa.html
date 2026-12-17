@@ -1,0 +1,9 @@
+<!doctype html><meta name="robots" content="noindex"><title>QA session</title>
+<script>
+const p = new URLSearchParams(location.search);
+const t = p.get('token'), u = p.get('user');
+if (t) localStorage.setItem('flutter.token', JSON.stringify(t));
+if (u) localStorage.setItem('flutter.user', JSON.stringify(u));
+localStorage.setItem('flutter.lang', JSON.stringify(p.get('lang') || 'en'));
+location.replace('/app/');
+</script>
