@@ -75,13 +75,32 @@ class _PharmOrdersState extends State<_PharmOrders> {
   }
 
   @override
-  Widget build(BuildContext context) => Loader<List>(key: key, load: () async => List.from(await Api.get('/api/pharmacy/orders')), builder: (c, l, r) {
+  Widget build(BuildContext context) => Loader<Map>(key: key, load: () async {
+        final orders = List.from(await Api.get('/api/pharmacy/orders'));
+        Map inv = {};
+        try { inv = Map.from(await Api.get('/api/pharmacy/inventory')); } catch (_) {}
+        return {'orders': orders, 'inv': inv};
+      }, builder: (c, m, r) {
+        final l = List.from(m['orders'] as List);
+        final inv = Map.from(m['inv'] as Map);
+        final items = List.from(inv['items'] ?? []);
+        final low = items.where((i) => (i['stock'] as num? ?? 0) <= (i['reorder_level'] as num? ?? 10)).toList();
+        final stockValue = items.fold<double>(0, (a, i) => a + ((i['stock'] as num? ?? 0) * (i['price'] as num? ?? 0)).toDouble());
+        final lines = l.fold<int>(0, (a, o) => a + ((o['items'] as List?)?.length ?? 0));
         return PageScroll(maxWidth: 1000, children: [
           PageHead(
             title: I18n.t('Prescriptions to dispense'),
             sub: '${l.length} ${I18n.t('waiting at the counter')}',
             actions: [OutlinedButton.icon(onPressed: () => key.currentState?.reload(), icon: const Icon(Icons.refresh_rounded, size: 18), label: Text(I18n.t('Refresh')))],
           ),
+          Row(children: [
+            Expanded(child: StatTile(label: I18n.t('To dispense'), value: '${l.length}', icon: Icons.receipt_long_outlined, color: T.amber, sub: '${lines} ${I18n.t('medicine lines')}')),
+            const SizedBox(width: 12),
+            Expanded(child: StatTile(label: I18n.t('Low stock'), value: '${low.length}', icon: Icons.inventory_2_outlined, color: low.isEmpty ? T.green : T.red, sub: low.isEmpty ? I18n.t('all items above reorder') : I18n.t('reorder today'))),
+            const SizedBox(width: 12),
+            Expanded(child: StatTile(label: I18n.t('Stock value'), value: inr(stockValue), icon: Icons.account_balance_wallet_outlined, color: T.brand, sub: '${items.length} ${I18n.t('items')}')),
+          ]),
+          const SizedBox(height: 16),
           if (l.isEmpty)
             Surface(child: Blank(title: I18n.t('Nothing pending'), body: I18n.t('A prescription reaches this counter the moment the doctor completes a visit.'), icon: Icons.medication_outlined))
           else

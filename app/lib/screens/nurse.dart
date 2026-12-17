@@ -36,7 +36,10 @@ class _NurseHomeState extends State<NurseHome> {
             Expanded(child: StatTile(label: I18n.t('Triage pending'), value: '${todo.length}', icon: Icons.pending_actions_rounded, color: T.amber, sub: I18n.t('waiting for vitals'))),
             const SizedBox(width: 12),
             Expanded(child: StatTile(label: I18n.t('Ready for doctor'), value: '${done.length}', icon: Icons.fact_check_outlined, color: T.green, sub: I18n.t('vitals captured'))),
-          ]),
+            const SizedBox(width: 12),
+            Expanded(child: StatTile(label: I18n.t('Vitals today'), value: '${done.length}', icon: Icons.monitor_heart_outlined, color: T.violet, sub: I18n.t('captured by you'))),
+            const SizedBox(width: 12),
+            Expanded(child: StatTile(label: I18n.t('Booked today'), value: '${all.length}', icon: Icons.event_available_outlined, color: T.brand, sub: I18n.t('all appointments')))]),
           SectionHead(I18n.t('Patients for triage'), sub: I18n.t('Open a card to capture vitals, complaints and history')),
           if (todo.isEmpty)
             Surface(child: Blank(title: I18n.t('Nobody waiting for triage'), body: I18n.t('Check-ins from reception appear here.'), icon: Icons.verified_outlined))

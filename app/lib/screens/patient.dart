@@ -5,7 +5,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../i18n.dart';
 import '../core.dart';
 import '../design.dart';
-import 'common.dart';
 import 'reception.dart' show BookingSheet;
 
 Future<List> _family() async {
@@ -192,10 +191,51 @@ class BookScreen extends StatelessWidget {
 class HealthLocker extends StatelessWidget {
   const HealthLocker({super.key});
   @override
-  Widget build(BuildContext context) => Loader<List>(load: _family, builder: (c, fam, r) => ListView(padding: const EdgeInsets.all(14), children: [
-        const Text('Digital Health Locker', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), Text(I18n.t('Prescriptions, lab, ECG and visit history'), style: TextStyle(color: kMuted)), const SizedBox(height: 8),
-        for (final p in fam) Card(child: ListTile(leading: const Icon(Icons.folder_special, color: kBrand), title: Text(p['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text(p['uhid']), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => PatientTimeline(patientId: p['id']))))),
-        if (fam.isEmpty) Empty(I18n.t('No records yet'), icon: Icons.folder_open),
+  Widget build(BuildContext context) => Loader<List>(load: _family, builder: (c, fam, r) => PageScroll(maxWidth: 900, children: [
+        PageHead(
+          crumb: I18n.t('My records'),
+          title: I18n.t('Health locker'),
+          sub: I18n.t('Prescriptions, lab reports, ECG and every past visit, kept safely'),
+          actions: [OutlinedButton.icon(onPressed: r, icon: const Icon(Icons.refresh_rounded, size: 18), label: Text(I18n.t('Refresh')))],
+        ),
+        Row(children: [
+          Expanded(child: StatTile(label: I18n.t('Family members'), value: '${fam.length}', icon: Icons.family_restroom_rounded, color: T.brand, sub: I18n.t('linked to your number'))),
+          const SizedBox(width: 12),
+          Expanded(child: StatTile(label: I18n.t('Records'), value: I18n.t('Always on'), icon: Icons.folder_special_outlined, color: T.violet, sub: I18n.t('nothing is ever lost'))),
+          const SizedBox(width: 12),
+          Expanded(child: StatTile(label: I18n.t('Shared with'), value: I18n.t('Your doctor'), icon: Icons.lock_outline_rounded, color: T.green, sub: I18n.t('private to you'))),
+        ]),
+        SecBar(I18n.t('Pick a person')),
+        if (fam.isEmpty)
+          Surface(child: Blank(title: I18n.t('No records yet'), body: I18n.t('Register once at the clinic reception, then your reports appear here.'), icon: Icons.folder_open))
+        else
+          for (final p in fam)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Surface(
+                padding: const EdgeInsets.all(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(T.rLg),
+                  onTap: () => sheet(c, (x) => BookingSheet(patient: Map.from(p), selfService: true), full: true),
+                  child: Row(children: [
+                    Avatar('${p['name']}', size: 46),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${p['name']}', style: Tx.h3),
+                      const SizedBox(height: 3),
+                      Text('${p['uhid'] ?? ''} • ${p['age'] ?? '-'}y • ${p['gender'] ?? ''}', style: Tx.tiny),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 6, runSpacing: 6, children: [
+                        Tag(I18n.t('Prescriptions'), color: T.brand, icon: Icons.medication_outlined),
+                        Tag(I18n.t('Lab reports'), color: T.violet, icon: Icons.biotech_outlined),
+                        Tag(I18n.t('ECG'), color: T.cyan, icon: Icons.monitor_heart_outlined),
+                      ]),
+                    ])),
+                    const Icon(Icons.chevron_right_rounded, color: T.faint),
+                  ]),
+                ),
+              ),
+            ),
       ]));
 }
 
@@ -233,13 +273,44 @@ class PatientBills extends StatelessWidget {
   Widget build(BuildContext context) => Loader<Map>(load: () async => {'b': await Api.get('/api/my/bills'), 'n': await Api.get('/api/my/notifications')}, builder: (c, m, r) {
         final b = m['b'] as Map; final bills = List.from(b['bills']); final notes = List.from(m['n']);
         final due = (b['due'] as num).toDouble();
-        return ListView(padding: const EdgeInsets.all(14), children: [
-          Row(children: [
-            Expanded(child: StatCard('Baaki', inr(due), Icons.pending_actions, color: due > 0 ? const Color(0xFFB3261E) : const Color(0xFF1E8E3E))),
-            const SizedBox(width: 10),
-            Expanded(child: StatCard('Ab tak diya', inr(b['paid']), Icons.check_circle_outline, color: const Color(0xFF1E8E3E))),
+        final paid = (b['paid'] as num).toDouble();
+        final total = due + paid;
+        return PageScroll(maxWidth: 900, children: [
+          PageHead(
+            crumb: I18n.t('My account'),
+            title: I18n.t('Bills and payments'),
+            sub: I18n.t('Consultations, lab tests and pharmacy, all in one place'),
+            actions: [OutlinedButton.icon(onPressed: r, icon: const Icon(Icons.refresh_rounded, size: 18), label: Text(I18n.t('Refresh')))],
+          ),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(flex: 3, child: Row(children: [
+              Expanded(child: StatTile(label: I18n.t('Due now'), value: inr(due), icon: Icons.pending_actions_rounded, color: due > 0 ? T.red : T.green, sub: due > 0 ? I18n.t('pay by UPI in a tap') : I18n.t('nothing pending'))),
+              const SizedBox(width: 12),
+              Expanded(child: StatTile(label: I18n.t('Paid so far'), value: inr(paid), icon: Icons.check_circle_outline_rounded, color: T.green, sub: '${bills.where((i) => i['status'] == 'paid').length} ${I18n.t('bills settled')}')),
+              const SizedBox(width: 12),
+              Expanded(child: StatTile(label: I18n.t('Total billed'), value: inr(total), icon: Icons.receipt_long_outlined, color: T.brand, sub: '${bills.length} ${I18n.t('bills')}')),
+            ])),
+            if (total > 0) ...[
+              const SizedBox(width: 14),
+              Surface(
+                padding: const EdgeInsets.all(14),
+                child: Row(children: [
+                  Pie(size: 92, centre: total > 0 ? '${(paid / total * 100).round()}%' : '0%', sub: I18n.t('paid'), slices: [
+                    PieSlice(I18n.t('Paid'), paid, T.green),
+                    PieSlice(I18n.t('Due'), due, T.red),
+                  ]),
+                  const SizedBox(width: 14),
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [Container(width: 8, height: 8, decoration: const BoxDecoration(color: T.green, shape: BoxShape.circle)), const SizedBox(width: 6), Text(I18n.t('Paid'), style: Tx.tiny)]),
+                    const SizedBox(height: 6),
+                    Row(children: [Container(width: 8, height: 8, decoration: const BoxDecoration(color: T.red, shape: BoxShape.circle)), const SizedBox(width: 6), Text(I18n.t('Due'), style: Tx.tiny)]),
+                  ]),
+                ]),
+              ),
+            ],
           ]),
-          const Section('Aapke bills', []),
+          const SizedBox(height: 18),
+          SecBar(I18n.t('Your bills'), action: '${bills.length}'),
           if (bills.isEmpty) Padding(padding: EdgeInsets.all(30), child: Empty(I18n.t('No bills yet'), icon: Icons.receipt_long)),
           for (final i in bills) Card(child: Theme(data: Theme.of(c).copyWith(dividerColor: Colors.transparent), child: ExpansionTile(
             leading: Icon(i['status'] == 'paid' ? Icons.check_circle : Icons.receipt_long, color: i['status'] == 'paid' ? const Color(0xFF1E8E3E) : kBrand),
