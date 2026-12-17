@@ -128,7 +128,7 @@ class DevicesScreen extends StatelessWidget {
         return ListView(padding: const EdgeInsets.all(14), children: [
           Row(children: [Expanded(child: StatCard('Online', '$on / ${l.length}', Icons.sensors, color: const Color(0xFF1E8E3E))), const SizedBox(width: 10), Expanded(child: StatCard('Offline', '${l.length - on}', Icons.sensors_off, color: const Color(0xFFB3261E)))]),
           const SizedBox(height: 4),
-          Card(color: const Color(0xFFE9F6F7), child: const Padding(padding: EdgeInsets.all(12), child: Text('Ye sab devices clinic ke Edge Agent se jude hote hain (USB / BLE / HL7 / ASTM / DICOM / ADMS). Edge Agent sirf outbound HTTPS se cloud se baat karta hai: koi inbound port khulta nahi.', style: TextStyle(fontSize: 12.5, height: 1.4)))),
+          Card(color: const Color(0xFFEAF2FF), child: const Padding(padding: EdgeInsets.all(12), child: Text('Ye sab devices clinic ke Edge Agent se jude hote hain (USB / BLE / HL7 / ASTM / DICOM / ADMS). Edge Agent sirf outbound HTTPS se cloud se baat karta hai: koi inbound port khulta nahi.', style: TextStyle(fontSize: 12.5, height: 1.4)))),
           for (final d in l) Card(child: ListTile(
             leading: CircleAvatar(backgroundColor: statusColor(d['status']).withValues(alpha: .12), child: Icon(icons[d['category']] ?? Icons.devices, color: statusColor(d['status']))),
             title: Text(d['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${d['model']}\n${d['protocol']} • ${d['location']}'), isThreeLine: true,
@@ -169,7 +169,7 @@ class _CctvScreenState extends State<CctvScreen> {
       final r = await Api.post('/api/cctv/cameras/${c['id']}/view');
       if (!mounted) return;
       showDialog(context: context, builder: (ctx) => Dialog(child: Padding(padding: const EdgeInsets.all(16), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(height: 190, decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(12)), alignment: Alignment.center, child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.videocam, color: Colors.white54, size: 44), const SizedBox(height: 6), Text(c['name'], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), const Text('● LIVE (WebRTC relay)', style: TextStyle(color: Color(0xFF4CE0A0), fontSize: 12))])),
+        Container(height: 190, decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(12)), alignment: Alignment.center, child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.videocam, color: Colors.white54, size: 44), const SizedBox(height: 6), Text(c['name'], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), const Text('● LIVE (WebRTC relay)', style: TextStyle(color: Color(0xFF43E0A0), fontSize: 12))])),
         const SizedBox(height: 10), Text(r['note'] ?? '', style: const TextStyle(fontSize: 12, color: kMuted)), Text('Relay: ${r['webrtc_whep']}', style: const TextStyle(fontSize: 11, fontFamily: 'monospace')),
         const SizedBox(height: 6), const Text('Ye view audit log mein record ho gaya.', style: TextStyle(fontSize: 12)),
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
@@ -184,11 +184,11 @@ class _CctvScreenState extends State<CctvScreen> {
           if (health != null) Row(children: [Expanded(child: StatCard('Cameras online', '${health['online']} / ${health['total']}', Icons.videocam, color: const Color(0xFF1E8E3E))), const SizedBox(width: 10), Expanded(child: StatCard('NVR disk', '${(health['nvr'] as List).first['disk_used_pct']}%', Icons.storage, color: kAccent))]),
           GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.25, children: [
             for (final cam in cams) InkWell(onTap: cam['masked'] == true || cam['status'] == 'offline' ? () => toast(context, cam['masked'] == true ? 'Privacy zone: is camera ka feed masked hai' : 'Camera offline hai', error: true) : () => _open(Map.from(cam)), borderRadius: BorderRadius.circular(16), child: Container(
-              decoration: BoxDecoration(color: const Color(0xFF0B1F23), borderRadius: BorderRadius.circular(16)), padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: const Color(0xFF0A2350), borderRadius: BorderRadius.circular(16)), padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [Icon(cam['masked'] == true ? Icons.visibility_off : Icons.videocam, color: Colors.white54, size: 18), const Spacer(), Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: cam['status'] == 'offline' ? const Color(0xFFB3261E) : cam['masked'] == true ? kAccent : const Color(0xFF4CE0A0)))]),
+                Row(children: [Icon(cam['masked'] == true ? Icons.visibility_off : Icons.videocam, color: Colors.white54, size: 18), const Spacer(), Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: cam['status'] == 'offline' ? const Color(0xFFB3261E) : cam['masked'] == true ? kAccent : const Color(0xFF43E0A0)))]),
                 const Spacer(), Text(cam['name'], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)), Text('${cam['zone']} • ${cam['brand']}', style: const TextStyle(color: Colors.white54, fontSize: 11)),
-                Text(cam['masked'] == true ? 'PRIVACY MASK' : cam['status'].toString().toUpperCase(), style: TextStyle(color: cam['status'] == 'offline' ? const Color(0xFFFF8A80) : const Color(0xFF7FD4DC), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                Text(cam['masked'] == true ? 'PRIVACY MASK' : cam['status'].toString().toUpperCase(), style: TextStyle(color: cam['status'] == 'offline' ? const Color(0xFFFF8A80) : const Color(0xFF9DC0FF), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1)),
               ]))),
           ]),
           if (foot != null) Section('Waiting room footfall (AI analytics)', [Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

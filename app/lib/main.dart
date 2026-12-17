@@ -51,12 +51,12 @@ class Splash extends StatelessWidget {
   const Splash({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: kBrand,
-        body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: const [
+        backgroundColor: Colors.white,
+        body: Container(decoration: const BoxDecoration(gradient: kGradient), child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: const [
           LogoMark(size: 84, light: true), SizedBox(height: 18),
           Text('Yash Clinic', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
           SizedBox(height: 22), SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)),
-        ])),
+        ]))),
       );
 }
 
@@ -137,10 +137,17 @@ class _LoginScreenState extends State<LoginScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Center(child: LogoMark(size: 72)), const SizedBox(height: 16),
-                const Text('Yash Clinic', textAlign: TextAlign.center, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: kInk)),
-                const SizedBox(height: 4),
-                Text(signup ? 'Patient account banayein' : 'Apne account mein login karein', textAlign: TextAlign.center, style: const TextStyle(color: kMuted)),
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 20),
+                  decoration: BoxDecoration(gradient: kGradient, borderRadius: BorderRadius.circular(24)),
+                  child: Column(children: [
+                    const LogoMark(size: 64, light: true), const SizedBox(height: 12),
+                    const Text('Yash Clinic', textAlign: TextAlign.center, style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -.5)),
+                    const SizedBox(height: 2),
+                    Text(signup ? 'Patient account banayein' : 'Clinic operations, ek jagah', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                  ]),
+                ),
+                const SizedBox(height: 22),
                 if (Api.base.trim().isEmpty) Container(
                   margin: const EdgeInsets.only(top: 18), padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(color: const Color(0xFFFFF4E5), borderRadius: BorderRadius.circular(12), border: Border.all(color: kAccent)),
@@ -231,7 +238,7 @@ class _HomeShellState extends State<HomeShell> {
         actions: [
           IconButton(icon: const Icon(Icons.tv), tooltip: 'Waiting room board', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BoardScreen()))),
           PopupMenuButton<String>(
-            icon: CircleAvatar(radius: 15, backgroundColor: Colors.white, child: Text((u['name'] ?? '?').toString().substring(0, 1), style: const TextStyle(color: kBrand, fontWeight: FontWeight.w800))),
+            icon: CircleAvatar(radius: 15, backgroundColor: kBlueSoft, child: Text((u['name'] ?? '?').toString().substring(0, 1), style: const TextStyle(color: kBrand, fontWeight: FontWeight.w900))),
             onSelected: (v) { if (v == 'out') widget.onLogout(); },
             itemBuilder: (_) => [
               PopupMenuItem(enabled: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(u['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.w700, color: kInk)), Text(Api.role.toUpperCase(), style: const TextStyle(fontSize: 11, color: kMuted))])),

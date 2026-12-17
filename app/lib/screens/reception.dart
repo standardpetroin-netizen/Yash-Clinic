@@ -185,7 +185,7 @@ class _BookingSheetState extends State<BookingSheet> {
         appBar: AppBar(title: Text('Booking: ${widget.patient['name']}'), leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context))),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           const Text('Doctor', style: TextStyle(fontWeight: FontWeight.w800)), const SizedBox(height: 8),
-          for (final d in doctors) Card(color: doc?['id'] == d['id'] ? kBrand.withValues(alpha: .08) : null, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: doc?['id'] == d['id'] ? kBrand : const Color(0xFFE3ECEE), width: doc?['id'] == d['id'] ? 2 : 1)),
+          for (final d in doctors) Card(color: doc?['id'] == d['id'] ? kBrand.withValues(alpha: .08) : null, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: doc?['id'] == d['id'] ? kBrand : const Color(0xFFE2E9F7), width: doc?['id'] == d['id'] ? 2 : 1)),
             child: ListTile(onTap: () => _pick(d), leading: const CircleAvatar(backgroundColor: kBrand, child: Icon(Icons.medical_services, color: Colors.white, size: 18)), title: Text(d['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${d['specialty']}'), trailing: Text(inr(d['fee']), style: const TextStyle(fontWeight: FontWeight.w800, color: kBrand)))),
           const SizedBox(height: 10),
           if (!widget.selfService) SegmentedButton<bool>(segments: const [ButtonSegment(value: true, label: Text('Walk-in (abhi)'), icon: Icon(Icons.directions_walk)), ButtonSegment(value: false, label: Text('Slot book'), icon: Icon(Icons.schedule))], selected: {walkin}, onSelectionChanged: (s) => setState(() => walkin = s.first)),
@@ -258,7 +258,7 @@ class _ConsentSheetState extends State<ConsentSheet> {
         const Text('Main ${''}Yash Clinic mein apne ilaaj, medical records ke upyog aur privacy policy (DPDP Act 2023) ke liye apni sahmati deta/deti hoon.', style: TextStyle(height: 1.5)),
         CheckboxListTile(value: agree, onChanged: (v) => setState(() => agree = v ?? false), title: const Text('Maine padh liya aur sahmat hoon'), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero),
         const Text('Yahan sign karein', style: TextStyle(fontWeight: FontWeight.w700)), const SizedBox(height: 6),
-        Expanded(child: Container(decoration: BoxDecoration(border: Border.all(color: kBrand, width: 2), borderRadius: BorderRadius.circular(12)), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Signature(controller: ctl, backgroundColor: const Color(0xFFFAFDFD))))),
+        Expanded(child: Container(decoration: BoxDecoration(border: Border.all(color: kBrand, width: 2), borderRadius: BorderRadius.circular(12)), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Signature(controller: ctl, backgroundColor: const Color(0xFFFAFCFF))))),
         Row(children: [TextButton(onPressed: ctl.clear, child: const Text('Clear')), const Spacer()]),
         FilledButton(onPressed: !agree ? null : () async {
           if (ctl.isEmpty) { toast(context, 'Pehle sign karein', error: true); return; }

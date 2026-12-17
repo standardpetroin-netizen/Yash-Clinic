@@ -4,12 +4,14 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 // ---------- Brand ----------
-const kBrand = Color(0xFF0E7C86); // teal
-const kBrandDark = Color(0xFF0A5A62);
-const kAccent = Color(0xFFFF8A3D);
-const kBg = Color(0xFFF4F8F9);
-const kInk = Color(0xFF12262B);
-const kMuted = Color(0xFF6B7F85);
+const kBrand = Color(0xFF1463F3); // clinical blue
+const kBlueSoft = Color(0xFFEAF1FF);
+const kGradient = LinearGradient(colors: [Color(0xFF1463F3), Color(0xFF4F8BFF)], begin: Alignment.topLeft, end: Alignment.bottomRight);
+const kBrandDark = Color(0xFF0B3FA8);
+const kAccent = Color(0xFF00A6C0); // cyan highlight
+const kBg = Color(0xFFF4F8FF);
+const kInk = Color(0xFF0B1B3A);
+const kMuted = Color(0xFF6B7A99);
 
 // Server URL: production default, overridable at build time or from the login screen.
 const String kDefaultServer = String.fromEnvironment('API_BASE', defaultValue: '');
@@ -21,28 +23,30 @@ ThemeData buildTheme() {
     colorScheme: scheme,
     scaffoldBackgroundColor: kBg,
     appBarTheme: const AppBarTheme(
-        backgroundColor: kBrand, foregroundColor: Colors.white, elevation: 0, centerTitle: false,
-        titleTextStyle: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white)),
+        backgroundColor: Colors.white, foregroundColor: kInk, elevation: 0, scrolledUnderElevation: 0, centerTitle: false,
+        titleTextStyle: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: kInk),
+        shape: Border(bottom: BorderSide(color: Color(0xFFE2E9F7)))),
     cardTheme: CardThemeData(
         color: Colors.white, elevation: 0, margin: const EdgeInsets.symmetric(vertical: 6),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFE3ECEE)))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE2E9F7)))),
     inputDecorationTheme: InputDecorationTheme(
         filled: true, fillColor: Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFD5E1E4))),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFD5E1E4))),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFD3DDF2))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFD3DDF2))),
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kBrand, width: 2)),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14)),
     filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
             backgroundColor: kBrand, minimumSize: const Size(0, 50),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
     outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
             minimumSize: const Size(0, 48), foregroundColor: kBrand, side: const BorderSide(color: kBrand),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))),
     navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white, indicatorColor: kBrand.withValues(alpha: 0.14),
+        backgroundColor: Colors.white, indicatorColor: kBlueSoft, elevation: 0,
+        surfaceTintColor: Colors.white,
         labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
     chipTheme: ChipThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
   );
@@ -186,7 +190,7 @@ class StatCard extends StatelessWidget {
       onTap: onTap, borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE3ECEE))),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E9F7))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)), child: Icon(icon, color: c, size: 20)),
           const SizedBox(height: 10),

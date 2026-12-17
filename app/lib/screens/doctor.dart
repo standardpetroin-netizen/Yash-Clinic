@@ -32,7 +32,7 @@ class _DoctorHomeState extends State<DoctorHome> {
   Widget build(BuildContext context) => Loader<Map>(key: key, load: _load, builder: (c, q, reload) {
         final cur = q['current'] as Map?; final waiting = q['waiting'] as List;
         return ListView(padding: const EdgeInsets.all(14), children: [
-          if (cur != null) Card(color: const Color(0xFFE8F0FE), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (cur != null) Card(color: const Color(0xFFEAF2FF), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('CONSULTATION CHAL RAHI HAI', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1A73E8), letterSpacing: 1)),
             const SizedBox(height: 4), Text('#${cur['token']} ${cur['patient_name']}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)), Text('${cur['age'] ?? '-'}y ${cur['gender'] ?? ''} • ${cur['reason'] ?? ''}'),
             const SizedBox(height: 12), FilledButton.icon(onPressed: () async {

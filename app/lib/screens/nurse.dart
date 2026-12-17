@@ -106,7 +106,7 @@ class _TriageFormState extends State<TriageForm> {
       bottomNavigationBar: SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: FilledButton.icon(onPressed: busy ? null : _save, icon: const Icon(Icons.send), label: const Text('Save & doctor ko bhejein')))),
       body: ListView(padding: const EdgeInsets.all(14), children: [
         if ((patient?['allergies_list'] as List?)?.isNotEmpty == true) Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: const Color(0xFFFDECEA), borderRadius: BorderRadius.circular(10)), child: Row(children: [const Icon(Icons.warning_amber_rounded, color: Color(0xFFB3261E)), const SizedBox(width: 8), Expanded(child: Text('Known allergy: ${(patient!['allergies_list'] as List).join(', ')}', style: const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w700)))])),
-        Card(color: const Color(0xFFE9F6F7), child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+        Card(color: const Color(0xFFEAF2FF), child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
           Icon(Icons.bluetooth_searching, color: deviceHits > 0 ? const Color(0xFF1E8E3E) : kBrand), const SizedBox(width: 10),
           Expanded(child: Text(deviceHits > 0 ? 'Devices se live reading aa rahi hai: fields auto-fill ho gaye' : 'BP cuff / SpO2 / thermometer / scale se measure karein: reading apne aap bhar jayegi', style: const TextStyle(fontSize: 13))),
           TextButton(onPressed: _simulate, child: const Text('Test')),

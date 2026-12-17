@@ -128,7 +128,7 @@ class _VitalsChartState extends State<VitalsChart> {
       Wrap(spacing: 6, children: [for (final m in const {'bp_sys': 'BP', 'pulse': 'Pulse', 'spo2': 'SpO2', 'weight': 'Weight', 'temp': 'Temp'}.entries) ChoiceChip(label: Text(m.value), selected: metric == m.key, onSelected: (_) => setState(() => metric = m.key))]),
       const SizedBox(height: 14),
       SizedBox(height: 160, child: data.length < 2 ? const Empty('Trend ke liye 2+ readings chahiye') : LineChart(LineChartData(
-        gridData: FlGridData(show: true, drawVerticalLine: false, getDrawingHorizontalLine: (_) => FlLine(color: const Color(0xFFE3ECEE), strokeWidth: 1)),
+        gridData: FlGridData(show: true, drawVerticalLine: false, getDrawingHorizontalLine: (_) => FlLine(color: const Color(0xFFE2E9F7), strokeWidth: 1)),
         borderData: FlBorderData(show: false), titlesData: const FlTitlesData(topTitles: AxisTitles(), rightTitles: AxisTitles(), bottomTitles: AxisTitles()),
         lineBarsData: [
           LineChartBarData(spots: spots(metric), isCurved: true, color: kBrand, barWidth: 3, dotData: const FlDotData(show: true), belowBarData: BarAreaData(show: true, color: kBrand.withValues(alpha: .1))),
@@ -213,20 +213,20 @@ class _BoardScreenState extends State<BoardScreen> {
   Widget build(BuildContext context) {
     final rooms = (data?['rooms'] as List?) ?? [];
     return Scaffold(
-      backgroundColor: const Color(0xFF071E22),
-      appBar: AppBar(backgroundColor: const Color(0xFF071E22), title: const Text('Yash Clinic • Live Queue')),
+      backgroundColor: const Color(0xFF0A2350),
+      appBar: AppBar(backgroundColor: const Color(0xFF0A2350), title: const Text('Yash Clinic • Live Queue')),
       body: data == null ? const Center(child: CircularProgressIndicator()) : LayoutBuilder(builder: (c, box) {
         final cols = box.maxWidth > 900 ? 3 : box.maxWidth > 560 ? 2 : 1;
         return GridView.count(crossAxisCount: cols, padding: const EdgeInsets.all(16), crossAxisSpacing: 14, mainAxisSpacing: 14, childAspectRatio: cols == 1 ? 1.5 : 1.2, children: [
           for (final r in rooms) Container(
-            padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: const Color(0xFF0E3A40), borderRadius: BorderRadius.circular(20)),
+            padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: const Color(0xFF123066), borderRadius: BorderRadius.circular(20)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(r['room'], style: const TextStyle(color: Color(0xFF7FD4DC), fontWeight: FontWeight.w800, letterSpacing: 1)),
+              Text(r['room'], style: const TextStyle(color: Color(0xFF9DC0FF), fontWeight: FontWeight.w800, letterSpacing: 1)),
               Text(r['doctor'], style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
               Text(r['specialty'] ?? '', style: const TextStyle(color: Colors.white54, fontSize: 12)),
               const Spacer(),
               const Text('ABHI DEKH RAHE HAIN', style: TextStyle(color: Colors.white54, fontSize: 11, letterSpacing: 1.2)),
-              Text(r['current'] == null ? '--' : '#${r['current']}', style: const TextStyle(color: Color(0xFF4CE0A0), fontSize: 54, fontWeight: FontWeight.w900, height: 1)),
+              Text(r['current'] == null ? '--' : '#${r['current']}', style: const TextStyle(color: Color(0xFF43E0A0), fontSize: 54, fontWeight: FontWeight.w900, height: 1)),
               const SizedBox(height: 8),
               Row(children: [
                 Text('Next: ${r['next'] == null ? '--' : '#${r['next']}'}', style: const TextStyle(color: kAccent, fontSize: 18, fontWeight: FontWeight.w800)),
