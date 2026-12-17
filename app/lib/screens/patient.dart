@@ -17,13 +17,13 @@ Future<List> _family() async {
   return all;
 }
 
-class PatientHome extends StatefulWidget {
-  const PatientHome({super.key});
+class PatientHomeClassic extends StatefulWidget {
+  const PatientHomeClassic({super.key});
   @override
-  State<PatientHome> createState() => _PatientHomeState();
+  State<PatientHomeClassic> createState() => _PatientHomeClassicState();
 }
 
-class _PatientHomeState extends State<PatientHome> {
+class _PatientHomeClassicState extends State<PatientHomeClassic> {
   final key = GlobalKey<LoaderState<List>>(); Timer? t;
   @override
   void initState() { super.initState(); t = Timer.periodic(const Duration(seconds: 12), (_) => key.currentState?.reload()); }
@@ -132,14 +132,60 @@ class _LiveToken extends StatelessWidget {
 
 // ======================= Book =======================
 class BookScreen extends StatelessWidget {
-  const BookScreen({super.key});
+  final int? doctorId;
+  const BookScreen({super.key, this.doctorId});
   @override
-  Widget build(BuildContext context) => Loader<List>(load: _family, builder: (c, fam, r) => ListView(padding: const EdgeInsets.all(14), children: [
-        const Text('Kiske liye appointment?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        Text(I18n.t('Every family member linked to your number'), style: TextStyle(color: kMuted)), const SizedBox(height: 8),
-        if (fam.isEmpty) Padding(padding: EdgeInsets.all(30), child: Empty(I18n.t('Register once at the clinic reception, then you can book from here.'), icon: Icons.person_add_alt)),
-        for (final p in fam) Card(child: ListTile(leading: CircleAvatar(backgroundColor: kBrand.withValues(alpha: .12), child: Text(p['name'][0], style: const TextStyle(color: kBrand, fontWeight: FontWeight.w800))), title: Text(p['name'], style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${p['uhid']} • ${p['age'] ?? '-'}y'), trailing: const Icon(Icons.arrow_forward_ios, size: 16), onTap: () => sheet(c, (x) => BookingSheet(patient: Map.from(p), selfService: true), full: true))),
-      ]));
+  Widget build(BuildContext context) => Loader<List>(load: _family, builder: (c, fam, r) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          Text(I18n.t('Who is this visit for?'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: T.ink, letterSpacing: -.4)),
+          const SizedBox(height: 3),
+          Text(I18n.t('Every family member linked to your number'), style: const TextStyle(fontSize: 12, color: T.muted)),
+          const SizedBox(height: 16),
+          if (fam.isEmpty)
+            Surface(child: Blank(title: I18n.t('No family member linked yet'), body: I18n.t('Register once at the clinic reception, then you can book from here.'), icon: Icons.person_add_alt))
+          else
+            for (final p in fam)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(T.rLg),
+                  onTap: () => sheet(c, (x) => BookingSheet(patient: Map.from(p), selfService: true, doctorId: doctorId), full: true),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: T.card(),
+                    child: Row(children: [
+                      Avatar(p['name'].toString(), size: 44),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(p['name'].toString(), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: T.ink)),
+                        const SizedBox(height: 2),
+                        Text('${p['uhid']} • ${p['age'] ?? '-'}y • ${p['gender'] ?? ''}', style: const TextStyle(fontSize: 11, color: T.muted)),
+                      ])),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(color: T.brandSofter, borderRadius: BorderRadius.circular(11)),
+                        child: Row(children: [
+                          Text(I18n.t('Book'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: T.brand)),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.arrow_forward_rounded, size: 14, color: T.brand),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+          const SizedBox(height: 6),
+          Surface(
+            child: Row(children: [
+              const IconChip(Icons.info_outline_rounded, color: T.brand, size: 36),
+              const SizedBox(width: 12),
+              Expanded(child: Text(I18n.t('Pick the person, then choose a doctor, date and slot. Your token appears on Home.'),
+                  style: const TextStyle(fontSize: 11.5, color: T.muted, height: 1.4))),
+            ]),
+          ),
+        ],
+      ));
 }
 
 // ======================= Health locker =======================

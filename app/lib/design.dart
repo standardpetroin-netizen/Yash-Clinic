@@ -806,3 +806,322 @@ class Field extends StatelessWidget {
         ]),
       );
 }
+
+// ============================================================ v2 product components
+// The reference-driven layer: soft white cards, small grey labels, big dark numbers,
+// tinted icon tiles, trend cards and the calendar/slot picker used for booking.
+
+/// Section header with an optional "View details" link, as in the reference screens.
+class SecBar extends StatelessWidget {
+  final String title;
+  final String? action;
+  final VoidCallback? onAction;
+  final EdgeInsets padding;
+  const SecBar(this.title, {super.key, this.action, this.onAction, this.padding = const EdgeInsets.fromLTRB(0, 18, 0, 10)});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: padding,
+        child: Row(children: [
+          Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: T.ink, letterSpacing: -.3))),
+          if (action != null)
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: onAction,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Row(children: [
+                  Text(action!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: T.brand)),
+                  const SizedBox(width: 3),
+                  const Icon(Icons.arrow_forward_rounded, size: 14, color: T.brand),
+                ]),
+              ),
+            ),
+        ]),
+      );
+}
+
+/// KPI card: label, big value, tinted icon, thin status bar and a caption.
+class KpiCard extends StatelessWidget {
+  final String label;
+  final String value;
+  final String? caption;
+  final IconData icon;
+  final Color tint;
+  final double progress;
+  final Color? progressColor;
+  final VoidCallback? onTap;
+  const KpiCard({super.key, required this.label, required this.value, required this.icon, this.caption, this.tint = T.brand, this.progress = .6, this.progressColor, this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final p = progress.clamp(0.0, 1.0);
+    return InkWell(
+      borderRadius: BorderRadius.circular(T.rLg),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: T.card(),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: T.muted, letterSpacing: .1))),
+            Container(
+              width: 34, height: 34,
+              decoration: BoxDecoration(color: tint.withValues(alpha: .12), borderRadius: BorderRadius.circular(11)),
+              child: Icon(icon, size: 18, color: tint),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: T.ink, letterSpacing: -.8)),
+          if (caption != null) ...[
+            const SizedBox(height: 3),
+            Text(caption!, style: const TextStyle(fontSize: 10.5, color: T.faint, fontWeight: FontWeight.w600)),
+          ],
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: p, minHeight: 5,
+              backgroundColor: T.line2,
+              valueColor: AlwaysStoppedAnimation(progressColor ?? tint),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Line trend card with a soft gradient fill, like the "Appointments trends" panel.
+class TrendCard extends StatelessWidget {
+  final String title;
+  final String? sub;
+  final List<double> values;
+  final List<String> labels;
+  final Color color;
+  final String Function(double)? format;
+  final double height;
+  const TrendCard({super.key, required this.title, required this.values, required this.labels, this.sub, this.color = T.brand, this.format, this.height = 150});
+  @override
+  Widget build(BuildContext context) {
+    final fmt = format ?? (v) => v.toStringAsFixed(0);
+    if (values.length < 2) {
+      return Surface(title: title, sub: sub, child: SizedBox(height: height, child: const Blank(title: 'Not enough data yet', icon: Icons.show_chart_rounded)));
+    }
+    final maxV = values.reduce(math.max);
+    final minV = values.reduce(math.min);
+    final spots = [for (var i = 0; i < values.length; i++) FlSpot(i.toDouble(), values[i])];
+    return Surface(
+      title: title, sub: sub,
+      child: Column(children: [
+        SizedBox(
+          height: height,
+          child: LineChart(LineChartData(
+            minY: math.max(0, minV - (maxV - minV) * .35),
+            maxY: maxV + (maxV - minV == 0 ? 1 : (maxV - minV) * .25),
+            gridData: FlGridData(show: true, drawVerticalLine: false, getDrawingHorizontalLine: (_) => FlLine(color: T.line2, strokeWidth: 1)),
+            borderData: FlBorderData(show: false),
+            titlesData: FlTitlesData(
+              topTitles: const AxisTitles(), rightTitles: const AxisTitles(),
+              leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 38, getTitlesWidget: (v, _) => Text(fmt(v), style: const TextStyle(fontSize: 9, color: T.faint)))),
+              bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 22, interval: math.max(1, (values.length / 5).ceilToDouble()), getTitlesWidget: (v, _) {
+                final i = v.toInt();
+                return Text(i >= 0 && i < labels.length ? labels[i] : '', style: const TextStyle(fontSize: 9, color: T.faint));
+              })),
+            ),
+            lineTouchData: LineTouchData(touchTooltipData: LineTouchTooltipData(getTooltipColor: (_) => T.ink, getTooltipItems: (items) => [for (final it in items) LineTooltipItem(fmt(it.y), const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11))])),
+            lineBarsData: [
+              LineChartBarData(
+                spots: spots, isCurved: true, curveSmoothness: .3, color: color, barWidth: 3,
+                dotData: const FlDotData(show: false),
+                belowBarData: BarAreaData(show: true, gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color.withValues(alpha: .22), color.withValues(alpha: 0)])),
+              ),
+            ],
+          )),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Tinted icon tile used in the speciality grid.
+class SpecialityTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String? count;
+  final Color tint;
+  final VoidCallback? onTap;
+  const SpecialityTile({super.key, required this.icon, required this.label, this.count, this.tint = T.brand, this.onTap});
+  @override
+  Widget build(BuildContext context) => InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: tint.withValues(alpha: .08), borderRadius: BorderRadius.circular(18), border: Border.all(color: tint.withValues(alpha: .14))),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Container(
+              width: 42, height: 42,
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13), boxShadow: [BoxShadow(color: tint.withValues(alpha: .16), blurRadius: 10, offset: const Offset(0, 4))]),
+              child: Icon(icon, size: 21, color: tint),
+            ),
+            const SizedBox(height: 9),
+            Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: T.ink, height: 1.15)),
+            if (count != null) ...[
+              const SizedBox(height: 2),
+              Text(count!, style: const TextStyle(fontSize: 9.5, color: T.muted, fontWeight: FontWeight.w600)),
+            ],
+          ]),
+        ),
+      );
+}
+
+/// Doctor card with photo-style avatar, speciality, rating and a book action.
+class DoctorCard extends StatelessWidget {
+  final Map doctor;
+  final VoidCallback? onTap;
+  final bool compact;
+  const DoctorCard({super.key, required this.doctor, this.onTap, this.compact = false});
+  @override
+  Widget build(BuildContext context) {
+    final name = (doctor['name'] ?? 'Doctor').toString();
+    final spec = (doctor['specialty'] ?? doctor['speciality'] ?? 'General physician').toString();
+    final exp = doctor['experience_years'] ?? doctor['experience'];
+    final fee = doctor['fee'];
+    final rating = (doctor['rating'] ?? 4.8);
+    final online = doctor['online'] == true || doctor['available'] == true;
+    return InkWell(
+      borderRadius: BorderRadius.circular(T.rLg),
+      onTap: onTap,
+      child: Container(
+        width: compact ? 210 : null,
+        padding: const EdgeInsets.all(13),
+        decoration: T.card(),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Stack(children: [
+              Container(
+                width: 54, height: 54,
+                decoration: BoxDecoration(gradient: T.grad, borderRadius: BorderRadius.circular(16)),
+                alignment: Alignment.center,
+                child: Text(_initials(name), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+              ),
+              if (online) Positioned(right: 0, bottom: 0, child: Container(width: 13, height: 13, decoration: BoxDecoration(color: T.green, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2.2)))),
+            ]),
+            const SizedBox(width: 11),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: T.ink, letterSpacing: -.2)),
+              const SizedBox(height: 2),
+              Text(spec, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: T.muted, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Row(children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                  decoration: BoxDecoration(color: T.amberSoft, borderRadius: BorderRadius.circular(7)),
+                  child: Row(children: [
+                    const Icon(Icons.star_rounded, size: 12, color: T.amber),
+                    const SizedBox(width: 2),
+                    Text(rating.toString(), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: T.amber)),
+                  ]),
+                ),
+                if (exp != null) ...[
+                  const SizedBox(width: 6),
+                  Text('${exp}y exp', style: const TextStyle(fontSize: 10, color: T.faint, fontWeight: FontWeight.w600)),
+                ],
+              ]),
+            ])),
+          ]),
+          const SizedBox(height: 11),
+          Row(children: [
+            Expanded(child: Text(fee == null ? 'OPD' : '₹$fee', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: T.ink))),
+            InkWell(
+              borderRadius: BorderRadius.circular(11),
+              onTap: onTap,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(color: T.brand, borderRadius: BorderRadius.circular(11)),
+                child: const Text('Book', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+String _initials(String n) {
+  final parts = n.replaceAll(RegExp(r'[^A-Za-z ]'), '').trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (parts.isEmpty) return 'D';
+  if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+  return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
+}
+
+/// Day strip + time slots, the "Create schedule" block from the reference.
+class DayStrip extends StatelessWidget {
+  final DateTime selected;
+  final ValueChanged<DateTime> onPick;
+  final int days;
+  const DayStrip({super.key, required this.selected, required this.onPick, this.days = 7});
+  @override
+  Widget build(BuildContext context) {
+    final today = DateTime.now();
+    return SizedBox(
+      height: 74,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: days,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (c, i) {
+          final d = DateTime(today.year, today.month, today.day).add(Duration(days: i));
+          final on = d.year == selected.year && d.month == selected.month && d.day == selected.day;
+          return InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => onPick(d),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 54,
+              decoration: BoxDecoration(
+                color: on ? T.brand : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: on ? T.brand : T.line),
+                boxShadow: on ? [BoxShadow(color: T.brand.withValues(alpha: .28), blurRadius: 14, offset: const Offset(0, 6))] : null,
+              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(_dow[d.weekday % 7], style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: on ? Colors.white70 : T.muted)),
+                const SizedBox(height: 4),
+                Text('${d.day}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: on ? Colors.white : T.ink)),
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+const _dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/// Rounded choice chip with an optional selected state.
+class PickChip extends StatelessWidget {
+  final String label;
+  final bool on;
+  final VoidCallback? onTap;
+  final IconData? icon;
+  const PickChip(this.label, {super.key, this.on = false, this.onTap, this.icon});
+  @override
+  Widget build(BuildContext context) => InkWell(
+        borderRadius: BorderRadius.circular(11),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          decoration: BoxDecoration(
+            color: on ? T.brand : Colors.white,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: on ? T.brand : T.line),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[Icon(icon, size: 14, color: on ? Colors.white : T.muted), const SizedBox(width: 6)],
+            Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: on ? Colors.white : T.ink2)),
+          ]),
+        ),
+      );
+}

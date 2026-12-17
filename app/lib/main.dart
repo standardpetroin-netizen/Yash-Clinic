@@ -8,6 +8,7 @@ import 'screens/admin.dart';
 import 'screens/payroll.dart';
 import 'screens/liveflow.dart';
 import 'screens/patient.dart';
+import 'screens/patient_home.dart';
 import 'screens/common.dart';
 import 'screens/language.dart';
 import 'i18n.dart';
@@ -252,40 +253,55 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
 
-  Widget _brandPanel() => Container(
-        decoration: const BoxDecoration(gradient: T.gradDeep),
-        padding: const EdgeInsets.all(44),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-          Row(children: [
-            const LogoMark(size: 46, light: true), const SizedBox(width: 14),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Yash Clinic', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.4)),
-              Text(t('OPD, diagnostics and billing'), style: TextStyle(color: Colors.white.withValues(alpha: .72), fontSize: 12.5)),
-            ]),
-          ]),
-          const SizedBox(height: 40),
-          Text(t('One clinic, one record.'), style: TextStyle(color: Colors.white, fontSize: 40, height: 1.1, fontWeight: FontWeight.w900, letterSpacing: -1.4)),
-          const SizedBox(height: 14),
-          Text(t('Every visit, prescription, lab report, bill and machine reading stays attached to the same patient file.'), style: TextStyle(color: Colors.white.withValues(alpha: .8), fontSize: 15, height: 1.6)),
-          const SizedBox(height: 34),
-          for (final f in const [
-            [Icons.timeline_rounded, 'Patient 360° history', 'Visits, vitals, reports and bills on one timeline'],
-            [Icons.sensors_rounded, 'Machines write straight into the file', 'ECG, BP, analyzers, biometric, CCTV'],
-            [Icons.verified_user_outlined, 'Clinical safety built in', 'Allergy checks, drug interaction warnings'],
-          ])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Row(children: [
-                Container(width: 38, height: 38, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(12)), child: Icon(f[0] as IconData, color: Colors.white, size: 19)),
-                const SizedBox(width: 13),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t(f[1] as String), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
-                  Text(t(f[2] as String), style: TextStyle(color: Colors.white.withValues(alpha: .66), fontSize: 12)),
-                ])),
-              ]),
+  Widget _brandPanel() => Stack(fit: StackFit.expand, children: [
+        Image.asset('assets/doctor-hero.png', fit: BoxFit.cover, alignment: Alignment.topCenter),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter, end: Alignment.bottomCenter,
+              colors: [const Color(0xFF0B2C74).withValues(alpha: .82), const Color(0xFF0B2C74).withValues(alpha: .92), const Color(0xFF071E52)],
+              stops: const [0, .45, 1],
             ),
-        ]),
-      );
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(46),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+            Row(children: [
+              const LogoMark(size: 44, light: true), const SizedBox(width: 13),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Yash Clinic', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900, letterSpacing: -.4)),
+                Text(t('OPD, diagnostics and billing'), style: TextStyle(color: Colors.white.withValues(alpha: .74), fontSize: 12)),
+              ]),
+            ]),
+            const SizedBox(height: 34),
+            Text(t('One clinic, one record.'), style: const TextStyle(color: Colors.white, fontSize: 42, height: 1.06, fontWeight: FontWeight.w900, letterSpacing: -1.6)),
+            const SizedBox(height: 14),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Text(t('Every visit, prescription, lab report, bill and machine reading stays attached to the same patient file.'),
+                  style: TextStyle(color: Colors.white.withValues(alpha: .82), fontSize: 15, height: 1.6)),
+            ),
+            const SizedBox(height: 30),
+            for (final f in const [
+              [Icons.timeline_rounded, 'Patient 360° history', 'Visits, vitals, reports and bills on one timeline'],
+              [Icons.sensors_rounded, 'Machines write straight into the file', 'ECG, BP, analyzers, biometric, CCTV'],
+              [Icons.verified_user_outlined, 'Clinical safety built in', 'Allergy checks, drug interaction warnings'],
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Row(children: [
+                  Container(width: 38, height: 38, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white.withValues(alpha: .18))), child: Icon(f[0] as IconData, color: Colors.white, size: 19)),
+                  const SizedBox(width: 13),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(t(f[1] as String), style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                    Text(t(f[2] as String), style: TextStyle(color: Colors.white.withValues(alpha: .64), fontSize: 11.5)),
+                  ])),
+                ]),
+              ),
+          ]),
+        ),
+      ]);
 
   @override
   Widget build(BuildContext context) {
@@ -311,44 +327,69 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     }
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: T.page,
       body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Container(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
-                decoration: const BoxDecoration(gradient: T.gradDeep, borderRadius: BorderRadius.all(Radius.circular(26))),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    const LogoMark(size: 40, light: true), const SizedBox(width: 12),
-                    const Text('Yash Clinic', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
-                    const Spacer(),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () async { await showLanguageSheet(context); if (mounted) setState(() {}); },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .16), borderRadius: BorderRadius.circular(20)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(
+              height: 290,
+              child: Stack(fit: StackFit.expand, children: [
+                Image.asset('assets/doctor-hero.png', fit: BoxFit.cover, alignment: Alignment.topCenter),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                      colors: [const Color(0xFF0B2C74).withValues(alpha: .55), const Color(0xFF0B2C74).withValues(alpha: .28), const Color(0xFF0B2C74).withValues(alpha: .88)],
+                      stops: const [0, .5, 1],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.translate, size: 14, color: Colors.white), const SizedBox(width: 5),
-                          Text(I18n.current.native, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                          const LogoMark(size: 24, light: true), const SizedBox(width: 8),
+                          const Text('Yash Clinic', style: TextStyle(color: T.ink, fontSize: 13.5, fontWeight: FontWeight.w900, letterSpacing: -.2)),
                         ]),
                       ),
-                    ),
+                      const Spacer(),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () async { await showLanguageSheet(context); if (mounted) setState(() {}); },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: .22), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.white.withValues(alpha: .3))),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.translate, size: 13, color: Colors.white), const SizedBox(width: 5),
+                            Text(I18n.current.native, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                          ]),
+                        ),
+                      ),
+                    ]),
+                    const Spacer(),
+                    Text(t('See a doctor today.'), style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: -1, height: 1.08)),
+                    const SizedBox(height: 6),
+                    Text(t('One clinic, one patient record.'), style: TextStyle(color: Colors.white.withValues(alpha: .84), fontSize: 12.5, fontWeight: FontWeight.w600)),
                   ]),
-                  const SizedBox(height: 22),
-                  Text(t('See a doctor today.'), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -.7, height: 1.15)),
-                  const SizedBox(height: 6),
-                  Text(t('One clinic, one patient record.'), style: TextStyle(color: Colors.white.withValues(alpha: .78), fontSize: 13)),
-                ]),
+                ),
+              ]),
+            ),
+            Transform.translate(
+              offset: const Offset(0, -22),
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 14),
+                padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(26), boxShadow: [BoxShadow(color: T.ink.withValues(alpha: .10), blurRadius: 30, offset: const Offset(0, 12))]),
+                child: _form(context),
               ),
-              const SizedBox(height: 22),
-              _form(context),
-            ]),
-          ),
+            ),
+            const SizedBox(height: 10),
+          ]),
         ),
       ),
     );
@@ -533,10 +574,15 @@ class _HomeShellState extends State<HomeShell> {
     return Scaffold(
       backgroundColor: T.page,
       appBar: AppBar(
-        title: Row(children: [const LogoMark(size: 30, light: true), const SizedBox(width: 10), Text(items[i].label)]),
+        backgroundColor: Api.role == 'patient' ? T.page : null,
+        elevation: 0, scrolledUnderElevation: 0,
+        toolbarHeight: Api.role == 'patient' ? 52 : kToolbarHeight,
+        title: Api.role == 'patient' ? const SizedBox.shrink() : Row(children: [const LogoMark(size: 30, light: true), const SizedBox(width: 10), Text(items[i].label)]),
         actions: [
-          IconButton(icon: const Icon(Icons.search), tooltip: t('Search patient'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PatientSearchScreen()))),
-          IconButton(icon: const Icon(Icons.tv), tooltip: 'Waiting room board', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BoardScreen()))),
+          if (Api.role != 'patient') ...[
+            IconButton(icon: const Icon(Icons.search), tooltip: t('Search patient'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PatientSearchScreen()))),
+            IconButton(icon: const Icon(Icons.tv), tooltip: 'Waiting room board', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BoardScreen()))),
+          ],
           IconButton(icon: const Icon(Icons.translate), tooltip: t('Language'), onPressed: () => showLanguageSheet(context)),
           PopupMenuButton<String>(
             icon: Avatar(name, size: 30, ring: false),

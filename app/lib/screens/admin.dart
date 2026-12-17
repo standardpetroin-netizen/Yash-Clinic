@@ -25,6 +25,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         'audit': await Api.get('/api/audit'),
         'pay': await Api.get('/api/doctor-payouts'),
         'appts': await Api.get('/api/appointments', {'date': todayStr()}),
+        'an': await Api.get('/api/admin/analytics'),
       }, builder: (c, m, reload) {
         final d = m['d'] as Map;
         final week = (d['week_revenue'] as List);
@@ -34,6 +35,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
         final pay = m['pay'] as List;
         final appts = m['appts'] as List;
         final branches = m['b'] as List;
+        final an = (m['an'] as Map?) ?? {};
+        final anTotals = Map.from((an['totals'] as Map?) ?? {});
+        final revSeries = [for (final v in (an['revenue_series'] as List? ?? [])) (v as num).toDouble()];
+        final revLabels = [for (final v in (an['revenue_labels'] as List? ?? [])) '$v'];
+        final apptSeries = [for (final v in (an['appt_series'] as List? ?? [])) (v as num).toDouble()];
+        final ageMix = List.from(an['age_mix'] ?? []);
+        final docLoad = List.from(an['doctors'] ?? []);
 
         // The API only returns days that had money; pad to a full week so the chart reads as a week.
         final byDay = {for (final w in week) w['d'].toString(): (w['s'] as num).toDouble()};
@@ -46,8 +54,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
           days.add(key);
           rev.add(byDay[key] ?? 0);
         }
-        final revenue = rev;
-        final totalToday = (d['revenue_today'] as num).toDouble();
         final waiting = d['waiting'] as int;
         final seen = d['completed'] as int;
         final booked = d['patients_today'] as int;
@@ -65,22 +71,87 @@ class _AdminDashboardState extends State<AdminDashboard> {
             ],
           ),
 
-          // Hero row: money, footfall, queue
+          // Reference-style KPI strip: small label, big number, tinted icon, status bar.
           LayoutBuilder(builder: (c, box) {
             final w = box.maxWidth;
-            final cols = w > 1080 ? 4 : w > 700 ? 2 : 2;
-            final items = [
-              StatTile(label: I18n.t('Revenue today'), value: inr(totalToday), icon: Icons.account_balance_wallet_outlined, color: T.green, dark: true, spark: revenue, sub: '${I18n.t('Collected')} • ${week.length} ${I18n.t('days')}'),
-              StatTile(label: I18n.t('Patients today'), value: '$booked', icon: Icons.groups_2_outlined, color: T.brand, sub: '$seen ${I18n.t('seen')} • $waiting ${I18n.t('waiting')}', delta: booked > 0 ? '+$booked' : null),
-              StatTile(label: I18n.t('In the queue'), value: '$waiting', icon: Icons.hourglass_bottom_rounded, color: T.violet, sub: '${d['pending_lab']} ${I18n.t('lab pending')}'),
-              StatTile(label: I18n.t('Outstanding'), value: inr(d['outstanding']), icon: Icons.request_quote_outlined, color: T.amber, sub: I18n.t('Unpaid bills across the clinic')),
+            final cols = w > 1080 ? 4 : w > 620 ? 2 : 2;
+            final tiles = [
+              KpiCard(label: I18n.t('Total patients'), value: '${anTotals['total_patients'] ?? 0}', icon: Icons.groups_2_outlined, tint: T.brand,
+                  caption: I18n.t('Registered so far'), progress: .82),
+              KpiCard(label: I18n.t('Active doctors'), value: '${anTotals['active_doctors'] ?? 0}', icon: Icons.medical_services_outlined, tint: T.green,
+                  caption: '${docLoad.where((d) => (d['waiting'] as num? ?? 0) > 0).length} ${I18n.t('with patients waiting')}', progress: .65),
+              KpiCard(label: I18n.t('Appointments today'), value: '${anTotals['appointments_today'] ?? booked}', icon: Icons.event_available_outlined, tint: T.violet,
+                  caption: '$seen ${I18n.t('seen')} • $waiting ${I18n.t('waiting')}', progress: done == 0 ? .12 : done, progressColor: T.violet),
+              KpiCard(label: I18n.t('Revenue this month'), value: inr(anTotals['monthly_revenue'] ?? 0), icon: Icons.account_balance_wallet_outlined, tint: T.amber,
+                  caption: '${I18n.t('Today')} ${inr(anTotals['revenue_today'] ?? 0)}', progress: .58, progressColor: T.amber),
             ];
             return GridView.count(
               crossAxisCount: cols, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: cols == 4 ? 1.02 : (cols == 2 ? 1.28 : 1.2),
-              children: items,
+              crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: cols == 4 ? 1.02 : 1.22,
+              children: tiles,
             );
           }),
+          const SizedBox(height: 14),
+          LayoutBuilder(builder: (c, box) {
+            final wide = box.maxWidth > 860;
+            final rev = TrendCard(title: I18n.t('Revenue trend'), sub: I18n.t('Collected, last 30 days'), values: revSeries, labels: revLabels,
+                color: T.brand, format: (v) => v >= 1000 ? '${(v / 1000).round()}k' : v.toStringAsFixed(0));
+            final foot = TrendCard(title: I18n.t('Appointment trends'), sub: I18n.t('Patients booked, last 14 days'), values: apptSeries,
+                labels: [for (var i = 0; i < apptSeries.length; i++) '${i + 1}'], color: T.violet);
+            if (!wide) return Column(children: [rev, const SizedBox(height: 12), foot]);
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: rev), const SizedBox(width: 12), Expanded(child: foot),
+            ]);
+          }),
+          const SizedBox(height: 14),
+          LayoutBuilder(builder: (c, box) {
+            final wide = box.maxWidth > 860;
+            final dem = Surface(
+              title: I18n.t('Patient demographics'),
+              sub: I18n.t('Age mix of everyone registered'),
+              child: ageMix.isEmpty
+                  ? const Blank(title: 'No patient ages yet', icon: Icons.insights_rounded)
+                  : BarsMini(values: [for (final a in ageMix) (a['count'] as num).toDouble()], labels: [for (final a in ageMix) '${a['label']}'], height: 168),
+            );
+            final sched = Surface(
+              title: I18n.t('Doctors schedule'),
+              sub: I18n.t('Today, live'),
+              action: Tag('${docLoad.length}', color: T.brand, icon: Icons.person_outline_rounded),
+              child: Column(children: [
+                for (final d in docLoad.take(4))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(children: [
+                      Avatar(d['name'].toString(), size: 38),
+                      const SizedBox(width: 10),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(d['name'].toString(), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: T.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text('${d['specialty'] ?? 'Consultant'} • ₹${d['fee'] ?? 0}', style: const TextStyle(fontSize: 10.5, color: T.muted)),
+                        const SizedBox(height: 5),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: (d['today'] as num? ?? 0) == 0 ? 0 : ((d['seen'] as num? ?? 0) / (d['today'] as num)).clamp(0.0, 1.0),
+                            minHeight: 4, backgroundColor: T.line2, valueColor: const AlwaysStoppedAnimation(T.brand),
+                          ),
+                        ),
+                      ])),
+                      const SizedBox(width: 10),
+                      Column(children: [
+                        Text('${d['today'] ?? 0}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: T.ink)),
+                        Text('${d['waiting'] ?? 0} ${I18n.t('waiting')}', style: const TextStyle(fontSize: 9, color: T.faint, fontWeight: FontWeight.w600)),
+                      ]),
+                    ]),
+                  ),
+                if (docLoad.isEmpty) const Blank(title: 'No doctors on duty', icon: Icons.person_off_outlined),
+              ]),
+            );
+            if (!wide) return Column(children: [dem, const SizedBox(height: 12), sched]);
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: dem), const SizedBox(width: 12), Expanded(child: sched),
+            ]);
+          }),
+          const SizedBox(height: 16),
 
           if (offline > 0) ...[
             const SizedBox(height: 14),
@@ -100,41 +171,27 @@ class _AdminDashboardState extends State<AdminDashboard> {
             ),
           ],
 
-          const SizedBox(height: 16),
-          LayoutBuilder(builder: (c, box) {
-            final wide = box.maxWidth > 900;
-            final chart = Surface(
-              title: I18n.t('Collection, last 7 days'),
-              sub: '${I18n.t('Total')} ${inr(revenue.fold<double>(0, (a, b) => a + b))}',
-              action: Tag('${I18n.t('7 days')}', color: T.brand, icon: Icons.calendar_today_rounded),
-              child: BarsMini(
-                values: revenue,
-                labels: [for (final d in days) d.substring(8)],
-                height: 190,
-              ),
-            );
-            final side = Surface(
-              title: I18n.t('Today at a glance'),
-              child: Column(children: [
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  Donut(value: done, centre: '${(done * 100).round()}%', label: I18n.t('Seen'), size: 104, color: T.green),
-                  Donut(value: booked == 0 ? 0 : (waiting / booked).clamp(0.0, 1.0), centre: '$waiting', label: I18n.t('Waiting'), size: 104, color: T.violet),
-                ]),
-                const SizedBox(height: 16),
+          const SizedBox(height: 14),
+          Surface(
+            title: I18n.t('Today at a glance'),
+            sub: I18n.t('Queue, lab, pharmacy and machines right now'),
+            child: LayoutBuilder(builder: (c, box) {
+              final wide = box.maxWidth > 640;
+              final rings = Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                Donut(value: done, centre: '${(done * 100).round()}%', label: I18n.t('Seen'), size: 104, color: T.green),
+                Donut(value: booked == 0 ? 0 : (waiting / booked).clamp(0.0, 1.0), centre: '$waiting', label: I18n.t('Waiting'), size: 104, color: T.violet),
+              ]);
+              final meters = Column(children: [
                 Meter(label: I18n.t('Lab work done'), value: '${d['pending_lab']} ${I18n.t('pending')}', pct: d['pending_lab'] == 0 ? 1 : (1 - (d['pending_lab'] as int) / (booked == 0 ? 1 : booked)).clamp(0.0, 1.0), color: T.cyan),
                 const SizedBox(height: 12),
                 Meter(label: I18n.t('Pharmacy queue'), value: '${d['pending_pharmacy']}', pct: d['pending_pharmacy'] == 0 ? 1 : .45, color: T.amber),
                 const SizedBox(height: 12),
                 Meter(label: I18n.t('Machine uptime'), value: '${(11 - (d['devices_offline'] as int)).clamp(0, 11)}/11', pct: ((11 - (d['devices_offline'] as int)).clamp(0, 11)) / 11, color: T.brand),
-              ]),
-            );
-            if (!wide) return Column(children: [chart, const SizedBox(height: 14), side]);
-            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(flex: 3, child: chart),
-              const SizedBox(width: 14),
-              Expanded(flex: 2, child: side),
-            ]);
-          }),
+              ]);
+              if (!wide) return Column(children: [rings, const SizedBox(height: 16), meters]);
+              return Row(children: [Expanded(child: rings), const SizedBox(width: 20), Expanded(child: meters)]);
+            }),
+          ),
 
           SectionHead(I18n.t('Today'), sub: I18n.t('Appointments booked for today'), action: TextButton(onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => const ReceptionHome())), child: Text(I18n.t('Open queue')))),
           Surface(

@@ -998,6 +998,41 @@ app.post('/api/admin/reset-demo-data', auth(['admin']), (req, res) => {
   res.json({ ok: true, cleared: before, kept: 'staff, doctors, drugs, lab tests, devices, cameras, settings, audit trail' });
 });
 
+// Analytics for the admin home: 30-day money, 14-day footfall, age mix, doctor load.
+app.get('/api/admin/analytics', auth(['admin']), (req, res) => {
+  const day = (back) => { const d = new Date(Date.now() - back * 86400000); return d.toISOString().slice(0, 10); };
+  const revenue = db.prepare("SELECT substr(created_at,1,10) d, COALESCE(SUM(paid),0) s FROM invoices WHERE substr(created_at,1,10)>=? GROUP BY d").all(day(29));
+  const appts = db.prepare("SELECT date d, COUNT(*) c FROM appointments WHERE date>=? GROUP BY d").all(day(13));
+  const revMap = Object.fromEntries(revenue.map((r) => [r.d, r.s]));
+  const apptMap = Object.fromEntries(appts.map((r) => [r.d, r.c]));
+  const revSeries = [], apptSeries = [], labels = [];
+  for (let back = 29; back >= 0; back--) { const k = day(back); revSeries.push(revMap[k] || 0); labels.push(k.slice(8)); }
+  for (let back = 13; back >= 0; back--) { const k = day(back); apptSeries.push(apptMap[k] || 0); }
+  const ages = db.prepare('SELECT age FROM patients WHERE age IS NOT NULL').all().map((r) => r.age);
+  const buckets = [[0, 17, '0-17'], [18, 30, '18-30'], [31, 45, '31-45'], [46, 60, '46-60'], [61, 200, '60+']];
+  const ageMix = buckets.map(([lo, hi, label]) => ({ label, count: ages.filter((a) => a >= lo && a <= hi).length }));
+  const monthStart = new Date().toISOString().slice(0, 7) + '-01';
+  const monthlyRevenue = db.prepare("SELECT COALESCE(SUM(paid),0) s FROM invoices WHERE substr(created_at,1,10)>=?").get(monthStart).s;
+  const doctors = db.prepare("SELECT id,name,specialty,fee FROM users WHERE role='doctor' AND active=1").all().map((d) => {
+    const t = db.prepare('SELECT COUNT(*) c FROM appointments WHERE doctor_id=? AND date=?').get(d.id, day(0)).c;
+    const done = db.prepare("SELECT COUNT(*) c FROM appointments WHERE doctor_id=? AND date=? AND status='completed'").get(d.id, day(0)).c;
+    const wait = db.prepare("SELECT COUNT(*) c FROM appointments WHERE doctor_id=? AND date=? AND status IN ('booked','waiting')").get(d.id, day(0)).c;
+    return { ...d, today: t, seen: done, waiting: wait };
+  });
+  const services = db.prepare("SELECT kind label, COUNT(*) c FROM invoices GROUP BY kind ORDER BY c DESC LIMIT 5").all();
+  res.json({
+    totals: {
+      total_patients: db.prepare('SELECT COUNT(*) c FROM patients').get().c,
+      active_doctors: doctors.length,
+      appointments_today: db.prepare('SELECT COUNT(*) c FROM appointments WHERE date=?').get(day(0)).c,
+      monthly_revenue: monthlyRevenue,
+      revenue_today: db.prepare("SELECT COALESCE(SUM(paid),0) s FROM invoices WHERE substr(created_at,1,10)=?").get(day(0)).s,
+      outstanding: db.prepare("SELECT COALESCE(SUM(total-COALESCE(paid,0)),0) s FROM invoices WHERE status!='paid'").get().s,
+    },
+    revenue_series: revSeries, revenue_labels: labels, appt_series: apptSeries, age_mix: ageMix, doctors, services,
+  });
+});
+
 app.get('/api/dashboard', auth(['admin', 'reception', 'doctor']), (req, res) => {
   const d = today();
   const q = (s, ...a) => db.prepare(s).get(...a);

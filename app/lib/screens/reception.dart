@@ -233,8 +233,8 @@ class _RegisterPatientSheetState extends State<RegisterPatientSheet> {
 
 // ================= Booking sheet: doctor -> slot/walk-in -> priority -> token =================
 class BookingSheet extends StatefulWidget {
-  final Map patient; final bool selfService;
-  const BookingSheet({super.key, required this.patient, this.selfService = false});
+  final Map patient; final bool selfService; final int? doctorId;
+  const BookingSheet({super.key, required this.patient, this.selfService = false, this.doctorId});
   @override
   State<BookingSheet> createState() => _BookingSheetState();
 }
@@ -244,7 +244,7 @@ class _BookingSheetState extends State<BookingSheet> {
   @override
   void initState() {
     super.initState();
-    Api.get('/api/doctors').then((r) { if (mounted) setState(() { doctors = r; if (r.isNotEmpty) _pick(r.first); }); }).catchError((_) {});
+    Api.get('/api/doctors').then((r) { if (mounted) setState(() { doctors = r; if (r.isEmpty) return; final want = widget.doctorId; final match = want == null ? null : r.firstWhere((d) => d['id'] == want, orElse: () => null); _pick(Map.from(match ?? r.first)); }); }).catchError((_) {});
     if ((widget.patient['age'] ?? 99) >= 60) priority = 'senior';
     if (widget.selfService) walkin = false;
   }
