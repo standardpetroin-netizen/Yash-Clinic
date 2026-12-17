@@ -755,9 +755,12 @@ app.post('/api/ingest/vitals', devAuth, (req, res) => {
   const b = req.body || {}; let reading = b.values || {};
   if (b.kind && b.bytes) { const dec = P.BLE_DECODERS[b.kind]; if (!dec) return res.status(400).json({ error: 'Unknown kind' }); reading = dec(b.bytes); }
   const p = findPatientByRef(b.uhid) || activePatient();
-  db.prepare('INSERT INTO device_events(device_id,kind,payload,patient_id,linked_to) VALUES(?,?,?,?,?)').run(req.device.id, 'vitals', J(reading), p && p.id, 'triage');
-  db.prepare('UPDATE devices SET last_payload=? WHERE id=?').run(J(reading), req.device.id);
-  res.json({ ok: true, decoded: reading, patient: p && p.uhid });
+  const ev = db.prepare('INSERT INTO device_events(device_id,kind,payload,patient_id,linked_to) VALUES(?,?,?,?,?)').run(req.device.id, 'vitals', J(reading), p && p.id, 'triage');
+  db.prepare('UPDATE devices SET last_payload=?, last_seen=?, status=? WHERE id=?').run(J(reading), nowIso(), 'online', req.device.id);
+  // a danger reading rings the moment it lands, real machine or edge agent
+  let alarm = { alerts: [] };
+  try { alarm = global.__alarms ? global.__alarms.evaluateReading({ device: req.device, payload: reading, patientId: p && p.id, eventId: ev.lastInsertRowid, source: 'device' }) : alarm; } catch (e) { console.error('alarm', e.message); }
+  res.json({ ok: true, decoded: reading, patient: p && p.uhid, alarm });
 });
 // ECG: XML/SCP-ECG metadata + waveform samples + optional PDF (base64)
 // Edge Agent heartbeat: keeps "last seen" fresh so the admin's Live flow shows the device as live even when no patient is being tested.
@@ -769,8 +772,10 @@ app.post('/api/ingest/ecg', devAuth, (req, res) => {
   if (!p) return res.status(404).json({ error: 'Patient match nahi hua' });
   const app_ = db.prepare("SELECT a.id, v.id vid FROM appointments a LEFT JOIN visits v ON v.appointment_id=a.id WHERE a.patient_id=? AND a.date=? ORDER BY a.id DESC").get(p.id, today());
   const r = db.prepare('INSERT INTO documents(patient_id,visit_id,kind,title,content,source) VALUES(?,?,?,?,?,?)').run(p.id, app_ && app_.vid || null, 'ecg', '12-Lead ECG', J({ meta, samples, pdf }), 'device:' + req.device.name);
-  db.prepare('INSERT INTO device_events(device_id,kind,payload,patient_id,linked_to) VALUES(?,?,?,?,?)').run(req.device.id, 'ecg', J(meta), p.id, 'document:' + r.lastInsertRowid);
-  res.json({ ok: true, document_id: r.lastInsertRowid, patient: p.uhid, linked_visit: app_ && app_.vid });
+  const ev = db.prepare('INSERT INTO device_events(device_id,kind,payload,patient_id,linked_to) VALUES(?,?,?,?,?)').run(req.device.id, 'ecg', J(meta), p.id, 'document:' + r.lastInsertRowid);
+  let alarm = { alerts: [] };
+  try { alarm = global.__alarms ? global.__alarms.evaluateReading({ device: req.device, payload: meta, patientId: p.id, eventId: ev.lastInsertRowid, source: 'device' }) : alarm; } catch (e) { console.error('alarm', e.message); }
+  res.json({ ok: true, document_id: r.lastInsertRowid, patient: p.uhid, linked_visit: app_ && app_.vid, alarm });
 });
 // Lab analyzers: HL7 / ASTM over HTTP (the Edge Agent forwards TCP/serial frames here)
 
@@ -825,11 +830,17 @@ const toMin = (t) => { if (!t) return null; const [h, m] = String(t).split(':').
 function punch(user, ts, source) {
   const date = ts.slice(0, 10), time = ts.slice(11, 16); const row = db.prepare('SELECT * FROM attendance WHERE user_id=? AND date=?').get(user.id, date);
   const { start, after } = hrShift(); const late = Math.max(0, (toMin(time) || 0) - (toMin(start) || 600));
-  if (!row) { db.prepare('INSERT INTO attendance(user_id,date,check_in,source,late_min) VALUES(?,?,?,?,?)').run(user.id, date, time, source, late); return; }
+  const check = (action, r, worked) => { try { global.__alarms && global.__alarms.evaluatePunch({ user, action, row: r, workedMin: worked, date, source }); } catch (e) { console.error('punch check', e.message); } };
+  if (!row) {
+    db.prepare('INSERT INTO attendance(user_id,date,check_in,source,late_min) VALUES(?,?,?,?,?)').run(user.id, date, time, source, late);
+    check('check_in', row, null);
+    return;
+  }
   // second and later punches of the day: the latest one is the punch-out, and overtime is anything past the threshold
   const inMin = toMin(row.check_in) ?? toMin(time); const outMin = Math.max(toMin(time) || 0, toMin(row.check_out) || 0);
   const ot = Math.max(0, outMin - inMin - after);
   db.prepare('UPDATE attendance SET check_out=?, late_min=?, overtime_min=? WHERE id=?').run(time > (row.check_out || '') ? time : row.check_out, late || row.late_min || 0, ot, row.id);
+  check(row.check_out ? 'check_out_again' : 'check_out', row, outMin - inMin);
 }
 function onBiometric(dev, body) {
   let n = 0; let unknown = 0;
@@ -913,10 +924,19 @@ app.post('/api/attendance/punch', auth(), (req, res) => {
   const d = dist(lat, lng, g.lat, g.lng); const ok = d <= g.radius;
   if (!ok) return res.status(403).json({ error: `Aap clinic se ${Math.round(d)}m door hain (limit ${g.radius}m)`, distance: Math.round(d) });
   const date = today(), time = new Date().toTimeString().slice(0, 5); const row = db.prepare('SELECT * FROM attendance WHERE user_id=? AND date=?').get(req.user.id, date);
-  if (!row) { const [th, tm] = time.split(':').map(Number); const late = Math.max(0, th * 60 + tm - 600); db.prepare('INSERT INTO attendance(user_id,date,check_in,source,lat,lng,geo_ok,late_min) VALUES(?,?,?,?,?,?,1,?)').run(req.user.id, date, time, 'app', lat, lng, late); return res.json({ action: 'check_in', time, late_min: late }); }
-  if (row.check_out) return res.status(409).json({ error: 'Aaj ka punch-out ho chuka hai' });
+  const u = { id: req.user.id, name: req.user.name };
+  const flag = (action, r, worked) => { try { return global.__alarms ? global.__alarms.evaluatePunch({ user: u, action, row: r, workedMin: worked, date, source: 'app' }) : { issues: [] }; } catch { return { issues: [] }; } };
+  if (!row) {
+    const [th, tm] = time.split(':').map(Number); const late = Math.max(0, th * 60 + tm - 600);
+    db.prepare('INSERT INTO attendance(user_id,date,check_in,source,lat,lng,geo_ok,late_min) VALUES(?,?,?,?,?,?,1,?)').run(req.user.id, date, time, 'app', lat, lng, late);
+    const f = flag('check_in', row, null);
+    return res.json({ action: 'check_in', time, late_min: late, issues: f.issues || [] });
+  }
+  if (row.check_out) { const f = flag('check_out_again', row, null); return res.status(409).json({ error: 'Aaj ka punch-out ho chuka hai', issues: f.issues || [] }); }
   const [ih, im] = row.check_in.split(':').map(Number); const [oh, om] = time.split(':').map(Number); const mins = oh * 60 + om - (ih * 60 + im); const ot = Math.max(0, mins - 540);
-  db.prepare('UPDATE attendance SET check_out=?, overtime_min=? WHERE id=?').run(time, ot, row.id); res.json({ action: 'check_out', time, worked_min: mins, overtime_min: ot });
+  db.prepare('UPDATE attendance SET check_out=?, overtime_min=? WHERE id=?').run(time, ot, row.id);
+  const f = flag('check_out', row, mins);
+  res.json({ action: 'check_out', time, worked_min: mins, overtime_min: ot, issues: f.issues || [] });
 });
 app.get('/api/roster', auth(), (req, res) => {
   const from = req.query.from || today(); const to = req.query.to || new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10);
@@ -927,6 +947,25 @@ app.get('/api/leaves', auth(), (req, res) => { const mine = req.user.role !== 'a
 app.post('/api/leaves', auth(), (req, res) => { const b = req.body; const r = db.prepare('INSERT INTO leaves(user_id,from_date,to_date,reason) VALUES(?,?,?,?)').run(req.user.id, b.from_date, b.to_date, b.reason || ''); res.json({ id: r.lastInsertRowid }); });
 app.post('/api/leaves/:id/decide', auth(['admin']), (req, res) => { const { status, substitute_id } = req.body; db.prepare('UPDATE leaves SET status=?, substitute_id=? WHERE id=?').run(status, substitute_id || null, req.params.id); res.json({ ok: true }); });
 require('./hr')({ app, db, auth, audit, notify, today, J, parse });
+// The clinic owner's own console login. Applied on boot so an older database ends up with
+// the same owner credentials as a fresh one, and the change survives redeploys.
+(function ownerCredentials() {
+  try {
+    const OWNER_PHONE = '9905846149', OWNER_PASS = 'Manish@2026';
+    const already = db.prepare('SELECT id FROM users WHERE phone=?').get(OWNER_PHONE);
+    if (already) return;
+    const admin = db.prepare("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1").get();
+    if (admin) db.prepare("UPDATE users SET phone=?, password=?, name=COALESCE(NULLIF(name,''),'Manish') WHERE id=?")
+      .run(OWNER_PHONE, bcrypt.hashSync(OWNER_PASS, 8), admin.id);
+    else db.prepare("INSERT INTO users(name,phone,password,role) VALUES('Manish',?,?,'admin')").run(OWNER_PHONE, bcrypt.hashSync(OWNER_PASS, 8));
+    console.log('[yash-clinic] owner console login set to', OWNER_PHONE);
+  } catch (e) { console.error('owner credentials', e.message); }
+})();
+
+// clinical alarm engine: danger readings and impossible punches
+const alarms = require('./alerts')({ app, db, auth, audit, notify, J, parse, nowIso, jwt, SECRET });
+global.__alarms = alarms;
+
 // live device fabric, patient capture into the case study, and code/ABHA sign-in
 const live = require('./live')({ app, db, auth, audit, notify, today, J, parse, bcrypt, jwt, SECRET, nowIso });
 global.__live = live;

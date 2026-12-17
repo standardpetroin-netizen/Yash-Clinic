@@ -12,6 +12,7 @@ import 'screens/patient.dart';
 import 'screens/patient_home.dart';
 import 'screens/common.dart';
 import 'screens/language.dart';
+import 'screens/alarm.dart';
 import 'i18n.dart';
 import 'design.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -251,7 +252,7 @@ class _LoginScreenState extends State<LoginScreen> {
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter, end: Alignment.bottomCenter,
-              colors: [const Color(0xFF0B2C74).withValues(alpha: .82), const Color(0xFF0B2C74).withValues(alpha: .92), const Color(0xFF071E52)],
+              colors: [const Color(0xFF0A204B).withValues(alpha: .78), const Color(0xFF0A204B).withValues(alpha: .90), const Color(0xFF082F66)],
               stops: const [0, .45, 1],
             ),
           ),
@@ -440,7 +441,7 @@ class _HomeShellState extends State<HomeShell> {
     if (wide) {
       return Scaffold(
         backgroundColor: T.page,
-        body: Row(children: [
+        body: AlarmHost(child: Row(children: [
           Container(
             width: 250,
             decoration: const BoxDecoration(color: Colors.white, border: Border(right: BorderSide(color: T.line))),
@@ -537,6 +538,7 @@ class _HomeShellState extends State<HomeShell> {
                     ),
                   ),
                   const SizedBox(width: 12),
+                  const AlarmBell(),
                   IconButton(tooltip: t('Waiting room board'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BoardScreen())), icon: const Icon(Icons.tv_rounded, size: 20, color: T.muted)),
                   IconButton(tooltip: t('Language'), onPressed: () => showLanguageSheet(context), icon: const Icon(Icons.translate_rounded, size: 20, color: T.muted)),
                   const SizedBox(width: 4),
@@ -559,7 +561,7 @@ class _HomeShellState extends State<HomeShell> {
               Expanded(child: IndexedStack(index: i, children: [for (final n in items) n.page])),
             ]),
           ),
-        ]),
+        ])),
       );
     }
 
@@ -573,6 +575,7 @@ class _HomeShellState extends State<HomeShell> {
         actions: [
           if (Api.role != 'patient') ...[
             IconButton(icon: const Icon(Icons.search), tooltip: t('Search patient'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PatientSearchScreen()))),
+            const AlarmBell(),
             IconButton(icon: const Icon(Icons.tv), tooltip: 'Waiting room board', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BoardScreen()))),
           ],
           IconButton(icon: const Icon(Icons.translate), tooltip: t('Language'), onPressed: () => showLanguageSheet(context)),
@@ -589,7 +592,7 @@ class _HomeShellState extends State<HomeShell> {
           const SizedBox(width: 8),
         ],
       ),
-      body: IndexedStack(index: i, children: [for (final n in items) n.page]),
+      body: AlarmHost(child: IndexedStack(index: i, children: [for (final n in items) n.page])),
       bottomNavigationBar: items.length < 2 ? null : NavigationBar(
         selectedIndex: i, onDestinationSelected: (v) => setState(() => i = v),
         destinations: [for (final n in items) NavigationDestination(icon: Icon(n.icon), label: n.label)],

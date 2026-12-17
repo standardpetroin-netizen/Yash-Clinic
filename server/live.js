@@ -198,7 +198,9 @@ module.exports = function mountLive({ app, db, auth, audit, notify, today, J, pa
       .run(d.id, d.category === 'lab' ? 'lab' : d.category === 'ecg' ? 'ecg' : 'vitals', J(payload), p ? p.id : null, 'test');
     db.prepare("UPDATE devices SET status='online', last_seen=?, last_payload=? WHERE id=?").run(nowIso(), J(payload), d.id);
     audit(req.user.id, 'test_reading', 'device', d.id, J(payload));
-    res.json({ ok: true, event_id: r.lastInsertRowid, payload, summary: summarise('vitals', payload), device: deviceSnapshot(db.prepare('SELECT * FROM devices WHERE id=?').get(d.id)) });
+    let alarm = { alerts: [] };
+    try { alarm = global.__alarms ? global.__alarms.evaluateReading({ device: d, payload, patientId: p ? p.id : null, eventId: r.lastInsertRowid, source: 'test' }) : alarm; } catch (e) { console.error('alarm', e.message); }
+    res.json({ ok: true, event_id: r.lastInsertRowid, payload, summary: summarise('vitals', payload), alarm, device: deviceSnapshot(db.prepare('SELECT * FROM devices WHERE id=?').get(d.id)) });
   });
 
   // ------------------------------------------------- staff access codes (admin issues)

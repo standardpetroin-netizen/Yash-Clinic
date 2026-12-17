@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'i18n.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -6,10 +7,11 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 // ---------- Brand ----------
-const kBrand = Color(0xFF1463F3); // clinical blue
-const kBlueSoft = Color(0xFFEAF1FF);
-const kGradient = LinearGradient(colors: [Color(0xFF1463F3), Color(0xFF4F8BFF)], begin: Alignment.topLeft, end: Alignment.bottomRight);
-const kBrandDark = Color(0xFF0B3FA8);
+const kBrand = Color(0xFF0C4EA2); // royal blue, the reference palette
+const kBlueSoft = Color(0xFFE3EEFB);
+const kGradient = LinearGradient(colors: [Color(0xFF0C4EA2), Color(0xFF2E7BE6)], begin: Alignment.topLeft, end: Alignment.bottomRight);
+const kBrandDark = Color(0xFF083A7A);
+const kHeart = Color(0xFFE31C2D); // the crimson that carries the heart
 const kAccent = Color(0xFF00A6C0); // cyan highlight
 const kBg = Color(0xFFF4F8FF);
 const kInk = Color(0xFF0B1B3A);
@@ -132,6 +134,17 @@ class Api {
       final r = await http.post(Uri.parse('$base$path'), headers: _h, body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 25));
       return await _handle(r);
     } on ApiError { rethrow; } catch (e) { throw ApiError(I18n.t('Cannot reach the server. Check the internet.')); }
+  }
+
+  /// Raw bytes for an authenticated file (an uploaded prescription image, a capture).
+  static Future<Uint8List?> raw(String url) async {
+    try {
+      final r = await http.get(Uri.parse(url), headers: imageHeaders).timeout(const Duration(seconds: 25));
+      if (r.statusCode != 200) return null;
+      return r.bodyBytes;
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<dynamic> delete(String path) async {

@@ -9,36 +9,41 @@ import '../core.dart';
 /// every screen (reception, doctor, pharmacy, billing, admin) reads as one
 /// professional product instead of a set of forms.
 class T {
-  // ink + surfaces
-  static const ink = Color(0xFF0B1B3A);
-  static const ink2 = Color(0xFF233754);
-  static const muted = Color(0xFF66789A);
-  static const faint = Color(0xFF93A3BE);
-  static const line = Color(0xFFE6EDF9);
-  static const line2 = Color(0xFFF0F5FD);
-  static const page = Color(0xFFF6F9FE);
+  // ink + surfaces — CardioVanta palette: ivory-blue paper, deep navy ink
+  static const ink = Color(0xFF0A204B);
+  static const ink2 = Color(0xFF1C3358);
+  static const muted = Color(0xFF5B7091);
+  static const faint = Color(0xFF8CA0BC);
+  static const line = Color(0xFFDCE8F7);
+  static const line2 = Color(0xFFEDF4FC);
+  static const page = Color(0xFFEEF6FF);
   static const surface = Colors.white;
+  static const ivory = Color(0xFFFBFCFE);
 
-  // brand
-  static const brand = Color(0xFF1463F3);
-  static const brandDark = Color(0xFF0B3FA8);
-  static const brandSoft = Color(0xFFEAF1FF);
-  static const brandSofter = Color(0xFFF4F8FF);
+  // brand — the royal blue of the reference, and the crimson that carries the heart
+  static const brand = Color(0xFF0C4EA2);
+  static const brandDark = Color(0xFF083A7A);
+  static const brandSoft = Color(0xFFE3EEFB);
+  static const brandSofter = Color(0xFFEEF6FF);
+  static const heart = Color(0xFFE31C2D);
+  static const heartDark = Color(0xFFB3121F);
+  static const heartSoft = Color(0xFFFFE3E5);
 
   // semantics
   static const green = Color(0xFF0E9F6E);
   static const greenSoft = Color(0xFFE6F7F0);
   static const amber = Color(0xFFC77700);
   static const amberSoft = Color(0xFFFFF4E2);
-  static const red = Color(0xFFD93025);
-  static const redSoft = Color(0xFFFDECEA);
-  static const violet = Color(0xFF6B4EFF);
+  static const red = Color(0xFFE31C2D);
+  static const redSoft = Color(0xFFFFE3E5);
+  static const violet = Color(0xFF5B45D6);
   static const violetSoft = Color(0xFFEFEBFF);
   static const cyan = Color(0xFF0088A9);
   static const cyanSoft = Color(0xFFE2F5FA);
 
-  static const grad = LinearGradient(colors: [Color(0xFF1463F3), Color(0xFF4F8BFF)], begin: Alignment.topLeft, end: Alignment.bottomRight);
-  static const gradDeep = LinearGradient(colors: [Color(0xFF0B2C74), Color(0xFF1456D8), Color(0xFF2C7BF6)], begin: Alignment.topLeft, end: Alignment.bottomRight);
+  static const grad = LinearGradient(colors: [Color(0xFF0C4EA2), Color(0xFF2E7BE6)], begin: Alignment.topLeft, end: Alignment.bottomRight);
+  static const gradDeep = LinearGradient(colors: [Color(0xFF0A204B), Color(0xFF0C4EA2), Color(0xFF1E6BD6)], begin: Alignment.topLeft, end: Alignment.bottomRight);
+  static const gradHeart = LinearGradient(colors: [Color(0xFFE31C2D), Color(0xFFFF5C6A)], begin: Alignment.topLeft, end: Alignment.bottomRight);
   static const gradMint = LinearGradient(colors: [Color(0xFF0E9F6E), Color(0xFF3FD1A0)], begin: Alignment.topLeft, end: Alignment.bottomRight);
   static const gradAmber = LinearGradient(colors: [Color(0xFFC77700), Color(0xFFF5B23C)], begin: Alignment.topLeft, end: Alignment.bottomRight);
 
@@ -335,6 +340,88 @@ class _SparkPainter extends CustomPainter {
 }
 
 /// Donut with a centre value. Used for occupancy, stock health, device uptime.
+/// A photographic band that carries the clinic's face into a screen.
+///
+/// The reference design fills its empty columns with the heart, not with white
+/// space: this widget does the same job for the app, with a navy wash so text
+/// always stays readable on top of the photo.
+class PhotoBanner extends StatelessWidget {
+  final String asset;
+  final String title;
+  final String sub;
+  final String? chip;
+  final String? action;
+  final VoidCallback? onAction;
+  final double height;
+  final Color tint;
+  const PhotoBanner({
+    super.key,
+    required this.asset,
+    required this.title,
+    required this.sub,
+    this.chip,
+    this.action,
+    this.onAction,
+    this.height = 172,
+    this.tint = T.ink,
+  });
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(T.rXl),
+        child: SizedBox(
+          height: height,
+          child: Stack(fit: StackFit.expand, children: [
+            Image.asset(asset, fit: BoxFit.cover, alignment: Alignment.centerRight, errorBuilder: (c, e, s) => const ColoredBox(color: T.brandSofter)),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [tint.withValues(alpha: .95), tint.withValues(alpha: .82), tint.withValues(alpha: .18)],
+                  stops: const [0, .52, 1],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (chip != null) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(color: T.heart.withValues(alpha: .92), borderRadius: BorderRadius.circular(30)),
+                      child: Text(chip!, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .6)),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 430),
+                    child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 23, height: 1.16, fontWeight: FontWeight.w900, letterSpacing: -.6)),
+                  ),
+                  const SizedBox(height: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 430),
+                    child: Text(sub, style: TextStyle(color: Colors.white.withValues(alpha: .86), fontSize: 12.5, height: 1.5)),
+                  ),
+                  if (action != null) ...[
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: onAction,
+                      style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: tint, minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 16)),
+                      child: Text(action!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ]),
+        ),
+      );
+}
+
 class Donut extends StatelessWidget {
   final double value; // 0..1
   final String centre;

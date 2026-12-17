@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../i18n.dart';
 import '../core.dart';
 import '../design.dart';
+import 'rx.dart';
 import 'patient.dart' show BookScreen, HealthLocker, PatientBills;
 import 'live.dart';
 
@@ -47,9 +48,21 @@ class _PatientHomeState extends State<PatientHome> {
           return PageScroll(maxWidth: 960, children: [
             _Greeting(name: first),
             const SizedBox(height: 14),
+            PhotoBanner(
+              asset: 'assets/images/app-doctor.jpg',
+              height: 158,
+              chip: I18n.t('SAME-DAY OPD').toUpperCase(),
+              title: I18n.t('Your file, your readings, your doctor'),
+              sub: I18n.t('See the doctor, the prescription and every machine reading that was taken on you today.'),
+              action: I18n.t('Book a slot'),
+              onAction: () => _book(c),
+            ),
+            const SizedBox(height: 14),
             _SearchBar(onTap: () => _book(c)),
             const SizedBox(height: 16),
             const MyLiveReadings(),
+            const SizedBox(height: 14),
+            const PrescriptionsPanel(patientId: 0, compact: true),
             const SizedBox(height: 14),
             if (upcoming.isEmpty)
               _NoApptCard(onBook: () => _book(c))

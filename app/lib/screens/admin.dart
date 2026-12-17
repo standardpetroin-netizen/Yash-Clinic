@@ -72,6 +72,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
             ],
           ),
           const SizedBox(height: 16),
+          PhotoBanner(
+            asset: 'assets/images/app-banner.jpg',
+            chip: I18n.t('FULL TRANSPARENCY').toUpperCase(),
+            title: I18n.t('Every machine in this clinic is on the record'),
+            sub: I18n.t('Readings, screenshots and prescriptions stay attached to the patient they belong to. Nothing is retyped, nothing is lost.'),
+            action: I18n.t('Open the live wall'),
+            onAction: () => Navigator.push(c, MaterialPageRoute(builder: (_) => const DeviceFleetScreen())),
+          ),
+          const SizedBox(height: 16),
           LiveWall(compact: true, maxTiles: 4),
           const SizedBox(height: 16),
 

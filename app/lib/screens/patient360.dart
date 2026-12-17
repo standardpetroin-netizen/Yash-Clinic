@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import '../core.dart';
 import '../design.dart';
+import 'rx.dart';
 import 'live.dart';
 import '../i18n.dart';
 
@@ -82,7 +83,11 @@ class _Patient360State extends State<Patient360> {
             0 => _overview(p, visits, vitals, labs, meds, latest, outstanding),
             1 => _history(visits, vitals, labs, allergies),
             2 => _vitals(vitals),
-            3 => _prescriptions(visits, meds),
+            3 => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  PrescriptionsPanel(patientId: widget.patientId),
+                  const SizedBox(height: 14),
+                  _prescriptions(visits, meds),
+                ]),
             4 => _reports(labs, docs, ecgs),
             _ => _bills(invoices, outstanding),
           },

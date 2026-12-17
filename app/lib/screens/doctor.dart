@@ -4,6 +4,7 @@ import '../i18n.dart';
 import '../core.dart';
 import 'common.dart';
 import '../design.dart';
+import 'rx.dart';
 import 'live.dart';
 
 class DoctorHome extends StatefulWidget {
@@ -657,6 +658,8 @@ class _ConsultScreenState extends State<ConsultScreen> {
     final docs = List.from((timeline?['documents'] as List?) ?? []);
     final labs = List.from((timeline?['labs'] as List?) ?? []);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      PrescriptionsPanel(patientId: widget.appt['patient_id'] as int, visitId: widget.visitId),
+      const SizedBox(height: 14),
       Surface(
         title: I18n.t('Order lab tests'),
         sub: I18n.t('Selected tests go straight to the lab desk on completion'),

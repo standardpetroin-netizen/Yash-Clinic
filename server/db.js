@@ -246,7 +246,7 @@ function seed() {
   db.prepare(`INSERT INTO branches(name,city,phone) VALUES('Yash Clinic - Main','Indore','+91 98765 43210'),('Yash Clinic - Vijay Nagar','Indore','+91 98765 43211')`).run();
 
   const u = db.prepare(`INSERT INTO users(name,phone,email,password,role,specialty,reg_no,fee,commission_type,commission_value,salary,license_expiry) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`);
-  u.run('Yash Admin', '9000000001', 'admin@yashclinic.in', h('admin123'), 'admin', null, null, 0, 'fixed', 0, 80000, null);
+  u.run('Manish', '9905846149', 'admin@yashclinic.in', h('Manish@2026'), 'admin', null, null, 0, 'fixed', 0, 80000, null);
   u.run('Dr. Yash Sharma', '9000000002', 'yash@yashclinic.in', h('doctor123'), 'doctor', 'General Physician', 'MP-NMC-48213', 500, 'percent', 60, 0, '2027-03-31');
   u.run('Dr. Neha Verma', '9000000003', 'neha@yashclinic.in', h('doctor123'), 'doctor', 'Pediatrician', 'MP-NMC-51877', 600, 'percent', 55, 0, '2026-12-31');
   u.run('Dr. Rohit Jain', '9000000004', 'rohit@yashclinic.in', h('doctor123'), 'doctor', 'Dentist', 'MP-DCI-20991', 400, 'per_patient', 150, 0, '2027-08-15');

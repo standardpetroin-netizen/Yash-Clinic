@@ -15,14 +15,15 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='27' fill='%231463F3'/><g fill='none' stroke='white' stroke-width='6.5' stroke-linecap='round' stroke-linejoin='round'><path d='M15 16 L21 26' stroke-width='5.5'/><path d='M27 16 L23 26' stroke-width='5.5'/><path d='M21 25 V31 C21 52 24 64 37 71 C49 77 62 74 69 66'/><circle cx='78' cy='57' r='9'/></g><rect x='34' y='37' width='32' height='12' rx='3.5' fill='white'/><rect x='44' y='27' width='12' height='32' rx='3.5' fill='white'/></svg>">
 <style>
 :root{
-  --blue:#1463F3; --blue-600:#0B4FD6; --blue-050:#EAF1FF; --cyan:#00A6C0;
-  --navy:#0A1F44; --ink:#0B1B3A; --muted:#5B6B8C; --line:#E4EAF6; --soft:#F5F8FF; --white:#fff;
+  --blue:#0C4EA2; --blue-600:#083A7A; --blue-050:#E3EEFB; --cyan:#0C4EA2;
+  --navy:#0A204B; --ink:#0A204B; --muted:#5B7091; --line:#DCE8F7; --soft:#EEF6FF; --white:#fff;
+  --heart:#E31C2D; --heart-050:#FFE3E5;
   --r-sm:12px; --r:18px; --r-lg:28px;
   --shadow:0 24px 60px rgba(20,70,160,.14); --shadow-sm:0 8px 24px rgba(20,70,160,.08);
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--white);color:var(--ink);font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+body{margin:0;background:#F7FAFE;color:var(--ink);font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 img,svg,video{max-width:100%}
 .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
@@ -47,14 +48,16 @@ section{position:relative}
 .nav-cta{display:flex;align-items:center;gap:10px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border-radius:999px;font-weight:700;font-size:15px;border:1.5px solid transparent;cursor:pointer;transition:transform .15s,box-shadow .15s,background .15s,color .15s;white-space:nowrap;font-family:inherit}
 .btn:hover{transform:translateY(-1px)}
-.btn-blue{background:var(--blue);color:#fff;box-shadow:0 10px 24px rgba(20,99,243,.28)}
+.btn-blue{background:var(--blue);color:#fff;box-shadow:0 10px 24px rgba(12,78,162,.26)}
+.btn-heart{background:var(--heart);color:#fff;box-shadow:0 10px 24px rgba(227,28,45,.26)}
+.btn-heart:hover{background:#C41524}
 .btn-blue:hover{background:var(--blue-600)}
 .btn-line{background:#fff;color:var(--ink);border-color:var(--line)}
 .btn-line:hover{border-color:var(--blue);color:var(--blue)}
 .btn-white{background:#fff;color:var(--blue)}
 .btn-glass{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.42)}
 .btn-lg{padding:15px 26px;font-size:16px}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;background:var(--blue-050);color:var(--blue-600);font-size:12.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;padding:7px 14px;border-radius:999px;border:1px solid #D9E5FF}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;background:var(--heart-050);color:var(--heart);font-size:12.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;padding:7px 14px;border-radius:999px;border:1px solid #FFC9CE}
 
 /* ---------- hero ---------- */
 .hero{overflow:hidden;padding:44px 0 60px;background:
@@ -267,6 +270,19 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   .strip-in div{border-right:0;border-bottom:1px solid var(--line)}
 }
 @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
+
+/* ---------- transparency band: the heart fills the space, the copy sits on paper ---------- */
+.heart-band{padding:0 0 76px}
+.hb-card{display:grid;grid-template-columns:1.02fr .98fr;gap:0;background:linear-gradient(135deg,#0A204B,#0C4EA2 62%,#1E6BD6);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow)}
+.hb-copy{padding:44px 40px 44px 44px;color:#fff}
+.hb-chip{display:inline-flex;align-items:center;background:var(--heart);color:#fff;font-size:11.5px;font-weight:900;letter-spacing:.12em;padding:6px 12px;border-radius:999px}
+.hb-copy h2{font-size:clamp(24px,2.9vw,36px);line-height:1.14;font-weight:900;margin:16px 0 12px;letter-spacing:-.02em}
+.hb-copy p{color:rgba(255,255,255,.84);font-size:15px;line-height:1.65;max-width:520px}
+.hb-points{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 22px}
+.hb-points span{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:700}
+.hb-photo{position:relative;min-height:340px}
+.hb-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+@media(max-width:900px){.hb-card{grid-template-columns:1fr}.hb-photo{min-height:230px;order:-1}.hb-copy{padding:28px 22px}}
 </style>
 </head>
 <body>
@@ -286,7 +302,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
     </div>
     <div class="nav-cta">
       <a class="btn btn-line" href="tel:+919876543210">Call clinic</a>
-      <a class="btn btn-blue" href="#book">Book a slot</a>
+      <a class="btn btn-heart" href="#book">Book a slot</a>
     </div>
   </div>
 </nav>
@@ -298,7 +314,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
       <h1>See a doctor today, <span class="grad">without the queue.</span></h1>
       <p class="lead">Walk in or book a slot from your phone. Registration, vitals, consultation, tests and medicines happen in one calm, clean clinic, and your prescription and reports come to your phone.</p>
       <div class="hero-cta">
-        <a class="btn btn-blue btn-lg" href="#book">Book a slot</a>
+        <a class="btn btn-heart btn-lg" href="#book">Book a slot</a>
         <a class="btn btn-line btn-lg" href="#tour">Watch clinic tour</a>
       </div>
       <div class="hero-facts">
@@ -685,6 +701,26 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   </div>
 </section>
 
+
+
+<section class="heart-band" id="transparency">
+  <div class="wrap">
+    <div class="hb-card rv">
+      <div class="hb-copy">
+        <span class="hb-chip">FULL TRANSPARENCY</span>
+        <h2>Every machine reading in this clinic is on the record.</h2>
+        <p>BP, SpO2, ECG, lab analyser, weighing scale: the reading appears on the doctor's screen while the patient is still sitting there, and it is frozen into the case study with a screenshot the patient can also see. Nothing is retyped from memory.</p>
+        <div class="hb-points">
+          <span>Live on every role's screen</span>
+          <span>Patient sees only their own readings</span>
+          <span>Danger readings raise an alarm</span>
+        </div>
+        <a class="btn btn-heart" href="/app/">Open the clinic app</a>
+      </div>
+      <div class="hb-photo"><img src="/site/assets/heart-banner.jpg" alt="Heart model with a stethoscope and an ECG printout" loading="lazy"></div>
+    </div>
+  </div>
+</section>
 
 <section class="sec stories" id="stories">
   <div class="wrap">
