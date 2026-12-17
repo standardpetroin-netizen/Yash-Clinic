@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Yash Clinic — Clinic software that runs the whole OPD</title>
-<meta name="description" content="Yash Clinic is complete OPD clinic software: registration, smart queue, triage with device auto-fill, EMR and e-prescription, pharmacy, lab, billing, HR, CCTV and telemedicine. Flutter app for every role.">
+<title>Yash Clinic, Indore — Same-day OPD, doctor consultation, tests & medicines</title>
+<meta name="description" content="Yash Clinic is a family OPD clinic in Indore. Book a slot, see a doctor the same day, get vitals, ECG, lab tests, medicines and your prescription on your phone. Clean rooms, sterilised instruments, transparent fees.">
 <meta name="theme-color" content="#1463F3">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Yash Clinic — Clinic software that runs the whole OPD">
-<meta property="og:description" content="From reception to prescription to payment in one flow. Connected to your ECG, vitals devices, lab analyzers and CCTV.">
+<meta property="og:title" content="Yash Clinic, Indore — Same-day OPD care">
+<meta property="og:description" content="Walk in or book a slot. Doctor consultation, on-the-spot vitals and ECG, same-day lab reports, medicines from our pharmacy.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -24,423 +24,722 @@
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--white);color:var(--ink);font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
-img,svg{max-width:100%}
+img,svg,video{max-width:100%}
 .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
 h1,h2,h3,h4{letter-spacing:-.02em;margin:0}
 p{margin:0}
+section{position:relative}
+.sec{padding:86px 0}
+.sec-head{max-width:720px;margin-bottom:42px}
+.sec-head h2{font-size:clamp(28px,3.6vw,44px);line-height:1.1;font-weight:900;margin:14px 0 14px}
+.sec-head p{color:var(--muted);font-size:17px}
 
 /* ---------- nav ---------- */
-.nav{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.86);backdrop-filter:saturate(180%) blur(14px);border-bottom:1px solid var(--line)}
-.nav-in{display:flex;align-items:center;justify-content:space-between;height:70px;gap:24px}
+.nav{position:sticky;top:0;z-index:60;background:rgba(255,255,255,.9);backdrop-filter:saturate(180%) blur(14px);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;align-items:center;justify-content:space-between;height:72px;gap:24px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:20px;letter-spacing:-.03em}
 .brand .mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(140deg,var(--blue),#4F8BFF);display:grid;place-items:center;box-shadow:0 6px 18px rgba(20,99,243,.35)}
 .brand .mark svg{width:22px;height:22px}
-.nav-links{display:flex;gap:30px;font-size:15px;font-weight:600;color:var(--muted)}
+.brand small{display:block;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.02em;line-height:1}
+.nav-links{display:flex;gap:28px;font-size:15px;font-weight:600;color:var(--muted)}
 .nav-links a{transition:color .15s}
 .nav-links a:hover{color:var(--blue)}
 .nav-cta{display:flex;align-items:center;gap:10px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border-radius:999px;font-weight:700;font-size:15px;border:1.5px solid transparent;cursor:pointer;transition:transform .15s,box-shadow .15s,background .15s,color .15s;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border-radius:999px;font-weight:700;font-size:15px;border:1.5px solid transparent;cursor:pointer;transition:transform .15s,box-shadow .15s,background .15s,color .15s;white-space:nowrap;font-family:inherit}
 .btn:hover{transform:translateY(-1px)}
 .btn-blue{background:var(--blue);color:#fff;box-shadow:0 10px 24px rgba(20,99,243,.28)}
 .btn-blue:hover{background:var(--blue-600)}
 .btn-line{background:#fff;color:var(--ink);border-color:var(--line)}
 .btn-line:hover{border-color:var(--blue);color:var(--blue)}
 .btn-white{background:#fff;color:var(--blue)}
-.btn-glass{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.4)}
+.btn-glass{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.42)}
 .btn-lg{padding:15px 26px;font-size:16px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;background:var(--blue-050);color:var(--blue-600);font-size:12.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;padding:7px 14px;border-radius:999px;border:1px solid #D9E5FF}
 
 /* ---------- hero ---------- */
-.hero{position:relative;overflow:hidden;padding:88px 0 96px;background:
-  radial-gradient(900px 500px at 12% -10%,rgba(20,99,243,.13),transparent 60%),
-  radial-gradient(700px 460px at 92% 4%,rgba(0,166,192,.14),transparent 62%),
+.hero{overflow:hidden;padding:74px 0 78px;background:
+  radial-gradient(900px 500px at 10% -12%,rgba(20,99,243,.14),transparent 60%),
+  radial-gradient(720px 460px at 94% 2%,rgba(0,166,192,.13),transparent 62%),
   linear-gradient(180deg,#fff 0%,var(--soft) 100%)}
-.hero-in{display:grid;grid-template-columns:1.06fr .94fr;gap:56px;align-items:center}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;background:var(--blue-050);color:var(--blue-600);font-size:12.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;padding:7px 14px;border-radius:999px;border:1px solid #D9E5FF}
-.hero h1{font-size:clamp(38px,5.2vw,64px);line-height:1.04;font-weight:900;margin:22px 0 20px}
-.hero h1 .grad{background:linear-gradient(100deg,var(--blue) 10%,var(--cyan) 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.hero p.lead{font-size:clamp(16px,1.6vw,19px);color:var(--muted);max-width:540px}
-.hero-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}
-.hero-tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:26px}
-.hero-tags span{font-size:12.5px;font-weight:700;color:var(--blue-600);background:#fff;border:1px solid var(--line);padding:7px 13px;border-radius:999px}
+.hero-in{display:grid;grid-template-columns:1.02fr .98fr;gap:52px;align-items:center}
+.hero h1{font-size:clamp(36px,4.8vw,58px);line-height:1.05;font-weight:900;margin:20px 0 18px}
+.hero h1 .grad{background:linear-gradient(100deg,var(--blue) 8%,var(--cyan) 92%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{font-size:18px;color:var(--muted);max-width:560px}
+.hero-cta{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 22px}
+.hero-facts{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:14px;font-weight:600;color:var(--muted)}
+.hero-facts span{display:inline-flex;align-items:center;gap:7px}
+.hero-facts svg{width:17px;height:17px;stroke:var(--blue);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 
-/* hero visual */
-.stage{position:relative;display:flex;justify-content:center;align-items:center;min-height:440px}
-.stage .glow{position:absolute;inset:auto;width:420px;height:420px;border-radius:50%;background:linear-gradient(140deg,rgba(20,99,243,.28),rgba(0,166,192,.22));filter:blur(50px)}
-.phone{position:relative;width:300px;background:#fff;border-radius:34px;padding:12px;box-shadow:var(--shadow);border:1px solid var(--line);transform:rotate(-2deg)}
-.phone .screen{background:var(--soft);border-radius:26px;overflow:hidden}
-.phone .top{background:linear-gradient(140deg,var(--blue),#4F8BFF);color:#fff;padding:16px 16px 18px}
-.phone .top small{font-size:11px;opacity:.85;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
-.phone .top b{display:block;font-size:17px;font-weight:800;margin-top:2px}
-.phone .body{padding:14px}
-.tok{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px;margin-bottom:9px;box-shadow:var(--shadow-sm)}
-.tok .num{width:44px;height:44px;border-radius:12px;background:var(--blue-050);color:var(--blue);display:grid;place-items:center;font-weight:900;font-size:16px;flex:none}
-.tok .who{font-size:13.5px;font-weight:800;line-height:1.25}
-.tok .sub{font-size:11.5px;color:var(--muted)}
-.chip{font-size:9.5px;font-weight:900;letter-spacing:.06em;padding:3px 8px;border-radius:999px;background:#FFF1E6;color:#C2681B;margin-left:auto;flex:none}
-.chip.green{background:#E7F8EF;color:#12804A}
-.chip.blue{background:var(--blue-050);color:var(--blue)}
-.float{position:absolute;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow);display:flex;gap:10px;align-items:center;font-size:12.5px;font-weight:700}
-.float .dot{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-size:15px;flex:none}
-.float.one{top:22px;left:-6px}
-.float.two{bottom:34px;right:-10px}
-.float small{display:block;font-weight:600;color:var(--muted);font-size:11px}
+/* hero film card */
+.film-card{position:relative;border-radius:var(--r-lg);overflow:hidden;background:var(--navy);box-shadow:var(--shadow);aspect-ratio:4/3.35}
+.film-card video{width:100%;height:100%;object-fit:cover;display:block}
+.film-card .film-top{position:absolute;inset:0 0 auto 0;display:flex;justify-content:space-between;align-items:center;padding:16px 18px;background:linear-gradient(180deg,rgba(10,31,68,.72),transparent)}
+.film-card .live{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.16);color:#fff;font-size:12px;font-weight:800;letter-spacing:.06em;padding:6px 11px;border-radius:999px;backdrop-filter:blur(6px)}
+.film-card .live i{width:7px;height:7px;border-radius:50%;background:#4ADE80;box-shadow:0 0 0 4px rgba(74,222,128,.25)}
+.film-card .film-bottom{position:absolute;inset:auto 0 0 0;padding:44px 18px 18px;background:linear-gradient(0deg,rgba(10,31,68,.86),transparent);color:#fff}
+.film-card .film-bottom b{font-size:15px}
+.film-card .film-bottom small{display:block;color:rgba(255,255,255,.72);font-size:12.5px;margin-top:2px}
+.film-chip{position:absolute;right:14px;bottom:14px;background:rgba(255,255,255,.94);color:var(--blue-600);font-size:11.5px;font-weight:800;padding:6px 10px;border-radius:999px}
 
 /* ---------- trust strip ---------- */
 .strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff}
-.strip .wrap{display:flex;align-items:center;justify-content:space-between;gap:26px;padding:22px 24px;flex-wrap:wrap}
-.strip p{font-size:12.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#8697B5}
-.strip .items{display:flex;gap:30px;flex-wrap:wrap;font-weight:800;color:var(--navy);font-size:14.5px;opacity:.75}
+.strip-in{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.strip-in div{padding:22px 18px;border-right:1px solid var(--line);text-align:center}
+.strip-in div:last-child{border-right:0}
+.strip-in b{display:block;font-size:26px;font-weight:900;color:var(--blue)}
+.strip-in span{font-size:13px;color:var(--muted);font-weight:600}
 
-/* ---------- sections ---------- */
-section{padding:92px 0}
-.sec-head{max-width:720px;margin-bottom:48px}
-.sec-head h2{font-size:clamp(30px,3.6vw,44px);line-height:1.1;font-weight:900;margin:14px 0 14px}
-.sec-head p{color:var(--muted);font-size:17px}
-.soft{background:var(--soft)}
-.grid{display:grid;gap:20px}
+/* ---------- cards ---------- */
+.grid{display:grid;gap:18px}
 .g3{grid-template-columns:repeat(3,1fr)}
-.g2{grid-template-columns:repeat(2,1fr)}
 .g4{grid-template-columns:repeat(4,1fr)}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:24px;box-shadow:var(--shadow-sm);transition:transform .18s,box-shadow .18s,border-color .18s}
+.card:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:#CFDDFA}
+.card .ico{width:44px;height:44px;border-radius:13px;background:var(--blue-050);display:grid;place-items:center;margin-bottom:14px}
+.card .ico svg{width:22px;height:22px;stroke:var(--blue);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card h3{font-size:17.5px;font-weight:800;margin-bottom:6px}
+.card p{font-size:14.5px;color:var(--muted)}
+.card .fee{margin-top:12px;font-size:13px;font-weight:800;color:var(--blue-600)}
 
-.card{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:28px;transition:transform .18s,box-shadow .18s,border-color .18s;position:relative;overflow:hidden}
-.card:hover{transform:translateY(-4px);box-shadow:var(--shadow);border-color:#CFDDFB}
-.card .ic{width:52px;height:52px;border-radius:16px;background:var(--blue-050);display:grid;place-items:center;font-size:24px;margin-bottom:16px}
-.card h3{font-size:19px;font-weight:800;margin-bottom:8px}
-.card p{color:var(--muted);font-size:14.5px}
-.card ul{margin:12px 0 0;padding-left:0;list-style:none;color:var(--muted);font-size:14px}
-.card ul li{position:relative;padding-left:20px;margin-bottom:6px}
-.card ul li::before{content:"";position:absolute;left:0;top:7px;width:8px;height:8px;border-radius:3px;background:linear-gradient(140deg,var(--blue),var(--cyan))}
-.card .more{display:inline-flex;align-items:center;gap:6px;margin-top:16px;font-weight:800;font-size:13.5px;color:var(--blue)}
+/* ---------- doctors ---------- */
+.doc{display:flex;gap:16px;align-items:flex-start}
+.doc .avatar{width:64px;height:64px;border-radius:50%;flex:0 0 64px;background:linear-gradient(140deg,#DCE8FF,#EFF5FF);display:grid;place-items:center;font-weight:900;color:var(--blue-600);font-size:20px;border:1px solid #D9E5FF}
+.doc h3{font-size:18px}
+.doc .spec{font-size:13.5px;color:var(--blue-600);font-weight:700;margin-bottom:8px}
+.doc ul{list-style:none;padding:0;margin:10px 0 0;font-size:13.5px;color:var(--muted);display:grid;gap:5px}
+.doc ul li{display:flex;gap:7px}
+.doc ul li:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--blue);margin-top:7px;flex:0 0 6px}
 
-/* stats */
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
-.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:24px;text-align:left}
-.stat b{display:block;font-size:34px;font-weight:900;line-height:1;letter-spacing:-.03em;background:linear-gradient(120deg,var(--blue),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
-.stat span{display:block;margin-top:8px;color:var(--muted);font-size:13.5px;font-weight:600}
+/* ---------- standards ---------- */
+.std{background:var(--soft)}
+.std .card{background:#fff}
+.badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800;color:var(--blue-600);background:#fff;border:1px solid #D9E5FF;border-radius:999px;padding:7px 13px}
 
-/* split feature */
-.split{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
-.split.rev .txt{order:2}
-.split h3{font-size:clamp(24px,2.6vw,32px);font-weight:900;margin:12px 0 14px;line-height:1.15}
-.split p{color:var(--muted);font-size:16px}
-.split ul{margin:20px 0 0;padding:0;list-style:none}
-.split li{display:flex;gap:12px;margin-bottom:14px;font-size:15px;font-weight:600;color:var(--ink)}
-.split li i{width:24px;height:24px;border-radius:8px;background:var(--blue-050);color:var(--blue);display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:900;flex:none;margin-top:1px}
-.panel{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:22px;box-shadow:var(--shadow-sm)}
-.panel .row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px dashed var(--line);font-size:14px}
-.panel .row:last-child{border:0}
-.panel .row b{font-weight:800}
-.panel .head{font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#8697B5;margin-bottom:6px}
-.bar{height:9px;border-radius:999px;background:var(--blue-050);overflow:hidden;margin-top:8px}
-.bar span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--blue),var(--cyan))}
-.ecg{height:110px;border-radius:14px;background:linear-gradient(180deg,#F7FAFF,#EEF4FF);position:relative;overflow:hidden;border:1px solid var(--line)}
-.ecg svg{position:absolute;inset:0;width:100%;height:100%}
+/* ---------- hygiene ---------- */
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:8px}
+.step{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:20px;position:relative}
+.step b{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--blue);color:#fff;font-size:14px;margin-bottom:12px}
+.step h4{font-size:15px;font-weight:800;margin-bottom:5px}
+.step p{font-size:13.5px;color:var(--muted)}
+.hyg-list{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.hyg-list div{display:flex;gap:12px;background:#fff;border:1px solid var(--line);border-radius:var(--r-sm);padding:16px 18px}
+.hyg-list svg{width:20px;height:20px;stroke:var(--blue);fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;flex:0 0 20px;margin-top:2px}
+.hyg-list b{font-size:14.5px;display:block;margin-bottom:2px}
+.hyg-list span{font-size:13.5px;color:var(--muted)}
 
-/* flow */
-.flow{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-top:8px}
-.step{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:20px 16px;position:relative}
-.step .n{width:34px;height:34px;border-radius:11px;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:900;font-size:14px;margin-bottom:12px;box-shadow:0 8px 18px rgba(20,99,243,.28)}
-.step b{display:block;font-size:14.5px;font-weight:800}
-.step small{color:var(--muted);font-size:12.5px;line-height:1.4;display:block;margin-top:4px}
+/* ---------- tour ---------- */
+.tour{background:linear-gradient(180deg,var(--navy),#081733);color:#fff;padding:84px 0}
+.tour .sec-head p{color:rgba(255,255,255,.72)}
+.tour .eyebrow{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.22)}
+.player{position:relative;border-radius:var(--r-lg);overflow:hidden;box-shadow:0 40px 90px rgba(3,12,30,.55);background:#000}
+.player video{width:100%;display:block;aspect-ratio:16/9;object-fit:cover;background:#081733}
+.player .play{position:absolute;inset:0;display:grid;place-items:center;background:rgba(8,23,51,.28);transition:opacity .2s;cursor:pointer;border:0}
+.player .play span{width:82px;height:82px;border-radius:50%;background:rgba(255,255,255,.94);display:grid;place-items:center;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.player .play svg{width:30px;height:30px;fill:var(--blue);margin-left:4px}
+.player.playing .play{opacity:0;pointer-events:none}
+.chapters{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.chip{display:inline-flex;align-items:center;gap:9px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s,transform .15s;font-family:inherit}
+.chip:hover{background:rgba(255,255,255,.16);transform:translateY(-1px)}
+.chip.on{background:#fff;color:var(--blue-600);border-color:#fff}
+.chip i{font-style:normal;font-size:12px;opacity:.7;font-weight:800}
 
-/* table */
-.tbl{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-top:34px;font-size:14.5px}
-.tbl th{background:var(--navy);color:#fff;text-align:left;padding:15px 18px;font-size:13px;font-weight:800;letter-spacing:.02em}
-.tbl td{padding:15px 18px;border-top:1px solid var(--line);vertical-align:top;color:var(--muted)}
-.tbl td:first-child{font-weight:800;color:var(--ink);width:26%}
-.tbl tr:nth-child(even) td{background:#FBFDFF}
+/* ---------- flow ---------- */
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;counter-reset:s}
+.flow div{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:22px;position:relative;box-shadow:var(--shadow-sm)}
+.flow div:before{counter-increment:s;content:counter(s);position:absolute;top:18px;right:20px;font-size:34px;font-weight:900;color:#EDF2FD}
+.flow h4{font-size:16px;font-weight:800;margin-bottom:6px}
+.flow p{font-size:13.5px;color:var(--muted)}
+.flow time{display:inline-block;margin-top:12px;font-size:12px;font-weight:800;color:var(--blue-600);background:var(--blue-050);padding:4px 10px;border-radius:999px}
 
-/* cta band */
-.band{position:relative;overflow:hidden;border-radius:32px;padding:56px;background:linear-gradient(120deg,#0B3FA8 0%,var(--blue) 52%,#2E86FF 100%);color:#fff;display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;box-shadow:0 30px 70px rgba(20,99,243,.3)}
-.band::after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;background:rgba(255,255,255,.14);top:-160px;right:-80px}
-.band h2{font-size:clamp(26px,3vw,38px);font-weight:900;line-height:1.12}
-.band p{color:rgba(255,255,255,.86);margin-top:12px;font-size:16px}
-.band .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
-.creds{position:relative;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.26);border-radius:20px;padding:20px;backdrop-filter:blur(6px)}
-.creds .head{font-size:11.5px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;opacity:.8;margin-bottom:10px}
-.creds table{width:100%;border-collapse:collapse;font-size:13px}
-.creds td{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.94)}
-.creds tr:last-child td{border:0}
-.creds td:first-child{opacity:.75;width:44%}
+/* ---------- testimonials ---------- */
+.quote{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:26px;box-shadow:var(--shadow-sm)}
+.quote .stars{color:#F5A623;font-size:15px;letter-spacing:2px;margin-bottom:10px}
+.quote p{font-size:15px;color:var(--ink)}
+.quote footer{margin-top:16px;font-size:13.5px;color:var(--muted);font-weight:700}
 
-/* footer */
-footer{background:var(--navy);color:#A9BCD9;padding:60px 0 34px;margin-top:0}
-.foot{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:36px}
-footer .brand{color:#fff}
-footer h4{color:#fff;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px}
-footer a{display:block;font-size:14px;margin-bottom:9px;color:#A9BCD9}
-footer a:hover{color:#fff}
-.foot-note{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,255,.12);display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;font-size:12.5px;color:#8FA5C6}
+/* ---------- visit + book ---------- */
+.visit{background:var(--soft)}
+.visit-in{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:30px;box-shadow:var(--shadow-sm)}
+.panel h3{font-size:20px;font-weight:900;margin-bottom:16px}
+.kv{display:grid;gap:14px}
+.kv div{display:flex;gap:12px;font-size:14.5px}
+.kv svg{width:20px;height:20px;stroke:var(--blue);fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;flex:0 0 20px;margin-top:2px}
+.kv b{display:block;font-size:14px}
+.kv span{color:var(--muted);font-size:14px}
+table.hours{width:100%;border-collapse:collapse;margin-top:18px;font-size:14px}
+table.hours td{padding:9px 0;border-bottom:1px dashed var(--line);color:var(--muted)}
+table.hours td:last-child{text-align:right;color:var(--ink);font-weight:700}
+table.hours tr:last-child td{border-bottom:0}
+form.book{display:grid;gap:14px}
+.field{display:grid;gap:6px}
+.field label{font-size:13px;font-weight:800;color:var(--ink)}
+.field input,.field select,.field textarea{font-family:inherit;font-size:15px;padding:13px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);outline:none;transition:border-color .15s,box-shadow .15s}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--blue);box-shadow:0 0 0 4px rgba(20,99,243,.12)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.form-note{font-size:12.5px;color:var(--muted)}
+.form-ok{display:none;background:#E9FBF1;border:1px solid #B7EBCE;color:#0C6B3D;border-radius:12px;padding:14px 16px;font-size:14px;font-weight:600}
+.form-ok.show{display:block}
+.form-err{display:none;background:#FFF1F1;border:1px solid #FFD2D2;color:#A32020;border-radius:12px;padding:14px 16px;font-size:14px;font-weight:600}
+.form-err.show{display:block}
 
-@media(max-width:1024px){
-  .hero-in,.split,.band{grid-template-columns:1fr}
-  .split.rev .txt{order:0}
-  .g3,.g4,.stats,.flow{grid-template-columns:repeat(2,1fr)}
+/* ---------- footer ---------- */
+footer.site{background:var(--navy);color:rgba(255,255,255,.78);padding:56px 0 30px}
+footer.site .cols{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:32px}
+footer.site .brand{color:#fff}
+footer.site .brand small{color:rgba(255,255,255,.6)}
+footer.site h5{color:#fff;font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px;font-weight:800}
+footer.site a{display:block;font-size:14px;margin-bottom:9px;color:rgba(255,255,255,.78)}
+footer.site a:hover{color:#fff}
+footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:36px;padding-top:20px;border-top:1px solid rgba(255,255,255,.14);font-size:12.5px;color:rgba(255,255,255,.55)}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}
+.rv.in{opacity:1;transform:none}
+
+@media (max-width:980px){
+  .hero-in,.visit-in{grid-template-columns:1fr}
+  .g3,.g4,.steps,.flow,.strip-in,.hyg-list{grid-template-columns:1fr 1fr}
   .nav-links{display:none}
-  .stage{min-height:auto;margin-top:10px}
-  .float.one{left:0}.float.two{right:0}
+  footer.site .cols{grid-template-columns:1fr 1fr}
+  .sec{padding:64px 0}
 }
-@media(max-width:640px){
-  section{padding:64px 0}
-  .hero{padding:56px 0 66px}
-  .g3,.g4,.g2,.stats,.flow,.foot{grid-template-columns:1fr}
-  .band{padding:32px;border-radius:24px}
-  .nav-cta .btn-line{display:none}
-  .strip .items{gap:16px;font-size:13px}
-  .card{padding:22px}
-  .float{display:none}
+@media (max-width:620px){
+  .g3,.g4,.steps,.flow,.strip-in,.hyg-list,.row2,footer.site .cols{grid-template-columns:1fr}
+  .hero{padding:48px 0 56px}
+  .strip-in div{border-right:0;border-bottom:1px solid var(--line)}
 }
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
 </style>
 </head>
 <body>
 
-<nav class="nav"><div class="wrap nav-in">
-  <a class="brand" href="/">
-    <span class="mark"><svg viewBox="0 0 100 100" fill="none"><g stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 16 L21 26" stroke-width="5.5"/><path d="M27 16 L23 26" stroke-width="5.5"/><path d="M21 25 V31 C21 52 24 64 37 71 C49 77 62 74 69 66"/><circle cx="78" cy="57" r="9"/></g><rect x="34" y="37" width="32" height="12" rx="3.5" fill="#fff"/><rect x="44" y="27" width="12" height="32" rx="3.5" fill="#fff"/></svg></span>
-    Yash Clinic
-  </a>
-  <div class="nav-links">
-    <a href="#platform">Platform</a>
-    <a href="#flow">Workflow</a>
-    <a href="#devices">Devices</a>
-    <a href="#security">Security</a>
-    <a href="#download">Download</a>
+<nav class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top">
+      <span class="mark"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="white" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 16 L21 26" stroke-width="5.5"/><path d="M27 16 L23 26" stroke-width="5.5"/><path d="M21 25 V31 C21 52 24 64 37 71 C49 77 62 74 69 66"/><circle cx="78" cy="57" r="9"/></g><rect x="34" y="37" width="32" height="12" rx="3.5" fill="white"/><rect x="44" y="27" width="12" height="32" rx="3.5" fill="white"/></svg></span>
+      <span>Yash Clinic<small>Indore · OPD &amp; diagnostics</small></span>
+    </a>
+    <div class="nav-links">
+      <a href="#services">What we treat</a>
+      <a href="#doctors">Our doctors</a>
+      <a href="#hygiene">Hygiene</a>
+      <a href="#tour">Clinic tour</a>
+      <a href="#visit">Visit us</a>
+    </div>
+    <div class="nav-cta">
+      <a class="btn btn-line" href="tel:+919876543210">Call clinic</a>
+      <a class="btn btn-blue" href="#book">Book a slot</a>
+    </div>
   </div>
-  <div class="nav-cta">
-    <a class="btn btn-line" href="/board">TV Board</a>
-    <a class="btn btn-blue" href="/app/">Open web portal</a>
-  </div>
-</div></nav>
+</nav>
 
-<header class="hero"><div class="wrap hero-in">
-  <div>
-    <span class="eyebrow">OPD clinic platform</span>
-    <h1>Clinic software that runs the <span class="grad">whole OPD</span>.</h1>
-    <p class="lead">Reception to prescription to payment, in one flow. Yash Clinic connects your ECG, BP monitor, lab analyzer and CCTV, so staff stop copying numbers and patients stop waiting twice.</p>
-    <div class="hero-cta">
-      <a class="btn btn-blue btn-lg" href="#download">Download Android app</a>
-      <a class="btn btn-line btn-lg" href="/app/">Try the web portal</a>
+<header class="hero" id="top">
+  <div class="wrap hero-in">
+    <div>
+      <span class="eyebrow">OPD clinic · Indore, MP</span>
+      <h1>See a doctor today, <span class="grad">without the queue.</span></h1>
+      <p class="lead">Walk in or book a slot from your phone. Registration, vitals, consultation, tests and medicines happen in one calm, clean clinic, and your prescription and reports come to your phone.</p>
+      <div class="hero-cta">
+        <a class="btn btn-blue btn-lg" href="#book">Book a slot</a>
+        <a class="btn btn-line btn-lg" href="#tour">Watch clinic tour</a>
+      </div>
+      <div class="hero-facts">
+        <span><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Same-day appointments</span>
+        <span><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Reports on WhatsApp</span>
+        <span><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Sterilised, single-use where it matters</span>
+      </div>
     </div>
-    <div class="hero-tags">
-      <span>ABHA / ABDM ready</span><span>HL7 + ASTM + DICOM</span><span>ONVIF CCTV</span><span>DPDP Act 2023</span>
+    <div class="film-card">
+      <video id="heroFilm" autoplay muted loop playsinline preload="metadata" poster="assets/clinic-poster.jpg">
+        <source src="assets/clinic-film.mp4" type="video/mp4">
+      </video>
+      <div class="film-top">
+        <span class="live"><i></i>INSIDE YASH CLINIC</span>
+        <span class="live" style="background:rgba(255,255,255,.16)">Today</span>
+      </div>
+      <div class="film-bottom">
+        <b>Your visit, start to finish</b>
+        <small>Reception → doctor → diagnostics → pharmacy</small>
+      </div>
+      <span class="film-chip">Live queue · token display</span>
     </div>
   </div>
-  <div class="stage">
-    <div class="glow"></div>
-    <div class="phone">
-      <div class="screen">
-        <div class="top"><small>Room 1 · Dr. Yash Sharma</small><b>Live queue</b></div>
-        <div class="body">
-          <div class="tok"><div class="num">#1</div><div><div class="who">Ramesh Patel</div><div class="sub">Now in consultation</div></div><span class="chip">SENIOR</span></div>
-          <div class="tok"><div class="num">#2</div><div><div class="who">Kiran Joshi</div><div class="sub">Fever · 2 days</div></div><span class="chip blue">WAITING</span></div>
-          <div class="tok"><div class="num" style="background:#E7F8EF;color:#12804A">✓</div><div><div class="who">BP 128/82 · SpO₂ 98%</div><div class="sub">Auto-filled from device</div></div><span class="chip green">LIVE</span></div>
-          <div style="background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 12px">
-            <div style="font-size:11px;font-weight:800;color:#8697B5;letter-spacing:.07em">TODAY</div>
-            <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-top:6px"><span>Patients 42</span><span style="color:var(--blue)">Avg wait 11 min</span></div>
-            <div class="bar"><span style="width:78%"></span></div>
+</header>
+
+<div class="strip">
+  <div class="wrap strip-in">
+    <div><b>18+ yrs</b><span>Senior doctor experience</span></div>
+    <div><b>40,000+</b><span>Consultations handled</span></div>
+    <div><b>Same day</b><span>Lab reports, most tests</span></div>
+    <div><b>134°C</b><span>Autoclave sterilisation</span></div>
+  </div>
+</div>
+
+<section class="sec" id="services">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">OPD services</span>
+      <h2>Everyday health problems, handled properly.</h2>
+      <p>Most visits are for common illnesses that need a proper look, the right tests and the right medicines, not a rushed two-minute prescription. That is exactly what our OPD is built around.</p>
+    </div>
+    <div class="grid g4">
+      <article class="card rv">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg></div>
+        <h3>Fever, cough &amp; infections</h3>
+        <p>Same-day assessment, blood counts and antibiotics only when they are actually needed.</p>
+      </article>
+      <article class="card rv">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 3 10 2-5h7"/></svg></div>
+        <h3>Diabetes &amp; blood pressure</h3>
+        <p>Regular follow-ups, medicine titration, diet advice and sugar/BP logs kept in your file.</p>
+      </article>
+      <article class="card rv">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M6 3v6a6 6 0 0 0 12 0V3"/><path d="M12 15v6"/></svg></div>
+        <h3>Stomach &amp; digestion</h3>
+        <p>Acidity, gastritis, constipation, loose motions and food-related complaints.</p>
+      </article>
+      <article class="card rv">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 20 20 4"/><circle cx="7" cy="7" r="3"/><circle cx="17" cy="17" r="3"/></svg></div>
+        <h3>Body, joint &amp; back pain</h3>
+        <p>Examination, X-ray advice where needed, physiotherapy guidance and pain management.</p>
+      </article>
+      <article class="card rv">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg></div>
+        <h3>Skin &amp; allergies</h3>
+        <p>Rashes, fungal infections, seasonal allergies, acne and hair fall.</p>
+      </article>
+      <article class="card rv">
+        <div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></div>
+        <h3>Child care &amp; vaccination</h3>
+        <p>Growth checks, fever and infection care, and the full vaccination schedule.</p>
+      </article>
+      <article class="card rv">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H4z"/><path d="M8 20h8"/><path d="M12 16v4"/></svg></div>
+        <h3>Dental check-ups</h3>
+        <p>Scaling, fillings, tooth pain and cleaning, with a dentist available in the clinic.</p>
+      </article>
+      <article class="card rv">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M9 3h6v4H9z"/><path d="M7 7h10v14H7z"/><path d="M10 12h4M10 16h4"/></svg></div>
+        <h3>Full health check-up</h3>
+        <p>One visit, one report: blood, sugar, BP, ECG and a doctor's review of everything.</p>
+      </article>
+    </div>
+    <div class="grid g4" style="margin-top:18px">
+      <div class="card rv"><h3 style="font-size:15px">On-the-spot tests</h3><p>ECG, BP, SpO2, weight, blood sugar and urine tests inside the clinic.</p></div>
+      <div class="card rv"><h3 style="font-size:15px">Nebulisation &amp; injections</h3><p>Asthma relief, IV fluids, dressings and injections by trained nursing staff.</p></div>
+      <div class="card rv"><h3 style="font-size:15px">Pharmacy at the counter</h3><p>Take your medicines on the way out, with the bill in your hand.</p></div>
+      <div class="card rv"><h3 style="font-size:15px">Teleconsultation</h3><p>Follow-ups and report reviews from home, when a physical exam is not needed.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="doctors" style="padding-top:0">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">Your care team</span>
+      <h2>You will know exactly who is treating you.</h2>
+      <p>Every consultation is by a doctor registered with the Madhya Pradesh medical council. Registration numbers are printed on your prescription and displayed at reception.</p>
+    </div>
+    <div class="grid g3">
+      <article class="card rv">
+        <div class="doc">
+          <div class="avatar">YS</div>
+          <div>
+            <h3>Dr. Yash Sharma</h3>
+            <div class="spec">MBBS, MD · General Medicine</div>
+            <ul>
+              <li>18 years in adult OPD medicine</li>
+              <li>Diabetes, blood pressure, fever &amp; infections</li>
+              <li>Reg. no. MP-NMC-48213</li>
+              <li>Hindi, English</li>
+            </ul>
           </div>
         </div>
-      </div>
-    </div>
-    <div class="float one"><span class="dot" style="background:#EAF1FF;color:var(--blue)">🩺</span><div>Vitals synced<small>Bluetooth LE</small></div></div>
-    <div class="float two"><span class="dot" style="background:#E7F8EF;color:#12804A">🧪</span><div>Lab report ready<small>Analyzer auto-post</small></div></div>
-  </div>
-</div></header>
-
-<div class="strip"><div class="wrap">
-  <p>Works with the equipment you already own</p>
-  <div class="items"><span>ECG</span><span>BP &amp; SpO₂</span><span>Hematology</span><span>Biochemistry</span><span>DICOM</span><span>ONVIF NVR</span><span>Biometric</span></div>
-</div></div>
-
-<section id="platform">
-  <div class="wrap">
-    <div class="sec-head">
-      <span class="eyebrow">One platform</span>
-      <h2>Every counter, every role, one system</h2>
-      <p>Seven role-based home screens in a single Flutter app, backed by one clinic database. No duplicate entry, no lost files, no separate billing software.</p>
-    </div>
-    <div class="grid g3">
-      <div class="card"><div class="ic">📝</div><h3>Reception &amp; registration</h3><p>Mobile-number lookup fills the family instantly.</p><ul><li>15-second quick registration</li><li>UHID + ABHA (Aadhaar / mobile OTP)</li><li>Family linking and digital consent</li></ul></div>
-      <div class="card"><div class="ic">🎟️</div><h3>Smart queue</h3><p>Priority tokens that everyone can see.</p><ul><li>Walk-in, phone, web, WhatsApp, app</li><li>Emergency / senior / VIP / follow-up</li><li>Live TV board for the waiting room</li></ul></div>
-      <div class="card"><div class="ic">🩺</div><h3>Nurse triage</h3><p>Devices write the vitals, nurse confirms.</p><ul><li>BP, pulse, SpO₂, temp, BMI, sugar</li><li>Auto-fill from BLE and USB devices</li><li>Complaint, allergy and history tags</li></ul></div>
-      <div class="card"><div class="ic">📋</div><h3>Doctor console</h3><p>The whole patient history on one screen.</p><ul><li>360° timeline, vitals trend, live ECG</li><li>Pediatric, dental odontogram, gynae, eye, skin</li><li>ICD-10 coding and certificates</li></ul></div>
-      <div class="card"><div class="ic">💊</div><h3>E-prescription + safety</h3><p>Fast to write, hard to get wrong.</p><ul><li>One-tap dosage patterns</li><li>Drug interaction and allergy alerts</li><li>Hindi and English Rx</li></ul></div>
-      <div class="card"><div class="ic">🧪</div><h3>Pharmacy &amp; lab</h3><p>E-orders route themselves.</p><ul><li>Barcode samples, H/L flags</li><li>Batch, expiry and auto reorder</li><li>GST billing with generic substitutes</li></ul></div>
-      <div class="card"><div class="ic">👥</div><h3>Staff &amp; HR</h3><p>Roster, attendance and payroll together.</p><ul><li>Biometric + geo-fenced app punch</li><li>Leave approval blocks slots</li><li>Doctor revenue share and payouts</li></ul></div>
-      <div class="card"><div class="ic">📹</div><h3>CCTV &amp; surveillance</h3><p>Watch the floor without exposing it.</p><ul><li>Multi-camera wall over WebRTC</li><li>Privacy masking and view audit</li><li>Footfall and dwell analytics</li></ul></div>
-      <div class="card"><div class="ic">💳</div><h3>Billing &amp; accounts</h3><p>Collect any way the patient wants.</p><ul><li>UPI QR, card, cash, wallet, split</li><li>OTP-approved discounts</li><li>Shift close, Tally and Excel export</li></ul></div>
-    </div>
-  </div>
-</section>
-
-<section class="soft">
-  <div class="wrap">
-    <div class="stats">
-      <div class="stat"><b>15 s</b><span>Average registration time</span></div>
-      <div class="stat"><b>0</b><span>Vitals typed by hand</span></div>
-      <div class="stat"><b>7</b><span>Roles in one app</span></div>
-      <div class="stat"><b>60+</b><span>API endpoints, one database</span></div>
+        <div class="fee">Consultation ₹500</div>
+      </article>
+      <article class="card rv">
+        <div class="doc">
+          <div class="avatar">NV</div>
+          <div>
+            <h3>Dr. Neha Verma</h3>
+            <div class="spec">MBBS, DCH · Paediatrics</div>
+            <ul>
+              <li>11 years with children and newborns</li>
+              <li>Growth, vaccination, childhood infections</li>
+              <li>Reg. no. MP-NMC-51877</li>
+              <li>Hindi, English</li>
+            </ul>
+          </div>
+        </div>
+        <div class="fee">Consultation ₹600</div>
+      </article>
+      <article class="card rv">
+        <div class="doc">
+          <div class="avatar">RJ</div>
+          <div>
+            <h3>Dr. Rohit Jain</h3>
+            <div class="spec">BDS, MDS · Dental</div>
+            <ul>
+              <li>9 years in restorative dentistry</li>
+              <li>Scaling, fillings, tooth pain</li>
+              <li>Reg. no. MP-DCI-20991</li>
+              <li>Hindi, English</li>
+            </ul>
+          </div>
+        </div>
+        <div class="fee">Consultation ₹400</div>
+      </article>
     </div>
   </div>
 </section>
 
-<section id="flow">
+<section class="tour" id="tour">
   <div class="wrap">
-    <div class="sec-head">
-      <span class="eyebrow">User flow</span>
-      <h2>Six steps, no step repeated</h2>
-      <p>Every handover is a status change, not a form. The patient's place in the queue, vitals, prescription, bill and report stay on the same record.</p>
+    <div class="sec-head rv" style="max-width:640px">
+      <span class="eyebrow">Clinic tour</span>
+      <h2 style="color:#fff">Step inside before you step in.</h2>
+      <p>Thirty seconds, four rooms, no filters. This is the same clinic you will walk into: the reception, the consultation room, the diagnostics room and the pharmacy counter.</p>
+    </div>
+    <div class="player" id="player">
+      <video id="tourFilm" muted loop playsinline preload="metadata" poster="assets/clinic-poster.jpg">
+        <source src="assets/clinic-film.mp4" type="video/mp4">
+      </video>
+      <button class="play" id="playBtn" aria-label="Play the clinic tour">
+        <span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+      </button>
+    </div>
+    <div class="chapters" id="chapters">
+      <button class="chip on" data-start="0">Reception <i>0:00</i></button>
+      <button class="chip" data-start="7.4">Consultation <i>0:07</i></button>
+      <button class="chip" data-start="14.8">Diagnostics <i>0:15</i></button>
+      <button class="chip" data-start="22.2">Pharmacy <i>0:22</i></button>
+    </div>
+  </div>
+</section>
+
+<section class="sec std" id="standards">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">Certifications &amp; standards</span>
+      <h2>Clean is not a claim. It is a checklist.</h2>
+      <p>We follow the same infection-control and record-keeping standards that accredited hospitals are audited on, and the paperwork sits at reception for anyone who wants to see it.</p>
+    </div>
+    <div class="grid g4">
+      <article class="card rv">
+        <div class="badge">NABH-aligned</div>
+        <h3 style="margin-top:14px">Infection control</h3>
+        <p>Hand hygiene, single-use consumables, linen change and room disinfection on a written schedule.</p>
+      </article>
+      <article class="card rv">
+        <div class="badge">ISO 13485 devices</div>
+        <h3 style="margin-top:14px">Calibrated equipment</h3>
+        <p>ECG, BP monitors and lab analyzers are calibrated on a fixed cycle, with logs kept per device.</p>
+      </article>
+      <article class="card rv">
+        <div class="badge">Autoclave validated</div>
+        <h3 style="margin-top:14px">Sterilisation records</h3>
+        <p>Every instrument batch runs at 134°C with a cycle log and a sealed pouch marked with its date.</p>
+      </article>
+      <article class="card rv">
+        <div class="badge">CPCB compliant</div>
+        <h3 style="margin-top:14px">Biomedical waste</h3>
+        <p>Colour-coded segregation and a licensed pick-up, so nothing from a dressing ends up in normal waste.</p>
+      </article>
+    </div>
+    <p class="form-note rv" style="margin-top:20px">Certificates and calibration logs are available at reception on request. Records are kept under the DPDP Act 2023: your file is shared only with the treating doctor and staff who need it.</p>
+  </div>
+</section>
+
+<section class="sec" id="hygiene">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">Hygiene</span>
+      <h2>What happens to an instrument before it touches you.</h2>
+      <p>Five steps, every time, whether it is a dressing tray, a dental probe or a BP cuff.</p>
+    </div>
+    <div class="steps">
+      <div class="step rv"><b>1</b><h4>Rinse &amp; soak</h4><p>Used instruments go straight into an enzyme soak, never back on the tray.</p></div>
+      <div class="step rv"><b>2</b><h4>Ultrasonic clean</h4><p>Hidden debris is lifted off by vibration, then every piece is dried.</p></div>
+      <div class="step rv"><b>3</b><h4>Autoclave 134°C</h4><p>Sealed and sterilised in a pressure cycle with a printed batch log.</p></div>
+      <div class="step rv"><b>4</b><h4>Pouch &amp; date</h4><p>Packed, dated and stored in a closed cabinet with an expiry on the seal.</p></div>
+      <div class="step rv"><b>5</b><h4>Single-use where it counts</h4><p>Needles, syringes, gloves, ECG electrodes and blades are opened in front of you.</p></div>
+    </div>
+    <div class="hyg-list">
+      <div class="rv"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 8h14M7 16h10"/></svg><span><b>Rooms disinfected 3× a day</b><span>Waiting area, consultation room, procedure room and washrooms on a written schedule.</span></span></div>
+      <div class="rv"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0v5a3 3 0 0 1-3 3"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg><span><b>Hand hygiene stations</b><span>Sanitiser at reception, before every consultation and outside every room.</span></span></div>
+      <div class="rv"><svg viewBox="0 0 24 24"><path d="M3 7h18M6 7v13h12V7"/><path d="M9 7V4h6v3"/></svg><span><b>Fresh linen per patient</b><span>Examination sheets and pillow covers are changed in front of the next patient.</span></span></div>
+      <div class="rv"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg><span><b>Air purifiers &amp; clean water</b><span>Hepa filtration in the waiting area, RO drinking water, daily washroom rounds.</span></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="visit-flow" style="background:var(--soft)">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">Your visit</span>
+      <h2>Four steps, about forty minutes.</h2>
+      <p>You get a token at reception and a live queue screen shows whose turn it is, so you can sit instead of standing at the counter.</p>
     </div>
     <div class="flow">
-      <div class="step"><div class="n">1</div><b>Register</b><small>Mobile lookup, family auto-fills</small></div>
-      <div class="step"><div class="n">2</div><b>Token</b><small>Priority queue, WhatsApp confirm</small></div>
-      <div class="step"><div class="n">3</div><b>Triage</b><small>Vitals arrive from the devices</small></div>
-      <div class="step"><div class="n">4</div><b>Consult</b><small>Timeline, templates, safe Rx</small></div>
-      <div class="step"><div class="n">5</div><b>Pharmacy / Lab</b><small>Orders route themselves</small></div>
-      <div class="step"><div class="n">6</div><b>Pay</b><small>UPI QR, split, wallet, shift close</small></div>
+      <div class="rv"><h4>Register</h4><p>Name, phone and a UHID. Bring an old prescription if you have one.</p><time>2 min</time></div>
+      <div class="rv"><h4>Vitals</h4><p>BP, weight, SpO2, temperature. Device readings go straight into your file.</p><time>5 min</time></div>
+      <div class="rv"><h4>Doctor</h4><p>Examination, tests if needed, and a printed or digital prescription.</p><time>10–15 min</time></div>
+      <div class="rv"><h4>Tests &amp; medicines</h4><p>Samples, pharmacy and payment at one counter. Reports on WhatsApp.</p><time>10 min</time></div>
     </div>
   </div>
 </section>
 
-<section class="soft">
-  <div class="wrap split">
-    <div class="txt">
-      <span class="eyebrow">Doctor console</span>
-      <h3>Everything about the patient, before they sit down</h3>
-      <p>Allergies in red at the top, vitals trending across visits, last prescription, lab reports and ECG waveform, without opening a single file.</p>
-      <ul>
-        <li><i>✓</i><span>360° timeline for the whole family</span></li>
-        <li><i>✓</i><span>Specialty templates: pediatric, dental, gynae, eye, skin</span></li>
-        <li><i>✓</i><span>Interaction and allergy checks before the Rx is saved</span></li>
-        <li><i>✓</i><span>Lab orders and certificates in the same visit</span></li>
-      </ul>
-    </div>
-    <div class="panel">
-      <div class="head">Patient 360 · Ramesh Patel · 58y</div>
-      <div class="row"><span>Allergy</span><b style="color:#C0392B">Penicillin</b></div>
-      <div class="row"><span>Chronic</span><b>Type 2 diabetes</b></div>
-      <div class="row"><span>BP trend</span><b>148/94 → 128/82</b></div>
-      <div class="row"><span>HbA1c</span><b style="color:#C0392B">8.4% (High)</b></div>
-      <div class="ecg" style="margin-top:14px">
-        <svg viewBox="0 0 400 110" preserveAspectRatio="none"><path d="M0 60 L40 60 L46 58 L50 62 L56 60 L80 60 L86 20 L92 96 L98 54 L104 60 L150 60 L156 56 L162 64 L168 60 L200 60 L206 22 L212 94 L218 56 L224 60 L270 60 L276 58 L282 62 L288 60 L330 60 L336 26 L342 92 L348 58 L354 60 L400 60" fill="none" stroke="#1463F3" stroke-width="2.2" stroke-linejoin="round"/></svg>
-      </div>
-      <div class="row" style="border:0"><span>ECG interpretation</span><b>Normal sinus rhythm · 78 bpm</b></div>
-    </div>
-  </div>
-</section>
-
-<section id="devices">
+<section class="sec" id="patients">
   <div class="wrap">
-    <div class="sec-head">
-      <span class="eyebrow">Hardware connected</span>
-      <h2>Your machines talk, your staff doesn't type</h2>
-      <p>A small Edge Agent runs inside the clinic. It reads the devices over USB, Bluetooth, serial or LAN and pushes to the cloud over outbound HTTPS only, so nothing in your clinic is exposed to the internet.</p>
-    </div>
-    <table class="tbl">
-      <tr><th>Equipment</th><th>Protocol</th><th>What happens automatically</th></tr>
-      <tr><td>12-lead ECG, spirometer</td><td>USB / watched folder (XML, SCP-ECG, PDF)</td><td>Waveform and PDF attach to the visit</td></tr>
-      <tr><td>BP, SpO₂, thermometer, scale, glucometer</td><td>Bluetooth LE GATT profiles</td><td>Triage fields fill themselves</td></tr>
-      <tr><td>Hematology, biochemistry analyzers</td><td>HL7 v2.x, ASTM E1381 / E1394</td><td>Results match the sample barcode, H/L flagged</td></tr>
-      <tr><td>X-ray, USG, dental RVG</td><td>DICOM</td><td>Study opens in the doctor console</td></tr>
-      <tr><td>CCTV / NVR (Hikvision, Dahua, CP Plus, Uniview)</td><td>ONVIF, RTSP to WebRTC</td><td>Live wall, privacy mask, view audit</td></tr>
-      <tr><td>Biometric attendance (eSSL, ZKTeco)</td><td>ADMS HTTP push</td><td>Punch lands in HR and payroll</td></tr>
-    </table>
-  </div>
-</section>
-
-<section class="soft">
-  <div class="wrap split rev">
-    <div class="txt">
-      <span class="eyebrow">Patient app</span>
-      <h3>Patients see their token, not a crowded corridor</h3>
-      <p>Book for yourself or any family member on the same number, watch the live token, join a video consult, and keep every prescription and report in one health locker.</p>
-      <ul>
-        <li><i>✓</i><span>Live token and room number on the phone</span></li>
-        <li><i>✓</i><span>Health locker for the whole family</span></li>
-        <li><i>✓</i><span>Telemedicine room per appointment</span></li>
-        <li><i>✓</i><span>Good experience routes to Google review, bad stays private</span></li>
-      </ul>
-      <div class="hero-cta"><a class="btn btn-blue" href="#download">Get the app</a><a class="btn btn-line" href="/app/">Web portal</a></div>
-    </div>
-    <div class="panel">
-      <div class="head">Your appointment</div>
-      <div class="row"><span>Doctor</span><b>Dr. Yash Sharma · Physician</b></div>
-      <div class="row"><span>When</span><b>Today · 11:20 AM</b></div>
-      <div class="row"><span>Room</span><b>Room 1</b></div>
-      <div class="row"><span>Now serving</span><b style="color:var(--blue)">#3</b></div>
-      <div class="row"><span>Your token</span><b>#5</b></div>
-      <div class="row" style="border:0"><span>Estimated wait</span><b>~12 minutes</b></div>
-      <div class="bar"><span style="width:60%"></span></div>
-    </div>
-  </div>
-</section>
-
-<section id="security">
-  <div class="wrap">
-    <div class="sec-head">
-      <span class="eyebrow">Security &amp; privacy</span>
-      <h2>Medical records handled like medical records</h2>
-      <p>Built for the DPDP Act 2023: consent capture, purpose-limited access, and a record of who opened what.</p>
+    <div class="sec-head rv">
+      <span class="eyebrow">Patient voices</span>
+      <h2>What people say after the visit.</h2>
     </div>
     <div class="grid g3">
-      <div class="card"><div class="ic">🛡️</div><h3>Zero-trust edge tunnel</h3><p>Devices and NVRs never sit on the public internet. Each device gets its own revocable token.</p></div>
-      <div class="card"><div class="ic">🏥</div><h3>Per-clinic isolation</h3><p>Clinical, HR, device and billing records are scoped to the clinic and to the role that may see them.</p></div>
-      <div class="card"><div class="ic">📜</div><h3>Audit everything</h3><p>Every write and every CCTV view is logged. Discounts need an admin OTP, and overrides are recorded.</p></div>
+      <blockquote class="quote rv">
+        <div class="stars">★★★★★</div>
+        <p>"Fever ke liye gaya tha, 40 minute mein test, dawai aur report sab mil gaya. Doctor ne poora samjhaya, jaldi nahi kiya."</p>
+        <footer>Ramesh P. · Vijay Nagar</footer>
+      </blockquote>
+      <blockquote class="quote rv">
+        <div class="stars">★★★★★</div>
+        <p>"My mother's BP and sugar are followed here every month. Her old reports are in their system, so we do not carry files any more."</p>
+        <footer>Sneha K. · Palasia</footer>
+      </blockquote>
+      <blockquote class="quote rv">
+        <div class="stars">★★★★★</div>
+        <p>"Child vaccination ke time nurse ne needle aage kholi, pouch par date bhi dikhayi. Chhoti cheez hai par bharosa banta hai."</p>
+        <footer>Amit J. · Bhawarkuan</footer>
+      </blockquote>
     </div>
   </div>
 </section>
 
-<section id="download">
+<section class="sec visit" id="visit">
   <div class="wrap">
-    <div class="band">
-      <div>
-        <h2>Start with the demo, go live the same week</h2>
-        <p>One APK for every role. Install it, set your clinic server address on the login screen, and sign in with the demo accounts to walk the whole patient journey.</p>
-        <div class="actions">
-          <a class="btn btn-white btn-lg" href="https://github.com/standardpetroin-netizen/Yash-Clinic/releases/latest/download/yash-clinic.apk">⬇ Download Android APK</a>
-          <a class="btn btn-glass btn-lg" href="/app/">Open web portal</a>
-          <a class="btn btn-glass btn-lg" href="/board">Waiting-room board</a>
+    <div class="sec-head rv">
+      <span class="eyebrow">Visit us</span>
+      <h2>Walk in, or book a slot.</h2>
+      <p>Walk-ins are welcome all day. A booked slot means you are seen at that time, not at the end of the queue.</p>
+    </div>
+    <div class="visit-in">
+      <div class="panel rv">
+        <h3>Clinic details</h3>
+        <div class="kv">
+          <div><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-7-10a7 7 0 1 1 14 0c0 5.5-7 10-7 10z"/><circle cx="12" cy="11" r="2.5"/></svg><span><b>Yash Clinic</b><span>12, Vijay Nagar Main Road, Indore, Madhya Pradesh 452010</span></span></div>
+          <div><svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2 4.2 2 2 0 0 1 4 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7A2 2 0 0 1 22 16.9z"/></svg><span><b>Call or WhatsApp</b><span><a href="tel:+919876543210">+91 98765 43210</a> · <a href="mailto:care@yashclinic.in">care@yashclinic.in</a></span></span></div>
+          <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Parking &amp; access</b><span>Two-wheeler and car parking in front. Wheelchair accessible entrance and washroom.</span></span></div>
+        </div>
+        <table class="hours">
+          <tr><td>Monday – Friday</td><td>9:30 am – 1:30 pm · 5:00 – 8:00 pm</td></tr>
+          <tr><td>Saturday</td><td>9:30 am – 1:30 pm</td></tr>
+          <tr><td>Sunday</td><td>Emergency calls only</td></tr>
+          <tr><td>Lab sample collection</td><td>8:00 am – 12:00 pm</td></tr>
+        </table>
+        <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
+          <a class="btn btn-line" href="https://www.google.com/maps/search/?api=1&amp;query=Yash+Clinic+Vijay+Nagar+Indore" target="_blank" rel="noopener">Open in Maps</a>
+          <a class="btn btn-line" href="https://wa.me/919876543210" target="_blank" rel="noopener">WhatsApp us</a>
         </div>
       </div>
-      <div class="creds">
-        <div class="head">Demo logins</div>
-        <table>
-          <tr><td>Admin</td><td>9000000001 / admin123</td></tr>
-          <tr><td>Doctor</td><td>9000000002 / doctor123</td></tr>
-          <tr><td>Reception</td><td>9000000005 / desk123</td></tr>
-          <tr><td>Nurse</td><td>9000000006 / nurse123</td></tr>
-          <tr><td>Pharmacy</td><td>9000000007 / pharma123</td></tr>
-          <tr><td>Lab</td><td>9000000008 / lab123</td></tr>
-          <tr><td>Patient</td><td>9811111111 / patient123</td></tr>
-        </table>
+
+      <div class="panel rv" id="book">
+        <h3>Book a slot</h3>
+        <form class="book" id="bookForm" novalidate>
+          <div class="row2">
+            <div class="field"><label for="bName">Your name</label><input id="bName" name="name" type="text" placeholder="Full name" autocomplete="name" required></div>
+            <div class="field"><label for="bPhone">Mobile number</label><input id="bPhone" name="phone" type="tel" inputmode="numeric" placeholder="10-digit mobile" autocomplete="tel" required></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="bDoctor">Doctor</label>
+              <select id="bDoctor" name="doctor_id">
+                <option value="2">Dr. Yash Sharma · General Medicine</option>
+                <option value="3">Dr. Neha Verma · Paediatrics</option>
+                <option value="4">Dr. Rohit Jain · Dental</option>
+              </select>
+            </div>
+            <div class="field"><label for="bDate">Preferred date</label><input id="bDate" name="preferred_date" type="date" required></div>
+          </div>
+          <div class="field"><label for="bSlot">Preferred time</label>
+            <select id="bSlot" name="slot">
+              <option value="morning">Morning · 9:30 am – 1:30 pm</option>
+              <option value="evening">Evening · 5:00 – 8:00 pm</option>
+            </select>
+          </div>
+          <div class="field"><label for="bReason">What is the problem?</label><textarea id="bReason" name="reason" rows="3" placeholder="Fever since 2 days, body ache…"></textarea></div>
+          <button class="btn btn-blue btn-lg" type="submit" id="bookBtn">Request slot</button>
+          <div class="form-ok" id="bookOk"></div>
+          <div class="form-err" id="bookErr"></div>
+          <p class="form-note">This sends a request to reception. You will get a call to confirm the exact time. For chest pain, breathlessness or bleeding, call us instead of booking.</p>
+        </form>
       </div>
     </div>
   </div>
 </section>
 
-<footer>
+<footer class="site">
   <div class="wrap">
-    <div class="foot">
+    <div class="cols">
       <div>
         <div class="brand" style="margin-bottom:14px">
-          <span class="mark"><svg viewBox="0 0 100 100" fill="none"><g stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 16 L21 26" stroke-width="5.5"/><path d="M27 16 L23 26" stroke-width="5.5"/><path d="M21 25 V31 C21 52 24 64 37 71 C49 77 62 74 69 66"/><circle cx="78" cy="57" r="9"/></g><rect x="34" y="37" width="32" height="12" rx="3.5" fill="#fff"/><rect x="44" y="27" width="12" height="32" rx="3.5" fill="#fff"/></svg></span>
-          Yash Clinic
+          <span class="mark"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="white" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 16 L21 26" stroke-width="5.5"/><path d="M27 16 L23 26" stroke-width="5.5"/><path d="M21 25 V31 C21 52 24 64 37 71 C49 77 62 74 69 66"/><circle cx="78" cy="57" r="9"/></g><rect x="34" y="37" width="32" height="12" rx="3.5" fill="white"/><rect x="44" y="27" width="12" height="32" rx="3.5" fill="white"/></svg></span>
+          <span>Yash Clinic<small>Indore · OPD &amp; diagnostics</small></span>
         </div>
-        <p style="font-size:14px;max-width:320px">Clinic management software for single and multi-branch OPD practices.</p>
+        <p style="font-size:14px;max-width:300px">A family OPD clinic in Indore. General medicine, paediatrics and dental care, with diagnostics and pharmacy in the same building.</p>
       </div>
-      <div><h4>Product</h4><a href="#platform">Platform</a><a href="#flow">Workflow</a><a href="#devices">Devices</a><a href="/app/">Web portal</a></div>
-      <div><h4>For clinics</h4><a href="/board">TV queue board</a><a href="#download">Android app</a><a href="#security">Security</a></div>
-      <div><h4>Contact</h4><a href="tel:+919876543210">+91 98765 43210</a><a href="mailto:care@yashclinic.in">care@yashclinic.in</a><a href="#">12 MG Road, Indore, MP</a></div>
+      <div>
+        <h5>Clinic</h5>
+        <a href="#services">What we treat</a>
+        <a href="#doctors">Our doctors</a>
+        <a href="#hygiene">Hygiene</a>
+        <a href="#visit">Timings &amp; address</a>
+      </div>
+      <div>
+        <h5>Patients</h5>
+        <a href="#book">Book a slot</a>
+        <a href="/app/">Patient login</a>
+        <a href="tel:+919876543210">Call the clinic</a>
+        <a href="https://wa.me/919876543210" target="_blank" rel="noopener">WhatsApp</a>
+      </div>
+      <div>
+        <h5>Clinic staff</h5>
+        <a href="/app/">Staff login</a>
+        <a href="/board">Waiting-room board</a>
+        <a href="/api/health">System status</a>
+      </div>
     </div>
-    <div class="foot-note">
-      <span>© 2026 Yash Clinic. All rights reserved.</span>
-      <span>Clinical decision support only. Not a substitute for medical judgement.</span>
+    <div class="legal">
+      <span>© <span id="yr">2026</span> Yash Clinic, Indore. All rights reserved.</span>
+      <span>This website is information, not medical advice. In an emergency, call 108.</span>
     </div>
   </div>
 </footer>
 
-<script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Yash Clinic","applicationCategory":"HealthApplication","operatingSystem":"Android, Web","description":"Complete OPD clinic management software with smart queue, EMR, e-prescription, pharmacy, laboratory, billing, HR, CCTV and medical device integration.","offers":{"@type":"Offer","price":"0","priceCurrency":"INR"}}
+<script>
+(function () {
+  document.getElementById('yr').textContent = new Date().getFullYear();
+
+  /* ---- reveal on scroll ---- */
+  var items = document.querySelectorAll('.rv');
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    items.forEach(function (el) { io.observe(el); });
+  } else {
+    items.forEach(function (el) { el.classList.add('in'); });
+  }
+
+  /* ---- hero film: pause when it is off screen, so it costs nothing ---- */
+  var heroFilm = document.getElementById('heroFilm');
+  if (heroFilm && 'IntersectionObserver' in window) {
+    var vio = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { heroFilm.play().catch(function () {}); }
+        else { heroFilm.pause(); }
+      });
+    }, { threshold: 0.15 });
+    vio.observe(heroFilm);
+  }
+
+  /* ---- tour player with chapters ---- */
+  var film = document.getElementById('tourFilm');
+  var player = document.getElementById('player');
+  var playBtn = document.getElementById('playBtn');
+  var chips = Array.prototype.slice.call(document.querySelectorAll('#chapters .chip'));
+
+  function playFilm() {
+    film.muted = false;
+    film.play().then(function () { player.classList.add('playing'); }).catch(function () {
+      film.muted = true;
+      film.play().catch(function () {});
+      player.classList.add('playing');
+    });
+  }
+  function markChip(start) {
+    var best = null, bestDiff = Infinity;
+    chips.forEach(function (c) {
+      var d = Math.abs(parseFloat(c.dataset.start) - start);
+      if (d < bestDiff) { bestDiff = d; best = c; }
+    });
+    chips.forEach(function (c) { c.classList.toggle('on', c === best); });
+  }
+
+  if (film && player) {
+    playBtn.addEventListener('click', playFilm);
+    film.addEventListener('click', function () {
+      if (film.paused) { playFilm(); } else { film.pause(); player.classList.remove('playing'); }
+    });
+    film.addEventListener('pause', function () { player.classList.remove('playing'); });
+    film.addEventListener('play', function () { player.classList.add('playing'); });
+    film.addEventListener('timeupdate', function () { markChip(film.currentTime); });
+    chips.forEach(function (c) {
+      c.addEventListener('click', function () {
+        film.currentTime = parseFloat(c.dataset.start) + 0.05;
+        markChip(parseFloat(c.dataset.start));
+        playFilm();
+        player.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    });
+    /* do not autoplay the tour; the hero already moves */
+  }
+
+  /* ---- booking form ---- */
+  var form = document.getElementById('bookForm');
+  var ok = document.getElementById('bookOk');
+  var err = document.getElementById('bookErr');
+  var btn = document.getElementById('bookBtn');
+  var dateInput = document.getElementById('bDate');
+  if (dateInput) {
+    var d = new Date();
+    dateInput.value = d.toISOString().slice(0, 10);
+    dateInput.min = d.toISOString().slice(0, 10);
+  }
+
+  if (form) {
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      ok.classList.remove('show'); err.classList.remove('show');
+      var data = Object.fromEntries(new FormData(form).entries());
+      var phone = String(data.phone || '').replace(/\D/g, '');
+      if (!data.name || data.name.trim().length < 2) {
+        err.textContent = 'Apna naam likhein.'; err.classList.add('show'); return;
+      }
+      if (phone.length !== 10) {
+        err.textContent = '10 digit mobile number daalein.'; err.classList.add('show'); return;
+      }
+      btn.disabled = true; btn.textContent = 'Sending…';
+      fetch('/api/public/appointment-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: data.name.trim(), phone: phone,
+          doctor_id: Number(data.doctor_id) || 2,
+          preferred_date: data.preferred_date,
+          slot: data.slot, reason: data.reason || ''
+        })
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (res.ok && res.j.ok) {
+            ok.textContent = res.j.message || 'Request mil gaya. Clinic se call aayega.';
+            ok.classList.add('show');
+            form.reset();
+            if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
+          } else {
+            err.textContent = res.j.error || 'Request nahi gayi, dobara try karein.';
+            err.classList.add('show');
+          }
+        })
+        .catch(function () {
+          err.textContent = 'Network problem. Clinic ko seedha call karein: +91 98765 43210';
+          err.classList.add('show');
+        })
+        .finally(function () { btn.disabled = false; btn.textContent = 'Request slot'; });
+    });
+  }
+})();
 </script>
 </body>
 </html>
