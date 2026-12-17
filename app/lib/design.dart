@@ -143,13 +143,24 @@ class Surface extends StatelessWidget {
             if (title != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
-                child: Row(children: [
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                // On a phone the action buttons take the width the title needs, and
+                // a squeezed title prints one letter per line. Below 560px the action
+                // drops under the title instead of fighting it for room.
+                child: LayoutBuilder(builder: (ctx, box) {
+                  final titleBlock = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(title!, style: Tx.h2),
                     if (sub != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(sub!, style: Tx.tiny)),
-                  ])),
-                  if (action != null) action!,
-                ]),
+                  ]);
+                  if (action == null) return titleBlock;
+                  if (box.maxWidth < 560) {
+                    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      titleBlock,
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 8, runSpacing: 8, children: [action!]),
+                    ]);
+                  }
+                  return Row(children: [Expanded(child: titleBlock), Flexible(child: action!)]);
+                }),
               ),
             child,
           ]),

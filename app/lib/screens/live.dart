@@ -1061,25 +1061,36 @@ class _DeviceConsoleScreenState extends State<DeviceConsoleScreen> {
               final bpSeries = _series(events, 'bp_sys');
               final pulseSeries = _series(events, 'pulse');
               return PageScroll(maxWidth: 1180, children: [
-                Row(children: [
-                  IconButton(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.arrow_back_rounded)),
-                  const SizedBox(width: 4),
-                  IconChip(_catIcon[d['category']] ?? Icons.devices_other, color: T.brand, size: 44),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${d['name']}', style: Tx.h1),
-                      Text('${d['model'] ?? ''} • ${d['protocol'] ?? ''} • ${d['location'] ?? ''}', style: Tx.tiny),
-                    ]),
-                  ),
-                  Tag(live ? I18n.t('live now') : _ago(mins), color: live ? T.green : T.muted, dot: true),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
+                // Phone first: the machine name and its model get the full width,
+                // and the live pill plus Test reading sit under them. In one row on a
+                // 390px screen they left the name about one character wide.
+                LayoutBuilder(builder: (c1, head) {
+                  final narrow = head.maxWidth < 620;
+                  final back = IconButton(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.arrow_back_rounded));
+                  final chip = IconChip(_catIcon[d['category']] ?? Icons.devices_other, color: T.brand, size: 44);
+                  final names = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${d['name']}', style: Tx.h1),
+                    Text('${d['model'] ?? ''} • ${d['protocol'] ?? ''} • ${d['location'] ?? ''}', style: Tx.tiny),
+                  ]);
+                  final pill = Tag(live ? I18n.t('live now') : _ago(mins), color: live ? T.green : T.muted, dot: true);
+                  final test = OutlinedButton.icon(
                     onPressed: _test,
                     icon: const Icon(Icons.bolt_rounded, size: 16),
                     label: Text(I18n.t('Test reading')),
-                  ),
-                ]),
+                  );
+                  if (narrow) {
+                    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [back, const SizedBox(width: 4), chip, const SizedBox(width: 12), Expanded(child: names)]),
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [pill, test]),
+                    ]);
+                  }
+                  return Row(children: [
+                    back, const SizedBox(width: 4), chip, const SizedBox(width: 12),
+                    Expanded(child: names),
+                    pill, const SizedBox(width: 8), test,
+                  ]);
+                }),
                 const SizedBox(height: 16),
                 LayoutBuilder(builder: (c2, box) {
                   final wide = box.maxWidth > 860;
