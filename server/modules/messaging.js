@@ -210,7 +210,21 @@ function mount(app, ctx) {
     db().prepare("INSERT OR REPLACE INTO settings(key,value) VALUES('messaging',?)").run(J(next));
     try { require('./push').resetCache(); } catch (_) {}
     const sa = require('./push').serviceAccount();
-    res.json({ ok: true, server_ready: !!sa, project: sa ? sa.project_id : null });
+    let check = null;
+    try { check = require('./push').selfCheck(); } catch (_) {}
+    // A very common mistake: the web client config pasted into the service account box.
+    let warning = null;
+    const rawSa = String(next.fcm.service_account || '');
+    if (rawSa && /"apiKey"\s*:/.test(rawSa) && !/private_key/.test(rawSa)) {
+      warning = 'Ye Firebase ka web client config hai, service account key nahi. Server ko Project settings -> Service accounts -> Generate new private key wali JSON file chahiye.';
+    }
+    res.json({
+      ok: true, server_ready: !!sa, project: sa ? sa.project_id : null,
+      warning,
+      ready: check ? check.ready : false,
+      missing: check ? check.missing : [],
+      next_step: warning || (check ? check.next_step : null),
+    });
   });
   app.post('/api/messages/test', auth(['admin']), async (req, res) => {
     const { phone, body, user_id } = req.body || {};

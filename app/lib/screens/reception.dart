@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:signature/signature.dart';
 import '../i18n.dart';
+import 'bedboard.dart';
 import '../core.dart';
 import '../design.dart';
 import 'ops.dart';
@@ -68,6 +69,8 @@ class _ReceptionHomeState extends State<ReceptionHome> {
             ],
           ),
           const WaitlistCard(),
+          const SizedBox(height: 16),
+          const BedBoardCard(),
           const SizedBox(height: 16),
           LayoutBuilder(builder: (c, box) {
             final cols = box.maxWidth > 900 ? 4 : 2;

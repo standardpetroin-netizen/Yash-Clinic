@@ -704,3 +704,50 @@ test('the audit chain notices a row that was edited behind its back', async () =
   assert.equal(broken.body.broken_at, victim.id, 'and it must say which row');
   d.prepare('UPDATE audit_log SET detail=? WHERE id=?').run(victim.detail, victim.id);
 });
+
+// ---- beds and day-care (v2.2.0) ----
+test('a bed cannot hold two patients and discharge frees it with a bill', async () => {
+  const bed = await call('POST', '/api/beds', { name: 'DC-1', zone: 'day_care', kind: 'hourly', rate: 300 }, T);
+  assert.equal(bed.status, 200);
+  const patient = await call('POST', '/api/patients', { name: 'Bed Patient', phone: '9811111101', age: 40, gender: 'male' }, T);
+  const pid = patient.body.id || patient.body.patient_id;
+  const adm = await call('POST', '/api/admissions', { patient_id: pid, bed_id: bed.body.id, reason: 'Iron infusion', expected_hours: 4 }, T);
+  assert.equal(adm.status, 200);
+  assert.equal(adm.body.status, 'active');
+  const second = await call('POST', '/api/admissions', { patient_id: pid, bed_id: bed.body.id, reason: 'double book' }, T);
+  assert.equal(second.status, 409, 'the same bed must refuse a second patient');
+  const board = await call('GET', '/api/beds/board', undefined, T);
+  const row = board.body.rows.find((r) => r.id === bed.body.id);
+  assert.equal(row.occupied, true);
+  assert.equal(row.patient_id, pid);
+  await call('POST', `/api/admissions/${adm.body.id}/charge`, { item: 'Inj Iron sucrose', qty: 1, rate: 800, gst_pct: 5 }, T);
+  await call('POST', `/api/admissions/${adm.body.id}/note`, { bp_sys: 118, bp_dia: 76, pulse: 82, spo2: 98, note: 'infusion started, no reaction' }, T);
+  const out = await call('POST', `/api/admissions/${adm.body.id}/discharge`, { advice: 'review in 7 days' }, T);
+  assert.equal(out.status, 200);
+  assert.ok(out.body.bill.total >= 800, 'the injection must be on the bill');
+  assert.ok(out.body.invoice_id, 'discharge must raise a normal invoice');
+  const after = await call('GET', '/api/beds/board', undefined, T);
+  const freed = after.body.rows.find((r) => r.id === bed.body.id);
+  assert.equal(freed.occupied, false, 'the bed must be free after discharge');
+  assert.equal(freed.status, 'free');
+});
+
+test('a bed in maintenance cannot be given to a patient', async () => {
+  const bed = await call('POST', '/api/beds', { name: 'OBS-9', zone: 'observation', kind: 'daily', rate: 1200 }, T);
+  await call('PUT', `/api/beds/${bed.body.id}`, { status: 'maintenance' }, T);
+  const patient = await call('POST', '/api/patients', { name: 'Maint Patient', phone: '9811111102', age: 33, gender: 'female' }, T);
+  const pid = patient.body.id || patient.body.patient_id;
+  const adm = await call('POST', '/api/admissions', { patient_id: pid, bed_id: bed.body.id }, T);
+  assert.equal(adm.status, 400);
+});
+
+test('the Firebase setup check names the step that is missing', async () => {
+  const check = await call('GET', '/api/push/selfcheck', undefined, T);
+  assert.equal(check.status, 200);
+  assert.equal(check.body.ready, false, 'nothing is configured in the test clinic');
+  assert.ok(check.body.missing.includes('sa_present'), 'it must say the service account is missing');
+  assert.ok(check.body.next_step, 'and it must say what to do next');
+  const test = await call('POST', '/api/push/selftest', {}, T);
+  assert.equal(test.status, 400, 'without credentials the self test must refuse, not pretend');
+  assert.equal(test.body.reason, 'not_configured');
+});

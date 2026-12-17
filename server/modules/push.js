@@ -167,6 +167,95 @@ function mount(app, ctx) {
     });
   });
 
+
+  // ---- setup check: tells the admin exactly which Firebase step is missing ----
+  function clientConfig() {
+    try {
+      const row = require('../db').db.prepare("SELECT value FROM settings WHERE key='messaging'").get();
+      const cfg = row ? JSON.parse(row.value) : {};
+      return (cfg.fcm && cfg.fcm.client) || {};
+    } catch { return {}; }
+  }
+
+  function selfCheck() {
+    const d = db();
+    const sa = serviceAccount();
+    const client = clientConfig();
+    const raw = (() => {
+      try {
+        const row = d.prepare("SELECT value FROM settings WHERE key='messaging'").get();
+        const cfg = row ? JSON.parse(row.value) : {};
+        return (cfg.fcm && cfg.fcm.service_account) || process.env.FIREBASE_SERVICE_ACCOUNT || '';
+      } catch { return ''; }
+    })();
+    const steps = [];
+    const add = (key, label, ok, hint, value) => steps.push({ key, label, ok, hint, value: value || null });
+
+    add('sa_present', 'Service account JSON pasted', !!String(raw).trim(),
+      'Firebase console -> Project settings -> Service accounts -> Generate new private key. Paste the whole file.');
+    let saFields = {};
+    if (String(raw).trim()) {
+      try {
+        const txt = String(raw).trim().startsWith('{') ? String(raw).trim() : Buffer.from(String(raw).trim(), 'base64').toString('utf8');
+        saFields = JSON.parse(txt);
+      } catch (e) { saFields = {}; }
+    }
+    add('sa_json', 'That JSON parses', !!Object.keys(saFields).length, 'The paste was cut short or is not the downloaded JSON file.');
+    add('sa_email', 'client_email found', !!saFields.client_email, 'This is not a service account key file (it may be the client config instead).');
+    add('sa_key', 'private_key found and looks like a PEM', /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(String(saFields.private_key || '')),
+      'private_key is missing or the line breaks were lost. Paste the file again, do not retype it.');
+    add('sa_project', 'project_id found', !!saFields.project_id, 'project_id sits in the same JSON file.');
+    add('client_apikey', 'Client apiKey pasted', !!client.apiKey, 'Firebase console -> Project settings -> General -> Your apps -> Web app config.');
+    add('client_appid', 'Client appId pasted', !!client.appId, 'It starts with 1: and ends with :android: or :web:.');
+    add('client_sender', 'messagingSenderId pasted', !!client.messagingSenderId, 'This is the project number, it must match the service account project.');
+    const sameProject = !!(saFields.project_id && client.projectId && String(saFields.project_id) === String(client.projectId));
+    add('same_project', 'Server and app are on the same Firebase project', sameProject,
+      saFields.project_id && client.projectId ? 'Server is on ' + saFields.project_id + ', app is on ' + client.projectId + '.' : 'Both sides need projectId before this can match.');
+    const devices = d.prepare('SELECT COUNT(*) n FROM device_tokens').get().n;
+    add('device', 'At least one phone is registered', devices > 0,
+      devices > 0 ? null : 'Open the app on a phone and sign in once. The app registers itself.');
+    add('credentials', 'Google accepts the service account', null, 'Press "Test credentials" to ask Google directly.');
+
+    const ready = steps.every((s) => s.ok === true) && devices > 0;
+    return {
+      ready, steps, devices,
+      project: saFields.project_id || null,
+      server_ready: !!sa, client_ready: !!(client.apiKey && client.appId && client.projectId && client.messagingSenderId),
+      missing: steps.filter((s) => s.ok === false).map((s) => s.key),
+      next_step: (steps.find((s) => s.ok === false) || {}).hint || (ready ? 'Push is live.' : null),
+    };
+  }
+
+  app.get('/api/push/selfcheck', auth(['admin']), (req, res) => res.json(selfCheck()));
+
+  // Proves the credentials really work by asking Google. A dummy token is used on
+  // purpose: INVALID_ARGUMENT / UNREGISTERED means Google accepted us and only
+  // rejected the fake phone, which is exactly what a good key returns.
+  app.post('/api/push/selftest', auth(['admin']), async (req, res) => {
+    const sa = serviceAccount();
+    if (!sa) return res.status(400).json({ ok: false, reason: 'not_configured', message: 'Service account JSON is missing or invalid.' });
+    try {
+      await accessToken();
+    } catch (e) {
+      return res.status(400).json({ ok: false, reason: 'token_failed', message: String((e && e.message) || e).slice(0, 300) });
+    }
+    const probe = await sendToToken('yash-clinic-selftest-token', { title: 'self test', body: 'self test', critical: false, data: {} });
+    const body = String(probe.body || '');
+    const credentialsGood = probe.status === 404 || /UNREGISTERED|INVALID_ARGUMENT|registration token/i.test(body);
+    const result = {
+      ok: credentialsGood,
+      status: probe.status,
+      reason: credentialsGood ? 'credentials_ok' : 'google_refused',
+      detail: body.slice(0, 300),
+      message: credentialsGood
+        ? 'Google accepted the service account. Only the fake phone number was rejected, which is expected.'
+        : 'Google refused the credentials. Regenerate the private key and paste it again.',
+      project: sa.project_id,
+    };
+    audit(req.user.id, 'push.selftest', 'push', null, result.reason);
+    res.json(result);
+  });
+
   app.post('/api/push/test', auth(['admin']), async (req, res) => {
     const ids = req.body && req.body.user_id ? [req.body.user_id] : [req.user.id];
     const r = await notifyUsers(ids, { title: 'Yash Clinic test', body: 'Background alarm is working.', critical: true, data: { test: '1' } });

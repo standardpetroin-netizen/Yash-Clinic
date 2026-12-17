@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core.dart';
 import '../design.dart';
 import '../i18n.dart';
+import 'pushcheck.dart';
 import 'ops2.dart';
 
 /// A printable document or CSV, opened with the session token in the query so the
@@ -184,6 +185,8 @@ class _Messages extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 14),
+          const PushCheckCard(),
+          const SizedBox(height: 14),
           Surface(
             title: I18n.t('Outbox'),
             sub: I18n.t('newest first, with the exact error the gateway returned'),
@@ -264,10 +267,11 @@ void _keysSheet(BuildContext c, Future<void> Function() reload) async {
                   if (projectId.text.trim().isNotEmpty) 'projectId': projectId.text.trim(),
                   if (senderId.text.trim().isNotEmpty) 'messagingSenderId': senderId.text.trim(),
                 };
-                await Api.post('/api/messages/settings', body);
+                final r = Map.from(await Api.post('/api/messages/settings', body));
                 if (c2.mounted) Navigator.pop(c2);
                 reload();
-                if (c.mounted) toast(c, I18n.t('Saved. Send a test to confirm.'));
+                final warn = r['warning'] ?? r['next_step'];
+                if (c.mounted) toast(c, warn != null ? '$warn' : I18n.t('Saved. Send a test to confirm.'), error: r['ready'] != true && warn != null);
               } catch (e) {
                 if (c2.mounted) toast(c2, '$e', error: true);
               }

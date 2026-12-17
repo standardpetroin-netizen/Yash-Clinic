@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../i18n.dart';
+import 'bedboard.dart';
 import '../core.dart';
 import '../design.dart';
 import 'live.dart';
@@ -177,6 +178,8 @@ class _TriageFormState extends State<TriageForm> {
           TextButton(onPressed: _simulate, child: const Text('Test')),
         ]))),
         LiveVitalsPanel(patientId: widget.appt['patient_id'] as int, visitId: null),
+        const SizedBox(height: 14),
+        const BedBoardCard(),
         const SizedBox(height: 14),
         const Text('Vitals', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)), const SizedBox(height: 8),
         Row(children: [_field('BP Sys', bpS, 'bp', unit: 'mmHg'), const SizedBox(width: 10), _field('BP Dia', bpD, 'bp', unit: 'mmHg'), const SizedBox(width: 10), _field('Pulse', pulse, 'pulse', unit: 'bpm')]),

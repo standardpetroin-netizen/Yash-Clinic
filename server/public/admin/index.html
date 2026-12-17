@@ -224,6 +224,7 @@ tbody tr:hover{background:#FAFCFF}
     <button class="nav-btn" data-tab="payroll"><span class="ic">₹</span> Payroll</button>
     <button class="nav-btn" data-tab="devices"><span class="ic">◉</span> Devices</button>
     <button class="nav-btn" data-tab="cctv"><span class="ic">▣</span> CCTV</button>
+    <button class="nav-btn" data-tab="desks"><span class="ic">▤</span> Desks</button>
     <button class="nav-btn" data-tab="audit"><span class="ic">◎</span> Audit trail</button>
     <button class="nav-btn" data-tab="settings"><span class="ic">⚙</span> Settings</button>
     <div class="side-foot">
@@ -404,6 +405,13 @@ tbody tr:hover{background:#FAFCFF}
     </section>
 
     <!-- AUDIT -->
+
+    <section id="tab-desks" class="hide">
+      <div class="card section">
+        <div id="deskChips" class="row" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+      </div>
+      <div id="deskBody"></div>
+    </section>
     <section id="tab-audit" class="hide">
       <div class="card">
         <h3>Audit trail <span class="small muted">every sensitive action is logged</span></h3>
@@ -533,6 +541,7 @@ tbody tr:hover{background:#FAFCFF}
     payroll:['Payroll','Salaries, PF, ESI, tax, loans and payslips'],
     devices:['Devices','Clinic hardware connected to the software'],
     cctv:['CCTV','Cameras, footfall and privacy audit'],
+    desks:['Desks','Beds, day-care, ANC, lab quality, stock orders and the audit chain'],
     audit:['Audit trail','Every sensitive action, in order'],
     settings:['Settings','Clinic, branches and a clean start']
   };
@@ -549,7 +558,7 @@ tbody tr:hover{background:#FAFCFF}
     $('tab-'+name).classList.remove('hide');
     $('tabTitle').textContent = titles[name][0];
     $('tabSub').textContent = titles[name][1];
-    var loaders = { overview:loadOverview, flow:loadFlow, queue:loadQueue, money:loadMoney, staff:loadStaff, payroll:loadPayroll, devices:loadDevices, cctv:loadCctv, audit:loadAudit, settings:loadSettings };
+    var loaders = { overview:loadOverview, flow:loadFlow, queue:loadQueue, money:loadMoney, staff:loadStaff, payroll:loadPayroll, devices:loadDevices, cctv:loadCctv, desks:loadDesks, audit:loadAudit, settings:loadSettings };
     (loaders[name]||function(){})(force);
   }
 
@@ -1569,6 +1578,273 @@ tbody tr:hover{background:#FAFCFF}
     }).catch(function(e){ m.className='msg err'; m.textContent=e.message; })
       .then(function(){ $('resetBtn').disabled=false; });
   });
+
+
+  /* ---------------- desks: beds, day-care, quality, trust ---------------- */
+  var desk = { tab: 'beds' };
+  var DESKS = [
+    ['beds','Bed board'],['mar','Day-care sheet'],['anc','Antenatal'],['care','Care plans'],
+    ['qc','Lab quality'],['out','Outsourced lab'],['po','Stock orders'],['leave','Leave'],
+    ['papers','Papers & QR'],['chain','Audit chain'],['backup','Sealed backup'],['firebase','Firebase check']
+  ];
+  function loadDesks(){
+    var wrap = $('deskChips'); wrap.innerHTML='';
+    DESKS.forEach(function(d){
+      var b = el('button','chip' + (desk.tab===d[0]?' on':''), d[1]);
+      b.addEventListener('click', function(){ desk.tab=d[0]; loadDesks(); });
+      wrap.appendChild(b);
+    });
+    var body = $('deskBody'); body.innerHTML='';
+    var fn = { beds:deskBeds, mar:deskMar, anc:deskAnc, care:deskCare, qc:deskQc, out:deskOut, po:deskPo,
+      leave:deskLeave, papers:deskPapers, chain:deskChain, backup:deskBackup, firebase:deskFirebase }[desk.tab];
+    (fn||deskBeds)(body);
+  }
+  function openDoc(path){
+    fetch(API+path,{headers:{Authorization:'Bearer '+token}}).then(function(r){ if(!r.ok) throw new Error('Download failed'); return r.blob(); })
+      .then(function(b){ var u=URL.createObjectURL(b); window.open(u,'_blank'); setTimeout(function(){ URL.revokeObjectURL(u); },60000); })
+      .catch(function(e){ toast(e.message); });
+  }
+  function deskCard(body, title, sub){
+    var c = card(title); if (sub) { var s = el('div','small muted',sub); s.style.marginBottom='10px'; c.appendChild(s); }
+    body.appendChild(c); return c;
+  }
+  function statRow(c, pairs){
+    var w = el('div'); w.style.display='flex'; w.style.flexWrap='wrap'; w.style.gap='18px'; w.style.marginBottom='10px';
+    pairs.forEach(function(p){ var d=el('div'); d.appendChild(el('div','small muted',p[0])); var v=el('div'); v.style.fontWeight='800'; v.style.fontSize='19px'; v.textContent=p[1]; d.appendChild(v); w.appendChild(d); });
+    c.appendChild(w);
+  }
+
+  function deskBeds(body){
+    api('/api/beds/board').then(function(d){
+      var c = deskCard(body,'Bed board','Every bed, who is on it, how long and what it has earned so far.');
+      var s = d.summary||{};
+      statRow(c, [['Beds',s.beds||0],['Occupied',s.occupied||0],['Free',s.free||0],['Running bill',money(s.running_total)],['Overdue',s.overdue||0]]);
+      var rows = (d.rows||[]).map(function(b){
+        var who = b.occupied ? (b.patient_name||'—') : 'Free';
+        var act = el('div');
+        if (b.occupied) {
+          act.appendChild(btn('Notes','ghost',function(){ deskAdmission(b.admission_id); }));
+          act.appendChild(btn('Discharge','primary',function(){ deskDischarge(b.admission_id); }));
+        } else {
+          act.appendChild(btn('Admit','ghost',function(){ deskAdmit(b.id, b.name); }));
+        }
+        return trow([b.name, b.zone, b.kind, money(b.rate), who, b.occupied ? (b.hours + ' h') : '—', b.occupied ? money(b.running_total) : '—', act]);
+      });
+      c.appendChild(tbl(['Bed','Zone','Type','Rate','Patient','On bed','Running',''], rows));
+      var f = el('div'); f.style.marginTop='12px';
+      var nm = document.createElement('input'); nm.placeholder='Bed name e.g. DC-2';
+      var zn = document.createElement('select'); ['day_care','observation','procedure','icu','private','general'].forEach(function(z){ var o=document.createElement('option'); o.value=z; o.textContent=z.replace('_',' '); zn.appendChild(o); });
+      var kd = document.createElement('select'); [['hourly','Hourly'],['daily','Daily'],['procedure','Per procedure']].forEach(function(k){ var o=document.createElement('option'); o.value=k[0]; o.textContent=k[1]; kd.appendChild(o); });
+      var rt = document.createElement('input'); rt.placeholder='Rate ₹'; rt.type='number';
+      f.appendChild(field('New bed', nm)); f.appendChild(field('Zone', zn)); f.appendChild(field('Charged', kd)); f.appendChild(field('Rate', rt));
+      f.appendChild(btn('Add bed','primary',function(){
+        api('/api/beds',{method:'POST',body:{name:nm.value,zone:zn.value,kind:kd.value,rate:Number(rt.value||0)}})
+          .then(function(){ toast('Bed added'); loadDesks(); }).catch(function(e){ toast(e.message); });
+      }));
+      c.appendChild(f);
+    }).catch(function(e){ deskCard(body,'Bed board', e.message); });
+  }
+  function deskAdmit(bedId, bedName){
+    api('/api/patients?limit=50').then(function(rows){
+      var c = card('Admit to ' + bedName);
+      var sel = document.createElement('select');
+      (rows||[]).forEach(function(p){ var o=document.createElement('option'); o.value=p.id; o.textContent=(p.name||'')+' · '+(p.uhid||''); sel.appendChild(o); });
+      var reason = document.createElement('input'); reason.placeholder='Reason e.g. iron infusion';
+      var exp = document.createElement('input'); exp.type='number'; exp.placeholder='Expected hours';
+      c.appendChild(field('Patient', sel)); c.appendChild(field('Reason', reason)); c.appendChild(field('Expected hours', exp));
+      c.appendChild(btn('Admit','primary',function(){
+        api('/api/admissions',{method:'POST',body:{patient_id:Number(sel.value),bed_id:bedId,reason:reason.value,expected_hours:exp.value?Number(exp.value):null}})
+          .then(function(){ toast('Admitted'); loadDesks(); }).catch(function(e){ toast(e.message); });
+      }));
+      var body = $('deskBody'); body.innerHTML=''; body.appendChild(c);
+    }).catch(function(e){ toast(e.message); });
+  }
+  function deskAdmission(id){
+    api('/api/admissions/'+id).then(function(a){
+      var body = $('deskBody'); body.innerHTML='';
+      var c = card((a.patient_name||'')+' · '+(a.bed_name||'no bed'));
+      var s = el('div','small muted',(a.uhid||'')+' · '+(a.reason||'')+' · on bed '+a.hours+' h · running '+money(a.bill.total));
+      c.appendChild(s);
+      c.appendChild(el('h3',null,'Nursing notes'));
+      c.appendChild(tbl(['When','BP','Pulse','Temp','SpO2','Note','By'], (a.notes||[]).map(function(n){
+        return trow([when(n.created_at), (n.bp_sys? n.bp_sys+'/'+n.bp_dia : '—'), n.pulse||'—', n.temp||'—', n.spo2||'—', (n.note||'—'), n.by_name||'—']);
+      })));
+      var note = document.createElement('input'); note.placeholder='Observation note';
+      var sys = document.createElement('input'); sys.type='number'; sys.placeholder='Systolic';
+      var dia = document.createElement('input'); dia.type='number'; dia.placeholder='Diastolic';
+      var pulse = document.createElement('input'); pulse.type='number'; pulse.placeholder='Pulse';
+      var spo2 = document.createElement('input'); spo2.type='number'; spo2.placeholder='SpO2';
+      var f = el('div'); f.style.marginTop='12px';
+      f.appendChild(field('Note', note)); f.appendChild(field('BP upper', sys)); f.appendChild(field('BP lower', dia)); f.appendChild(field('Pulse', pulse)); f.appendChild(field('SpO2', spo2));
+      f.appendChild(btn('Add note','primary',function(){
+        api('/api/admissions/'+id+'/note',{method:'POST',body:{note:note.value,bp_sys:sys.value||null,bp_dia:dia.value||null,pulse:pulse.value||null,spo2:spo2.value||null}})
+          .then(function(){ toast('Note saved'); deskAdmission(id); }).catch(function(e){ toast(e.message); });
+      }));
+      c.appendChild(f);
+      c.appendChild(el('h3',null,'Charges'));
+      c.appendChild(tbl(['Item','Qty','Rate','Amount'], (a.charges||[]).map(function(x){ return trow([x.item, x.qty, money(x.rate), money(x.amount)]); })));
+      var it = document.createElement('input'); it.placeholder='Item e.g. Inj Iron sucrose';
+      var rt = document.createElement('input'); rt.type='number'; rt.placeholder='Rate ₹';
+      var g2 = el('div'); g2.style.marginTop='10px';
+      g2.appendChild(field('Item', it)); g2.appendChild(field('Rate', rt));
+      g2.appendChild(btn('Add charge','primary',function(){
+        api('/api/admissions/'+id+'/charge',{method:'POST',body:{item:it.value,rate:Number(rt.value||0)}})
+          .then(function(){ toast('Charge added'); deskAdmission(id); }).catch(function(e){ toast(e.message); });
+      }));
+      c.appendChild(g2);
+      c.appendChild(btn('← Back to the bed board','ghost',function(){ loadDesks(); }));
+      body.appendChild(c);
+    }).catch(function(e){ toast(e.message); });
+  }
+  function deskDischarge(id){
+    if (!confirm('Discharge this patient? The bed is freed and one invoice is raised.')) return;
+    api('/api/admissions/'+id+'/discharge',{method:'POST',body:{}}).then(function(r){
+      toast('Discharged · bill ' + money((r.bill||{}).total));
+      loadDesks();
+    }).catch(function(e){ toast(e.message); });
+  }
+
+  function deskMar(body){
+    api('/api/mar').then(function(m){
+      var c = deskCard(body,'Day-care medicines given', (m.given||0)+' today · '+(m.reactions||0)+' reactions · every injection keeps its batch and giver.');
+      c.appendChild(tbl(['Time','Patient','Medicine','Dose','Route','Batch','Given by','Reaction'], (m.rows||[]).map(function(r){
+        return trow([when(r.given_at), r.patient_name||'—', r.drug_name, r.dose||'—', (r.route||'').toUpperCase(), r.batch_no||'—', r.given_by_name||'—', r.reaction||'—']);
+      })));
+    }).catch(function(e){ deskCard(body,'Day-care sheet', e.message); });
+  }
+  function deskAnc(body){
+    api('/api/anc/due').then(function(d){
+      var c = deskCard(body,'Antenatal due list', (d.rows||[]).length + ' pregnancies need a visit.');
+      c.appendChild(tbl(['Patient','EDD','Weeks','Risk','Next visit','Phone'], (d.rows||[]).map(function(r){
+        return trow([r.patient_name||'—', r.edd||'—', r.weeks||'—', r.risk||'—', r.next_visit||'—', r.phone||'—']);
+      })));
+    }).catch(function(e){ deskCard(body,'Antenatal', e.message); });
+  }
+  function deskCare(body){
+    api('/api/care-plans/due').then(function(d){
+      var c = deskCard(body,'Chronic care plans due', (d.rows||[]).length + ' reviews are due.');
+      c.appendChild(tbl(['Patient','Condition','Last check-in','Review due','Missed targets'], (d.rows||[]).map(function(r){
+        return trow([r.patient_name||'—', r.condition||'—', r.last_checkin||'—', r.next_review||'—', (r.misses||[]).join(', ')||'—']);
+      })));
+    }).catch(function(e){ deskCard(body,'Care plans', e.message); });
+  }
+  function deskQc(body){
+    Promise.all([api('/api/lab/qc'), api('/api/lab/rejections')]).then(function(a){
+      var qc=a[0]||{}, rej=a[1]||{};
+      var c = deskCard(body,'Lab quality control', (qc.rejected||0)+' analytes out of control · '+(rej.total||0)+' samples rejected.');
+      c.appendChild(tbl(['Analyte','Last value','z','Band','Verdict'], (qc.analytes||[]).map(function(r){
+        var v=r.verdict||{};
+        return trow([r.analyte, r.last_value||'—', v.z||'—', (v.band||'—').replace(/_/g,' '), v.reject?'Rejected':'In control']);
+      })));
+      c.appendChild(el('h3',null,'Recent rejections'));
+      c.appendChild(tbl(['When','Order','Reason','Recollection'], (rej.rows||[]).slice(0,10).map(function(r){
+        return trow([when(r.created_at), r.order_id||'—', r.reason||'—', r.recollection_barcode||'—']);
+      })));
+    }).catch(function(e){ deskCard(body,'Lab quality', e.message); });
+  }
+  function deskOut(body){
+    api('/api/lab/outsource').then(function(d){
+      var c = deskCard(body,'Tests sent to another lab', (d.pending||0)+' pending · '+(d.overdue||0)+' overdue.');
+      c.appendChild(tbl(['Lab','Tests','Margin','Avg turnaround'], (d.summary||[]).map(function(s){
+        return trow([s.lab, s.tests, money(s.margin), (s.avg_tat_hours||'—')+' h']);
+      })));
+      c.appendChild(el('h3',null,'Open referrals'));
+      c.appendChild(tbl(['Test','Lab','Patient','Price','Cost','Status'], (d.rows||[]).slice(0,15).map(function(r){
+        return trow([r.test_name, r.lab, r.patient_name||'—', money(r.price), money(r.cost), r.overdue?'Overdue':r.status]);
+      })));
+    }).catch(function(e){ deskCard(body,'Outsourced lab', e.message); });
+  }
+  function deskPo(body){
+    Promise.all([api('/api/pharmacy/reorder-suggestions'), api('/api/pharmacy/purchase-orders')]).then(function(a){
+      var sug=a[0]||{}, pos=a[1]||{};
+      var c = deskCard(body,'Stock to order', (sug.below||0)+' below reorder level · '+(sug.out||0)+' out of stock · '+money(sug.suggested_value));
+      c.appendChild(tbl(['Item','Stock','Reorder at','Order qty','Value'], (sug.rows||[]).map(function(r){
+        return trow([r.name, r.stock, r.reorder_level, r.suggest_qty, money(r.value)]);
+      })));
+      c.appendChild(btn('Draft a purchase order','primary',function(){
+        api('/api/pharmacy/purchase-orders',{method:'POST',body:{}}).then(function(po){ toast((po.po_no||'PO')+' drafted'); loadDesks(); }).catch(function(e){ toast(e.message); });
+      }));
+      c.appendChild(el('h3',null,'Purchase orders'));
+      var rows = (pos.rows||[]).map(function(o){
+        var act = el('div');
+        if (o.status==='draft') act.appendChild(btn('Send','ghost',function(){ api('/api/pharmacy/purchase-orders/'+o.id+'/send',{method:'POST',body:{}}).then(function(){ toast('Sent'); loadDesks(); }).catch(function(e){ toast(e.message); }); }));
+        if (o.status==='sent') act.appendChild(btn('Receive','primary',function(){ api('/api/pharmacy/purchase-orders/'+o.id+'/receive',{method:'POST',body:{}}).then(function(){ toast('Received into stock'); loadDesks(); }).catch(function(e){ toast(e.message); }); }));
+        return trow([o.po_no, o.item_count, money(o.total), o.status, act]);
+      });
+      c.appendChild(tbl(['PO','Items','Value','Status',''], rows));
+    }).catch(function(e){ deskCard(body,'Stock orders', e.message); });
+  }
+  function deskLeave(body){
+    Promise.all([api('/api/leave'), api('/api/leave/balance')]).then(function(a){
+      var list=a[0]||{}, bal=a[1]||{};
+      var c = deskCard(body,'Staff leave', (list.pending||0)+' waiting for approval.');
+      c.appendChild(tbl(['Staff','Type','Days','From','To','Status',''], (list.rows||[]).map(function(r){
+        var act = el('div');
+        if (r.status==='pending') {
+          act.appendChild(btn('Approve','primary',function(){ api('/api/leave/'+r.id+'/decide',{method:'POST',body:{decision:'approved'}}).then(function(){ toast('Approved'); loadDesks(); }).catch(function(e){ toast(e.message); }); }));
+          act.appendChild(btn('Reject','ghost',function(){ api('/api/leave/'+r.id+'/decide',{method:'POST',body:{decision:'rejected'}}).then(function(){ toast('Rejected'); loadDesks(); }).catch(function(e){ toast(e.message); }); }));
+        }
+        return trow([r.user_name||'—', r.kind, r.days, r.from_date, r.to_date, r.status, act]);
+      })));
+      var bals = (bal.balances||[]).filter(function(b){ return Number(b.entitled)>0; }).map(function(b){ return trow([b.label, b.entitled, b.used, b.available]); });
+      c.appendChild(el('h3',null,'Balance this year'));
+      c.appendChild(tbl(['Type','Entitled','Used','Available'], bals));
+    }).catch(function(e){ deskCard(body,'Leave', e.message); });
+  }
+  function deskPapers(body){
+    Promise.all([api('/api/rx-verifications'), api('/api/summaries')]).then(function(a){
+      var codes=a[0]||{}, sums=a[1]||{};
+      var c = deskCard(body,'Prescription verification codes','A short code and a QR prove a prescription is really ours.');
+      c.appendChild(tbl(['Code','Visit','Created','Views','Status'], (codes.rows||codes||[]).slice(0,15).map(function(r){
+        return trow([r.code, r.visit_id||'—', when(r.created_at), r.views||0, r.revoked?'revoked':'live']);
+      })));
+      c.appendChild(el('h3',null,'Discharge and referral papers'));
+      c.appendChild(tbl(['Kind','Patient','Date',''], (sums.rows||[]).slice(0,15).map(function(s){
+        var act = el('div');
+        var b = btn('PDF','ghost',function(){ openDoc('/api/summaries/'+s.id+'/pdf'); });
+        act.appendChild(b);
+        return trow([s.kind, s.patient_name||'—', when(s.discharged_on||s.created_at), act]);
+      })));
+    }).catch(function(e){ deskCard(body,'Papers & QR', e.message); });
+  }
+  function deskChain(body){
+    api('/api/audit/chain').then(function(d){
+      var v=d.verdict||{};
+      var c = deskCard(body,'Audit chain', v.ok ? (v.checked||0)+' rows intact — nobody has edited the history.' : 'Broken at row '+v.broken_at+'.');
+      c.appendChild(btn('Seal new rows','primary',function(){ api('/api/audit/seal',{method:'POST',body:{}}).then(function(){ toast('Sealed'); loadDesks(); }).catch(function(e){ toast(e.message); }); }));
+      c.appendChild(tbl(['Row','Action','Entity','Hash'], (d.rows||[]).map(function(r){
+        return trow(['#'+r.id, r.action, r.entity||'—', String(r.row_hash||'').slice(0,12)]);
+      })));
+    }).catch(function(e){ deskCard(body,'Audit chain', e.message); });
+  }
+  function deskBackup(body){
+    api('/api/admin/backup/offsite').then(function(d){
+      var c = deskCard(body,'Sealed offsite backup','Encrypted with AES-256-GCM. Verify proves the archive opens again.');
+      c.appendChild(btn('Seal a copy now','primary',function(){
+        api('/api/admin/backup/offsite',{method:'POST',body:{}}).then(function(r){ toast((r.rows||0)+' rows sealed'); loadDesks(); }).catch(function(e){ toast(e.message); });
+      }));
+      c.appendChild(tbl(['File','Rows','When','State',''], (d.rows||[]).map(function(b){
+        var act = el('div');
+        act.appendChild(btn('Verify','ghost',function(){ api('/api/admin/backup/offsite/'+b.id+'/verify',{method:'POST',body:{}}).then(function(v){ toast(v.ok?'Opens cleanly':'Mismatch'); loadDesks(); }).catch(function(e){ toast(e.message); }); }));
+        act.appendChild(btn('Download','ghost',function(){ openDoc('/api/admin/backup/offsite/'+b.id+'/download'); }));
+        return trow([b.name, b.rows, when(b.created_at), b.verify_ok==1?'verified':(b.on_disk?'on disk':'missing'), act]);
+      })));
+    }).catch(function(e){ deskCard(body,'Sealed backup', e.message); });
+  }
+  function deskFirebase(body){
+    api('/api/push/selfcheck').then(function(d){
+      var c = deskCard(body,'Firebase push check', d.ready ? 'Push is live.' : (d.next_step||''));
+      c.appendChild(tbl(['Step','State','What to do'], (d.steps||[]).map(function(s){
+        return trow([s.label, s.ok===null?'not tested':(s.ok?'done':'missing'), s.ok===false?(s.hint||'—'):'—']);
+      })));
+      c.appendChild(btn('Test credentials with Google','primary',function(){
+        api('/api/push/selftest',{method:'POST',body:{}}).then(function(r){ toast(r.message||'Tested'); loadDesks(); }).catch(function(e){ toast(e.message); });
+      }));
+      c.appendChild(btn('Send a test alarm to my phone','ghost',function(){
+        api('/api/push/test',{method:'POST',body:{}}).then(function(r){ toast('sent '+(r.sent||0)+' · failed '+(r.failed||0)); }).catch(function(e){ toast(e.message); });
+      }));
+    }).catch(function(e){ deskCard(body,'Firebase check', e.message); });
+  }
 
   /* ---------------- resume session ---------------- */
   if (token) {

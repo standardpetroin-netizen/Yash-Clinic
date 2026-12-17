@@ -66,6 +66,14 @@ module.exports = ({ app, db, auth, audit, nowIso, today }) => {
     res.json(db.prepare('SELECT * FROM discharge_summaries WHERE visit_id=? ORDER BY id DESC').all(req.params.id));
   });
 
+  // The admin console lists every paper the clinic has issued.
+  app.get('/api/summaries', auth(['admin', 'doctor', 'reception']), (req, res) => {
+    init();
+    const rows = db.prepare(`SELECT s.*, p.name patient_name, p.uhid FROM discharge_summaries s
+      LEFT JOIN patients p ON p.id=s.patient_id ORDER BY s.id DESC LIMIT 200`).all();
+    res.json({ rows, total: rows.length });
+  });
+
   app.get('/api/summaries/:id/pdf', auth(), (req, res) => {
     init();
     const s = db.prepare('SELECT * FROM discharge_summaries WHERE id=?').get(req.params.id);

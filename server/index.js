@@ -1102,6 +1102,7 @@ require('./modules/careplan')({ app, db, auth, audit, J, parse, nowIso, today })
 require('./modules/labqc')({ app, db, auth, audit, J, parse, nowIso, today });
 require('./modules/outsource')({ app, db, auth, audit, parse, nowIso, today });
 require('./modules/leave')({ app, db, auth, audit, nowIso, today });
+require('./modules/ipd')({ app, db, auth, audit, nowIso, today, J });
 require('./modules/purchase')({ app, db, auth, audit, J, parse, nowIso, today });
 require('./modules/docs2')({ app, db, auth, audit, nowIso, today });
 const VERIFY = require('./modules/verify');
