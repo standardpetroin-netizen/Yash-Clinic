@@ -48,3 +48,20 @@ Expect `200` and `{"ok":true,...}`. The marketing site is `/`, the web portal is
 
 If the plan cannot run Node, the marketing page still works: set the website root
 to `server/public/site`. The API, web portal and TV board need Node.
+
+## Why a Git pull alone can leave 503
+
+A pull only rewrites files. Two things still have to happen:
+
+1. **Dependencies** — `server/bootstrap.js` checks for `express`/`cors`/`jsonwebtoken`/`bcryptjs`
+   and runs `npm install --omit=dev` itself once, so an empty `node_modules` no longer
+   crashes the app. The log shows `[yash-clinic] dependencies ready`.
+2. **Restart** — the app process must be restarted to pick up new code. Every push
+   updates `tmp/restart.txt` (Passenger restarts on the next request when that file
+   changes) and `server/tmp/restart.txt` for setups whose app root is `server/`.
+
+If the domain still answers 503 after a pull, open hPanel → Node.js → **Restart** once;
+after that, pushes keep it healthy on their own.
+
+`/api/health` reports the database too: `{"ok":true,"database":"ok"}`. When the database
+cannot start, the site still loads and the API answers 503 with the real reason.

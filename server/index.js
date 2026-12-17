@@ -1,10 +1,23 @@
+require('./bootstrap').ensureDeps(__dirname);
+
 const express = require('express');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const path = require('path');
 const net = require('net');
-const { db, today } = require('./db');
+let db, today, dbError = null;
+try {
+  ({ db, today } = require('./db'));
+} catch (e) {
+  // Never die silently: keep the site and the health endpoint answering and
+  // report the real reason on /api/health and on any API call.
+  dbError = e;
+  console.error('[yash-clinic] database init failed:', (e && e.stack) || e);
+  today = () => new Date().toISOString().slice(0, 10);
+  const fail = () => { throw new Error('Database unavailable: ' + ((e && e.message) || e)); };
+  db = { prepare: fail, exec: fail, pragma: fail, transaction: fail };
+}
 const P = require('./protocols');
 
 const SECRET = process.env.JWT_SECRET || 'yashclinic-dev-secret-change-me';
@@ -12,6 +25,11 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '20mb' }));
 app.use(express.text({ type: ['text/plain', 'application/hl7-v2', 'application/astm', 'application/xml', 'text/xml'], limit: '10mb' }));
+
+app.use('/api', (req, res, next) => {
+  if (!dbError || req.path === '/health') return next();
+  res.status(503).json({ ok: false, error: 'Database start nahi hui', detail: String((dbError && dbError.message) || dbError).slice(0, 300) });
+});
 
 const J = JSON.stringify;
 const parse = (s, d = null) => { try { return JSON.parse(s); } catch { return d; } };
@@ -795,11 +813,23 @@ app.get('/api/dashboard', auth(['admin', 'reception', 'doctor']), (req, res) => 
 });
 
 // ---------------- static site + health ----------------
-app.get('/api/health', (req, res) => res.json({ ok: true, app: 'Yash Clinic', time: nowIso() }));
+app.get('/api/health', (req, res) => res.json({
+  ok: !dbError,
+  app: 'Yash Clinic',
+  time: nowIso(),
+  database: dbError ? 'error' : 'ok',
+  detail: dbError ? String((dbError && dbError.message) || dbError).slice(0, 300) : undefined,
+}));
 app.use('/app', express.static(path.join(__dirname, 'public', 'app')));
 app.use('/downloads', express.static(path.join(__dirname, 'public', 'downloads')));
 app.use('/board', (req, res) => res.sendFile(path.join(__dirname, 'public', 'board.html')));
 app.use('/', express.static(path.join(__dirname, 'public', 'site')));
+
+app.use((err, req, res, next) => {
+  console.error('[yash-clinic] request error:', (err && err.stack) || err);
+  if (res.headersSent) return next(err);
+  res.status(500).json({ error: 'Server error', detail: String((err && err.message) || err).slice(0, 300) });
+});
 
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -818,5 +848,4 @@ process.on('uncaughtException', (e) => console.error('[yash-clinic] uncaughtExce
 process.on('unhandledRejection', (e) => console.error('[yash-clinic] unhandledRejection:', e && e.stack || e));
 process.on('SIGTERM', () => { console.log('[yash-clinic] SIGTERM, closing'); server.close(() => process.exit(0)); });
 
-module.exports = app;
 module.exports = app;
