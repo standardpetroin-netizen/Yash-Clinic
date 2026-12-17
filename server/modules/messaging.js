@@ -201,9 +201,49 @@ function mount(app, ctx) {
       },
     });
   });
+  // One box for the whole setup: paste the service-account file and the web
+  // client config in any order and this sorts out which is which.
+  function splitPaste(text) {
+    const out = { service_account: null, client: null, unknown: [] };
+    const chunks = [];
+    let depth = 0, start = -1;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (ch === '{') { if (depth === 0) start = i; depth += 1; }
+      else if (ch === '}') { depth -= 1; if (depth === 0 && start >= 0) { chunks.push(text.slice(start, i + 1)); start = -1; } }
+    }
+    if (!chunks.length) { try { chunks.push(text); } catch (_) {} }
+    for (const chunk of chunks) {
+      let obj;
+      try { obj = JSON.parse(chunk); } catch (_) { out.unknown.push(chunk.slice(0, 40)); continue; }
+      const scan = (o) => {
+        if (!o || typeof o !== 'object') return;
+        if (o.type === 'service_account' || (o.private_key && o.client_email)) out.service_account = o;
+        if (o.apiKey && (o.projectId || o.messagingSenderId)) out.client = o;
+        if (o.project_info && (o.project_info.project_id || o.project_info.messaging_sender_id)) {
+          const p = o.project_info;
+          out.client = { apiKey: p.api_key || o.api_key, appId: p.app_id || o.appId, projectId: p.project_id, messagingSenderId: p.messaging_sender_id };
+        }
+        if (o.project_info && o.config) scan(o.config);
+        Object.values(o).forEach((v) => { if (v && typeof v === 'object') scan(v); });
+      };
+      scan(obj);
+    }
+    return out;
+  }
+
   app.post('/api/messages/settings', auth(['admin']), (req, res) => {
     const b = req.body || {};
     const cur = storedCfg();
+    // a single paste wins over the individual fields
+    if (typeof b.paste === 'string' && b.paste.trim()) {
+      const parts = splitPaste(b.paste);
+      if (parts.service_account) b.service_account = JSON.stringify(parts.service_account);
+      if (parts.client) b.client = parts.client;
+      if (!parts.service_account && !parts.client) {
+        return res.status(400).json({ error: 'Is paste mein na service account JSON mili, na web config. Firebase console se poora JSON copy karein.' });
+      }
+    }
     const next = { ...cur, fcm: { ...(cur.fcm || {}) } };
     if (b.service_account !== undefined) next.fcm.service_account = String(b.service_account || '');
     if (b.client && typeof b.client === 'object') next.fcm.client = { ...(next.fcm.client || {}), ...b.client };

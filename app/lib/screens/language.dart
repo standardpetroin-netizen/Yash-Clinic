@@ -87,7 +87,8 @@ class _LangCard extends StatelessWidget {
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(lang.native, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: selected ? kBrand : kInk)),
-                Text(lang.english, maxLines: 1, overflow: TextOverflow.ellipsis,
+                Text(kCoreOnly.contains(lang.code) ? '${lang.english} · core labels' : lang.english,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 10.5, color: kMuted)),
               ]),
             ),

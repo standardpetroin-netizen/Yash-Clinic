@@ -23,6 +23,41 @@ class _PushCheckCardState extends State<PushCheckCard> {
     }
   }
 
+  void _pasteSheet(BuildContext c, Future<void> Function() reload) {
+    final paste = TextEditingController();
+    showModalBottomSheet(
+      context: c, isScrollControlled: true, backgroundColor: Colors.transparent,
+      builder: (c2) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(c2).viewInsets.bottom),
+        child: Surface(
+          title: I18n.t('Paste the Firebase setup once'),
+          sub: I18n.t('Open Firebase console, copy the service account JSON and the web app config, paste both here in any order. This sorts them out itself.'),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Field(
+              label: I18n.t('Everything you copied'),
+              child: TextField(controller: paste, maxLines: 8, decoration: InputDecoration(hintText: '{ "type": "service_account", ... }\n{ "apiKey": "AIza...", "projectId": "...", "appId": "..." }')),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                try {
+                  final r = Map.from(await Api.post('/api/messages/settings', {'paste': paste.text}));
+                  if (c2.mounted) Navigator.pop(c2);
+                  reload();
+                  final warn = r['next_step'] ?? r['warning'];
+                  if (c.mounted) toast(c, warn != null ? '$warn' : I18n.t('Saved. Send a test to confirm.'), error: r['ready'] != true && warn != null);
+                } catch (e) {
+                  if (c2.mounted) toast(c2, '$e', error: true);
+                }
+              },
+              icon: const Icon(Icons.check_rounded, size: 18),
+              label: Text(I18n.t('Save both at once')),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Loader<Map>(load: _load, builder: (c, m, reload) {
     final steps = List.from(m['steps'] ?? []);
@@ -33,6 +68,8 @@ class _PushCheckCardState extends State<PushCheckCard> {
       sub: ready ? I18n.t('Everything is in place. Alarms reach the phone with the app closed.') : '${missing.length} ${I18n.t('steps left')}',
       action: Row(mainAxisSize: MainAxisSize.min, children: [
         OutlinedButton.icon(onPressed: reload, icon: const Icon(Icons.refresh_rounded, size: 16), label: Text(I18n.t('Re-check'))),
+        const SizedBox(width: 8),
+        OutlinedButton.icon(onPressed: () => _pasteSheet(c, reload), icon: const Icon(Icons.content_paste_rounded, size: 16), label: Text(I18n.t('Paste setup'))),
         const SizedBox(width: 8),
         FilledButton.icon(onPressed: () => _test(c), icon: const Icon(Icons.verified_outlined, size: 16), label: Text(I18n.t('Test credentials'))),
       ]),

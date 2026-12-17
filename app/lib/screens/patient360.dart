@@ -7,6 +7,7 @@ import 'clinical_cards.dart';
 import 'trends.dart';
 import 'live.dart';
 import '../i18n.dart';
+import 'records9.dart';
 import 'patient_cards5.dart';
 import 'wave5.dart' show MarSheetCard;
 
@@ -100,6 +101,8 @@ class _Patient360State extends State<Patient360> {
                   PatientTrendsCard(patientId: widget.patientId),
                   const SizedBox(height: 14),
                   PapersCard(patientId: widget.patientId, visitId: visits.isEmpty ? null : (visits.first['id'] as int?)),
+                  const SizedBox(height: 14),
+                  ConsentCard(patientId: widget.patientId),
                   const SizedBox(height: 14),
                   AncCard(patientId: widget.patientId),
                   const SizedBox(height: 14),

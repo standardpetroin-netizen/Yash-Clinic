@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:signature/signature.dart';
 import '../i18n.dart';
+import '../offline.dart';
 import 'bedboard.dart';
 import '../core.dart';
 import '../design.dart';
@@ -68,6 +69,7 @@ class _ReceptionHomeState extends State<ReceptionHome> {
               FilledButton.icon(onPressed: _register, icon: const Icon(Icons.person_add_alt_1_rounded, size: 18), label: Text(I18n.t('New patient'))),
             ],
           ),
+          const OfflineBanner(),
           const WaitlistCard(),
           const SizedBox(height: 16),
           const BedBoardCard(),
@@ -271,13 +273,21 @@ class _BookingSheetState extends State<BookingSheet> {
     if (!walkin && slot == null) { toast(context, 'Ek slot chuniye', error: true); return; }
     setState(() => busy = true);
     try {
-      final a = await Api.post('/api/appointments', {'patient_id': widget.patient['id'], 'doctor_id': doc!['id'], 'date': date, 'time': walkin ? null : slot, 'priority': priority, 'reason': reason.text, 'channel': widget.selfService ? 'app' : 'walk-in'});
+      final bookingBody = {'patient_id': widget.patient['id'], 'doctor_id': doc!['id'], 'date': date, 'time': walkin ? null : slot, 'priority': priority, 'reason': reason.text, 'channel': widget.selfService ? 'app' : 'walk-in'};
+      final wentNow = await OfflineQueue.instance.post('/api/appointments', bookingBody, label: 'booking');
+      if (!wentNow) {
+        if (mounted) toast(context, I18n.t('Offline: the booking is saved on this device and will go as soon as the internet is back'));
+        if (mounted) Navigator.pop(context);
+        return;
+      }
+      final a = await Api.get('/api/appointments', {'patient_id': '${widget.patient['id']}', 'date': date});
+      final booked = (a is List && a.isNotEmpty) ? Map.from(a.first) : <String, dynamic>{'token': '—'};
       if (!mounted) return;
       await showDialog(context: context, builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.check_circle, color: Color(0xFF1E8E3E), size: 54), const SizedBox(height: 8),
-          const Text('Token mil gaya', style: TextStyle(fontSize: 14, color: kMuted)), Text('#${a['token']}', style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w900, color: kBrand, height: 1.1)),
+          const Text('Token mil gaya', style: TextStyle(fontSize: 14, color: kMuted)), Text('#${booked['token']}', style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w900, color: kBrand, height: 1.1)),
           Text('${a['doctor_name']}\n${a['date']} • ${a['time']} • ${a['room']}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6), const Text('WhatsApp/SMS confirmation bhej diya gaya', style: TextStyle(fontSize: 12, color: kMuted)),
         ]),

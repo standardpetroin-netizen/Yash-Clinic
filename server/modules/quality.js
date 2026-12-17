@@ -79,43 +79,6 @@ function mount(app, ctx) {
     res.json(rows);
   });
 
-  // ---- consent forms ---------------------------------------------------------
-  app.get('/api/consents', auth(), (req, res) => res.json(db().prepare('SELECT * FROM consent_forms WHERE patient_id=? ORDER BY id DESC').all(Number(req.query.patient_id))));
-  app.post('/api/consents', auth(['doctor', 'nurse', 'reception', 'admin']), (req, res) => {
-    init();
-    const b = req.body || {};
-    if (!b.patient_id || !b.procedure) return res.status(400).json({ error: 'patient_id aur procedure chahiye' });
-    const body = b.body || `Main, ${b.patient_name || 'patient'}, ${b.procedure} ke liye apni sahmati deta/deti hoon. Mujhe iske fayde, jokhim aur vikalp samjhaye gaye hain aur maine sab prashn poochh liye hain.`;
-    const r = db().prepare('INSERT INTO consent_forms(patient_id,procedure,body,risks,signature,witness,signed_at,created_by) VALUES(?,?,?,?,?,?,?,?)')
-      .run(b.patient_id, b.procedure, body, b.risks || null, b.signature || null, b.witness || null, b.signed_at || nowIso(), req.user.id);
-    audit(req.user.id, 'consent', 'patient', Number(b.patient_id), b.procedure);
-    res.json({ ok: true, id: r.lastInsertRowid });
-  });
-  app.get('/api/consents/:id/pdf', auth(), (req, res) => {
-    const c = db().prepare('SELECT * FROM consent_forms WHERE id=?').get(Number(req.params.id));
-    if (!c) return res.status(404).json({ error: 'Not found' });
-    const p = db().prepare('SELECT * FROM patients WHERE id=?').get(c.patient_id) || {};
-    const clinic = db().prepare('SELECT * FROM clinics WHERE id=1').get() || {};
-    const d = new PDF({ size: 'A5', margin: 34 });
-    const W = d.width - 68;
-    d.badge(34, 30, 22);
-    d.text(clinic.name || 'Yash Clinic', 64, 38, { size: 15, bold: true });
-    d.text(`${clinic.address || ''}`, 64, 54, { size: 8, color: [0.36, 0.44, 0.57] });
-    d.text('INFORMED CONSENT', 34, 92, { size: 12, bold: true, color: [0.05, 0.31, 0.64] });
-    d.hr(34, 104, d.width - 34);
-    d.text(`Patient: ${p.name || ''}   UHID: ${p.uhid || ''}   Age/Sex: ${p.age || ''} / ${p.gender || ''}`, 34, 122, { size: 9 });
-    d.text(`Procedure: ${c.procedure}`, 34, 138, { size: 9, bold: true });
-    d.text(`Date: ${String(c.signed_at || '').slice(0, 10)}`, 34, 152, { size: 9 });
-    d.paragraph(c.body || '', 34, 172, { size: 9, width: W, lineHeight: 13 });
-    if (c.risks) d.paragraph('Risks explained: ' + c.risks, 34, d.y + 6, { size: 9, width: W, color: [0.7, 0.11, 0.12] });
-    d.hr(34, d.height - 96, d.width - 34);
-    d.text(`Patient / attendant signature: ${c.signature || '________________'}`, 34, d.height - 82, { size: 9 });
-    d.text(`Witness: ${c.witness || '________________'}`, 34, d.height - 66, { size: 9 });
-    d.text('Signed in the clinic. Copy kept in the patient record.', 34, d.height - 40, { size: 7.5, color: [0.55, 0.63, 0.74] });
-    pdfHeaders(res, `consent-${c.id}.pdf`);
-    res.send(d.build());
-  });
-
   // ---- referral letter -------------------------------------------------------
   app.get('/api/visits/:id/referral.pdf', auth(['doctor', 'admin']), (req, res) => {
     const v = db().prepare('SELECT * FROM visits WHERE id=?').get(Number(req.params.id));

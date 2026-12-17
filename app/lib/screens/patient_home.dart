@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../i18n.dart';
+import 'records9.dart';
 import '../core.dart';
 import '../design.dart';
 import 'rx.dart';
@@ -63,6 +64,8 @@ class _PatientHomeState extends State<PatientHome> {
             const MyLiveReadings(),
             const SizedBox(height: 14),
             const PrescriptionsPanel(patientId: 0, compact: true),
+            const SizedBox(height: 14),
+            const MyRecordsCard(),
             const SizedBox(height: 14),
             if (upcoming.isEmpty)
               _NoApptCard(onBook: () => _book(c))

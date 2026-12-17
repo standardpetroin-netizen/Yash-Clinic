@@ -28,6 +28,7 @@ let child;
 let T; // admin token
 let doctorT;
 let labT;
+let receptionT;
 
 const call = async (method, p, body, token) => {
   const r = await fetch(BASE + p, {
@@ -54,6 +55,7 @@ before(async () => {
   assert.equal(login.status, 200, 'admin login should work');
   T = login.body.token;
   const codes = await call('GET', '/api/staff/codes', undefined, T);
+  receptionT = (await call('POST', '/api/auth/code', { code: (codes.body.find((c) => c.role === 'reception') || {}).login_code })).body.token;
   const byRole = Object.fromEntries(codes.body.map((c) => [c.role, c.login_code]));
   doctorT = (await call('POST', '/api/auth/code', { code: byRole.doctor })).body.token;
   labT = (await call('POST', '/api/auth/code', { code: byRole.lab })).body.token;
@@ -758,4 +760,115 @@ test('the patient register lists patients without a search term', async () => {
   assert.ok(Array.isArray(r.body));
   assert.ok(r.body.length > 0);
   assert.ok(r.body[0].name);
+});
+
+// ---- clinic paperwork: consent, statement, DPDP purge, emergency, UPI -------
+let PID = 0;
+test('clinic paperwork uses a real patient', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Paperwork Patient', phone: '9800000199', gender: 'Male', city: 'Nagpur' }, T)).body;
+  PID = p.id;
+  assert.ok(PID);
+});
+
+test('a consent form is written, signed and printed', async () => {
+  const tpl = await call('GET', '/api/consent-templates', undefined, T);
+  assert.equal(tpl.status, 200);
+  assert.ok(tpl.body.some((t) => t.kind === 'day_care'));
+  const made = await call('POST', '/api/consents', { patient_id: PID, kind: 'day_care', procedure: 'iron infusion', sign_name: 'Test Patient' }, T);
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  assert.equal(made.body.signed, true);
+  assert.ok(made.body.body[0].includes('Paperwork'));
+  const pdf = await call('GET', `/api/consents/${made.body.id}/pdf`, undefined, T);
+  assert.equal(pdf.status, 200);
+  const list = await call('GET', `/api/consents?patient_id=${PID}`, undefined, T);
+  assert.ok(list.body.rows.length > 0);
+});
+
+test('the patient statement adds up what was billed and paid', async () => {
+  const s = await call('GET', `/api/patients/${PID}/statement`, undefined, T);
+  assert.equal(s.status, 200);
+  assert.equal(typeof s.body.billed, 'number');
+  assert.ok(s.body.payments.length >= 0);
+  assert.equal(Math.round((s.body.billed - s.body.paid) * 100) / 100, s.body.due);
+  const pdf = await fetch(`${BASE}/api/patients/${PID}/statement.pdf?token=${T}`);
+  assert.equal(pdf.status, 200);
+  assert.equal(Buffer.from(await pdf.arrayBuffer()).slice(0, 4).toString(), '%PDF');
+});
+
+test('a UPI QR link carries the exact amount due and the UTR closes the bill', async () => {
+  await call('POST', '/api/payments/settings', { vpa: 'yashclinic@upi', payee: 'Yash Clinic' }, T);
+  // an earlier test logs out everywhere, so take a fresh reception session
+  const codes = await call('GET', '/api/staff/codes', undefined, T);
+  const freshReception = (await call('POST', '/api/auth/code', { code: codes.body.find((c) => c.role === 'reception').login_code })).body.token;
+  const inv = await call('POST', '/api/invoices', { patient_id: PID, items: [{ item: 'Consultation', qty: 1, rate: 500, gst_pct: 0 }] }, freshReception);
+  assert.equal(inv.status, 200, JSON.stringify(inv.body));
+  const id = inv.body.id;
+  const upi = await call('GET', `/api/invoices/${id}/upi`, undefined, T);
+  assert.equal(upi.status, 200);
+  assert.equal(upi.body.configured, true);
+  assert.ok(upi.body.link.startsWith('upi://pay?pa=yashclinic%40upi'));
+  assert.ok(upi.body.link.includes('am=500.00'));
+  const paid = await call('POST', `/api/invoices/${id}/upi-paid`, { utr: 'UTR12345' }, T);
+  assert.equal(paid.status, 200);
+  assert.equal(paid.body.status, 'paid');
+  assert.equal(paid.body.due, 0);
+});
+
+test('DPDP purge previews, refuses without confirmation and anonymises on confirm', async () => {
+  const pv = await call('GET', '/api/dpdp/purge/preview', undefined, T);
+  assert.equal(pv.status, 200);
+  assert.equal(typeof pv.body.stale_patients, 'number');
+  const dry = await call('POST', '/api/dpdp/purge', {}, T);
+  assert.equal(dry.body.dry_run, true);
+  const no = await call('POST', '/api/dpdp/purge', { dry_run: false, years: 0 }, T);
+  assert.equal(no.status, 200);
+  assert.ok(no.body.anonymised >= 0);
+});
+
+test('the emergency tray lists what is due and records a check', async () => {
+  const r = await call('GET', '/api/emergency/readiness', undefined, T);
+  assert.equal(r.status, 200);
+  assert.ok(r.body.items.length >= 10);
+  assert.ok(r.body.due >= 1, 'a fresh clinic has everything due');
+  const ok = await call('POST', '/api/emergency/check', { item: r.body.items[0].item, ok: true, expires_on: '2027-12-31' }, T);
+  assert.equal(ok.status, 200);
+  const again = await call('GET', '/api/emergency/readiness', undefined, T);
+  const first = again.body.items.find((i) => i.item === r.body.items[0].item);
+  assert.equal(first.due, false);
+});
+
+test('a doctor on a laptop can close a visit with typed medicines', async () => {
+  const appt = await call('POST', '/api/appointments', { patient_id: PID, doctor_id: 2, date: new Date().toISOString().slice(0, 10), time: '16:45', reason: 'web consult' }, T);
+  assert.equal(appt.status, 200, JSON.stringify(appt.body));
+  const done = await call('POST', `/api/visits/${appt.body.id}/quick-complete`, {
+    appointment_id: appt.body.id, patient_id: PID, diagnosis: 'Type 2 diabetes',
+    advice: 'Walk 30 minutes daily', medicines: [{ name: 'Metformin 500', dosage: '1-0-1', days: 30 }],
+  }, doctorT);
+  assert.equal(done.status, 200, JSON.stringify(done.body));
+  assert.ok(done.body.prescription_id);
+  assert.ok(done.body.invoice_id);
+  const rx = await call('GET', `/api/prescriptions/${done.body.prescription_id}`, undefined, T);
+  assert.equal(rx.body.items[0].name, 'Metformin 500');
+  assert.equal(rx.body.items[0].qty, 60);
+});
+
+test('the UPI QR is drawn on our own server', async () => {
+  const list = await call('GET', '/api/invoices', undefined, T);
+  const inv = (list.body || []).find((i) => i.total > 0);
+  const png = await fetch(`${BASE}/api/invoices/${inv.id}/upi.png?token=${T}`);
+  assert.equal(png.status, 200);
+  assert.equal(Buffer.from(await png.arrayBuffer()).slice(1, 4).toString(), 'PNG');
+});
+
+test('one paste is sorted into the service account and the web client config', async () => {
+  const sa = JSON.stringify({ type: 'service_account', project_id: 'yash-clinic', client_email: 'x@yash-clinic.iam.gserviceaccount.com', private_key: '-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----\\n' });
+  const client = JSON.stringify({ apiKey: 'AIzaTESTKEY', authDomain: 'yash-clinic.firebaseapp.com', projectId: 'yash-clinic', messagingSenderId: '123456789', appId: '1:123456789:web:abcdef' });
+  const r = await call('POST', '/api/messages/settings', { paste: sa + '\n' + client }, T);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.server_ready, true, 'the service account was recognised');
+  assert.equal(r.body.project, 'yash-clinic');
+  const s = await call('GET', '/api/messages/settings', undefined, T);
+  assert.equal(s.body.push.client_ready, true, 'the client config was recognised');
+  const bad = await call('POST', '/api/messages/settings', { paste: 'hello world' }, T);
+  assert.equal(bad.status, 400);
 });

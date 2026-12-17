@@ -224,6 +224,10 @@ tbody tr:hover{background:#FAFCFF}
     <button class="nav-btn" data-tab="payroll"><span class="ic">₹</span> Payroll</button>
     <button class="nav-btn" data-tab="devices"><span class="ic">◉</span> Devices</button>
     <button class="nav-btn" data-tab="cctv"><span class="ic">▣</span> CCTV</button>
+    <button class="nav-btn" data-tab="consult"><span class="ic">✚</span> Consult</button>
+    <button class="nav-btn" data-tab="labdesk"><span class="ic">⚗</span> Lab</button>
+    <button class="nav-btn" data-tab="pharm"><span class="ic">℞</span> Pharmacy</button>
+    <button class="nav-btn" data-tab="patient"><span class="ic">◉</span> Patient</button>
     <button class="nav-btn" data-tab="desks"><span class="ic">▤</span> Desks</button>
     <button class="nav-btn" data-tab="audit"><span class="ic">◎</span> Audit trail</button>
     <button class="nav-btn" data-tab="settings"><span class="ic">⚙</span> Settings</button>
@@ -406,6 +410,11 @@ tbody tr:hover{background:#FAFCFF}
 
     <!-- AUDIT -->
 
+
+    <section id="tab-consult" class="hide"><div id="consultBody"></div></section>
+    <section id="tab-labdesk" class="hide"><div id="labdeskBody"></div></section>
+    <section id="tab-pharm" class="hide"><div id="pharmBody"></div></section>
+    <section id="tab-patient" class="hide"><div id="patientBody"></div></section>
     <section id="tab-desks" class="hide">
       <div class="card section">
         <div id="deskChips" class="row" style="display:flex;flex-wrap:wrap;gap:8px"></div>
@@ -503,7 +512,8 @@ tbody tr:hover{background:#FAFCFF}
     fetch('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({phone:phone,password:pass}) })
       .then(function(r){ return r.text().then(function(t){ var d=null; try{ d=JSON.parse(t);}catch(e){} if(!r.ok) throw new Error((d&&d.error)||'Login failed'); return d; }); })
       .then(function(d){
-        if (!d.user || d.user.role !== 'admin') throw new Error('This account is not an admin. Use the clinic app for staff logins.');
+        var okRoles = ['admin','doctor','nurse','reception','pharmacy','lab'];
+        if (!d.user || okRoles.indexOf(d.user.role) < 0) throw new Error('This account cannot use the clinic console. Ask the admin for a staff code.');
         token = d.token; me = d.user; clinic = d.clinic || null;
         sessionStorage.setItem('yc_admin_token', token);
         boot();
@@ -524,7 +534,7 @@ tbody tr:hover{background:#FAFCFF}
       $('clinicInfo').innerHTML = '<div><b>' + (clinic.name||'Yash Clinic') + '</b></div>' +
         '<div class="muted">' + [clinic.address, clinic.city, clinic.phone].filter(Boolean).join(' · ') + '</div>';
     }
-    loadTab('overview');
+    loadTab(applyRole());
   }
 
   $('logoutBtn').addEventListener('click', function(){ signOut(false); });
@@ -541,6 +551,10 @@ tbody tr:hover{background:#FAFCFF}
     payroll:['Payroll','Salaries, PF, ESI, tax, loans and payslips'],
     devices:['Devices','Clinic hardware connected to the software'],
     cctv:['CCTV','Cameras, footfall and privacy audit'],
+    consult:['Consultation','Open the queue, write the visit and print the papers'],
+    labdesk:['Lab desk','Collect samples, enter results, print reports'],
+    pharm:['Pharmacy','Dispense prescriptions and watch stock'],
+    patient:['Patient desk','History, consent forms, statement and UPI collection'],
     desks:['Desks','Beds, day-care, ANC, lab quality, stock orders and the audit chain'],
     audit:['Audit trail','Every sensitive action, in order'],
     settings:['Settings','Clinic, branches and a clean start']
@@ -552,13 +566,25 @@ tbody tr:hover{background:#FAFCFF}
       loadTab(b.dataset.tab);
     });
   });
+  function applyRole(){
+    var first = null;
+    Array.prototype.forEach.call(document.querySelectorAll('.nav-btn'), function(b){
+      var tab = b.getAttribute('data-tab');
+      var show = roleAllows(tab);
+      b.style.display = show ? '' : 'none';
+      if (show && !first) first = tab;
+    });
+    if (me) { $('whoRole').textContent = me.role.charAt(0).toUpperCase() + me.role.slice(1); }
+    return first || 'overview';
+  }
   function loadTab(name, force){
+    if (!roleAllows(name)) { name = applyRole(); }
     current = name;
     Array.prototype.forEach.call(document.querySelectorAll('.main > section'), function(s){ s.classList.add('hide'); });
     $('tab-'+name).classList.remove('hide');
     $('tabTitle').textContent = titles[name][0];
     $('tabSub').textContent = titles[name][1];
-    var loaders = { overview:loadOverview, flow:loadFlow, queue:loadQueue, money:loadMoney, staff:loadStaff, payroll:loadPayroll, devices:loadDevices, cctv:loadCctv, desks:loadDesks, audit:loadAudit, settings:loadSettings };
+    var loaders = { overview:loadOverview, flow:loadFlow, queue:loadQueue, money:loadMoney, staff:loadStaff, payroll:loadPayroll, devices:loadDevices, cctv:loadCctv, consult:loadConsult, labdesk:loadLabDesk, pharm:loadPharm, patient:loadPatientDesk, desks:loadDesks, audit:loadAudit, settings:loadSettings };
     (loaders[name]||function(){})(force);
   }
 
@@ -1587,6 +1613,13 @@ tbody tr:hover{background:#FAFCFF}
     ['qc','Lab quality'],['out','Outsourced lab'],['po','Stock orders'],['leave','Leave'],
     ['papers','Papers & QR'],['chain','Audit chain'],['backup','Sealed backup'],['firebase','Firebase check']
   ];
+  function bodyFor(tab){
+    if (tab==='consult') return $('consultBody');
+    if (tab==='labdesk') return $('labdeskBody');
+    if (tab==='pharm') return $('pharmBody');
+    if (tab==='patient') return $('patientBody');
+    return $('deskBody');
+  }
   function loadDesks(){
     var wrap = $('deskChips'); wrap.innerHTML='';
     DESKS.forEach(function(d){
@@ -1596,7 +1629,8 @@ tbody tr:hover{background:#FAFCFF}
     });
     var body = $('deskBody'); body.innerHTML='';
     var fn = { beds:deskBeds, mar:deskMar, anc:deskAnc, care:deskCare, qc:deskQc, out:deskOut, po:deskPo,
-      leave:deskLeave, papers:deskPapers, chain:deskChain, backup:deskBackup, firebase:deskFirebase }[desk.tab];
+      leave:deskLeave, papers:deskPapers, chain:deskChain, backup:deskBackup, firebase:deskFirebase,
+      consult:loadConsult, labdesk:loadLabDesk, pharm:loadPharm, patient:loadPatientDesk }[desk.tab];
     (fn||deskBeds)(body);
   }
   function openDoc(path){
@@ -1844,6 +1878,222 @@ tbody tr:hover{background:#FAFCFF}
         api('/api/push/test',{method:'POST',body:{}}).then(function(r){ toast('sent '+(r.sent||0)+' · failed '+(r.failed||0)); }).catch(function(e){ toast(e.message); });
       }));
     }).catch(function(e){ deskCard(body,'Firebase check', e.message); });
+  }
+
+
+  /* ---------------- clinical desks: consult, lab, pharmacy, patient ---------------- */
+  var NAV_ROLES = {
+    overview:['admin'], flow:['admin'], queue:['admin','reception','nurse','doctor'], money:['admin','reception'],
+    staff:['admin'], payroll:['admin'], devices:['admin','nurse'], cctv:['admin'], desks:['admin'],
+    consult:['admin','doctor'], labdesk:['admin','lab','doctor'], pharm:['admin','pharmacy'],
+    patient:['admin','doctor','nurse','reception','lab','pharmacy'], audit:['admin'], settings:['admin']
+  };
+  function roleAllows(tab){ var r = (me && me.role) || 'admin'; var list = NAV_ROLES[tab]; return !list || list.indexOf(r) >= 0; }
+
+  function loadConsult(body){
+    var todayStr = new Date().toISOString().slice(0,10);
+    Promise.all([api('/api/appointments?date=' + todayStr), api('/api/appointments?status=in-consult')]).then(function(a){
+      var appts = (a[0]||[]).concat(a[1]||[]);
+      var seen = {};
+      appts = appts.filter(function(x){ if (seen[x.id]) return false; seen[x.id]=1; return ['booked','waiting','triaged','in-consult'].indexOf(x.status)>=0; });
+      var c = deskCard(body, 'Consultation desk', appts.length + ' patients in the queue today. Pick one to open the visit.');
+      c.appendChild(tbl(['Token','Patient','Doctor','Status',''], appts.map(function(x){
+        return trow(['#'+x.token, x.patient_name||'—', x.doctor_name||'—', x.status, btn('Open visit','primary',function(){ consultOpen(x); })]);
+      })));
+    }).catch(function(e){ deskCard(body,'Consultation desk', e.message); });
+  }
+
+  function consultOpen(appt){
+    Promise.all([api('/api/patients/'+appt.patient_id+'/vitals'), api('/api/patients/'+appt.patient_id)]).then(function(r){
+      var vitals = r[0]||[], p = r[1]||{};
+      var body = $('deskBody'); body.innerHTML='';
+      var v = vitals[0] || {};
+      var c = card(p.name + ' · token #' + appt.token);
+      c.appendChild(el('div','small muted', (p.uhid||'') + ' · ' + (p.age||'—') + ' yrs · ' + (p.gender||'') + ' · ' + (p.phone||'') + (p.allergies ? ' · allergy: ' + p.allergies : '')));
+      var s = el('div'); s.style.display='flex'; s.style.gap='18px'; s.style.margin='10px 0';
+      [['BP',(v.bp_sys? v.bp_sys+'/'+v.bp_dia:'—')],['Pulse',v.pulse||'—'],['SpO2',v.spo2||'—'],['Temp',v.temp||'—'],['Weight',v.weight||'—'],['NEWS2',v.ews_score!==undefined? v.ews_score+' ('+(v.ews_band||'')+')':'—']].forEach(function(x){
+        var d=el('div'); d.appendChild(el('div','small muted',x[0])); var b=el('div'); b.style.fontWeight='800'; b.textContent=x[1]; d.appendChild(b); s.appendChild(d);
+      });
+      c.appendChild(s);
+      var dx = document.createElement('input'); dx.placeholder='Diagnosis';
+      var adv = document.createElement('textarea'); adv.rows=2; adv.placeholder='Advice';
+      var fu = document.createElement('input'); fu.type='date';
+      var meds = document.createElement('textarea'); meds.rows=4; meds.placeholder='One medicine per line: name | dosage | days  (e.g. Metformin 500 | 1-0-1 | 30)';
+      c.appendChild(field('Diagnosis', dx)); c.appendChild(field('Advice', adv)); c.appendChild(field('Follow-up date', fu)); c.appendChild(field('Medicines', meds));
+      var out = el('div');
+      c.appendChild(btn('Complete visit and print papers','primary',function(){
+        var lines = meds.value.split('\n').map(function(l){ return l.trim(); }).filter(Boolean).map(function(l){
+          var parts = l.split('|').map(function(x){ return x.trim(); });
+          return { name: parts[0], dosage: parts[1]||'1-0-1', days: Number(parts[2]||5) };
+        });
+        api('/api/visits/'+appt.id+'/quick-complete',{method:'POST',body:{appointment_id:appt.id,patient_id:appt.patient_id,diagnosis:dx.value,advice:adv.value,follow_up_date:fu.value||null,medicines:lines}})
+          .then(function(res){
+            out.innerHTML='';
+            out.appendChild(el('div','small','Visit closed. ' + (res.prescription_id? 'Prescription #'+res.prescription_id+' ' : '') + (res.invoice_id? '· bill #'+res.invoice_id : '')));
+            if (res.prescription_id) out.appendChild(btn('Prescription PDF','ghost',function(){ openDoc('/api/prescriptions/'+res.prescription_id+'/pdf'); }));
+            if (res.invoice_id) out.appendChild(btn('Bill PDF','ghost',function(){ openDoc('/api/invoices/'+res.invoice_id+'/pdf'); }));
+            toast('Visit complete');
+          }).catch(function(e){ toast(e.message); });
+      }));
+      c.appendChild(out);
+      c.appendChild(btn('← Back to the queue','ghost',function(){ loadDesks(); desk.tab='consult'; loadDesks(); }));
+      body.appendChild(c);
+    }).catch(function(e){ toast(e.message); });
+  }
+
+  function loadLabDesk(body){
+    api('/api/lab/orders').then(function(rows){
+      rows = rows||[];
+      var open = rows.filter(function(o){ return o.status!=='reported'; });
+      var c = deskCard(body,'Lab desk', open.length + ' samples waiting · ' + (rows.length-open.length) + ' reported.');
+      c.appendChild(tbl(['Order','Patient','Test','Status',''], open.slice(0,40).map(function(o){
+        var act = el('div');
+        if (o.status==='ordered') act.appendChild(btn('Collect','ghost',function(){ api('/api/lab/orders/'+o.id+'/collect',{method:'POST',body:{}}).then(function(){ toast('Collected'); loadDesks(); }).catch(function(e){ toast(e.message); }); }));
+        act.appendChild(btn('Results','primary',function(){ labResults(o); }));
+        return trow(['#'+o.id, o.patient_name||'—', o.test_name||o.test_id, o.status, act]);
+      })));
+    }).catch(function(e){ deskCard(body,'Lab desk', e.message); });
+  }
+
+  function labResults(o){
+    var body = $('deskBody'); body.innerHTML='';
+    var c = card('Results for ' + (o.patient_name||'') + ' · ' + (o.test_name||('test '+o.test_id)));
+    var ta = document.createElement('textarea'); ta.rows=8;
+    ta.value = JSON.stringify(o.results || { Hemoglobin: '', WBC: '', Platelets: '' }, null, 2);
+    c.appendChild(field('Results (JSON: parameter: value)', ta));
+    c.appendChild(btn('Save and report','primary',function(){
+      var parsed; try { parsed = JSON.parse(ta.value); } catch(e) { toast('JSON theek nahi hai'); return; }
+      api('/api/lab/orders/'+o.id+'/results',{method:'POST',body:{results:parsed}}).then(function(){
+        toast('Reported');
+        var body2 = $('deskBody'); body2.innerHTML='';
+        var c2 = card('Report ready');
+        c2.appendChild(btn('Open report PDF','primary',function(){ openDoc('/api/lab/orders/'+o.id+'/report.pdf'); }));
+        c2.appendChild(btn('← Lab desk','ghost',function(){ desk.tab='labdesk'; loadDesks(); }));
+        body2.appendChild(c2);
+      }).catch(function(e){ toast(e.message); });
+    }));
+    c.appendChild(btn('← Back','ghost',function(){ desk.tab='labdesk'; loadDesks(); }));
+    body.appendChild(c);
+  }
+
+  function loadPharm(body){
+    Promise.all([api('/api/pharmacy/inventory'), api('/api/pharmacy/orders')]).then(function(a){
+      var inv = a[0]||[], orders = a[1]||[];
+      var pending = orders.filter(function(o){ return o.status==='pending'; });
+      var c = deskCard(body,'Pharmacy counter', pending.length + ' prescriptions to dispense · ' + inv.length + ' items in stock.');
+      c.appendChild(tbl(['Order','Patient','Status',''], pending.slice(0,30).map(function(o){
+        return trow(['#'+o.id, o.patient_name||'—', o.status, btn('Dispense','primary',function(){
+          api('/api/pharmacy/orders/'+o.id+'/dispense',{method:'POST',body:{}}).then(function(res){
+            toast('Dispensed');
+            if (res && res.invoice_id) openDoc('/api/invoices/'+res.invoice_id+'/pdf');
+            loadDesks();
+          }).catch(function(e){ toast(e.message); });
+        })]);
+      })));
+      c.appendChild(el('h3',null,'Stock'));
+      c.appendChild(tbl(['Item','Stock','Expiry','Price'], inv.slice(0,40).map(function(i){
+        return trow([i.name||i.drug_name, i.qty!==undefined? i.qty : (i.stock||0), i.expiry||'—', money(i.price)]);
+      })));
+    }).catch(function(e){ deskCard(body,'Pharmacy counter', e.message); });
+  }
+
+  function loadPatientDesk(body){
+    var c = deskCard(body,'Patient desk','Search a patient to open their record, papers and money.');
+    var q = document.createElement('input'); q.placeholder='Name, phone or UHID';
+    var box = el('div');
+    c.appendChild(field('Find a patient', q));
+    c.appendChild(btn('Search','primary',function(){
+      api('/api/patients?q='+encodeURIComponent(q.value.trim())+'&limit=20').then(function(rows){
+        box.innerHTML='';
+        box.appendChild(tbl(['Name','UHID','Phone',''], (rows||[]).map(function(p){
+          return trow([p.name, p.uhid||'—', p.phone, btn('Open','primary',function(){ patientDesk(p); })]);
+        })));
+      }).catch(function(e){ toast(e.message); });
+    }));
+    c.appendChild(box);
+  }
+
+  function patientDesk(p){
+    Promise.all([api('/api/patients/'+p.id+'/timeline'), api('/api/patients/'+p.id+'/statement'), api('/api/consents?patient_id='+p.id)]).then(function(r){
+      var tl = r[0]||{}, st = r[1]||{}, cons = (r[2]||{}).rows||[];
+      var body = $('deskBody'); body.innerHTML='';
+      var c = card(p.name + ' · ' + (p.uhid||''));
+      c.appendChild(el('div','small muted',(p.phone||'')+' · '+(p.age||'—')+' yrs · '+(p.gender||'')+(p.allergies?' · allergy: '+p.allergies:'')));
+      var s = el('div'); s.style.display='flex'; s.style.gap='18px'; s.style.margin='10px 0';
+      [['Billed',money(st.billed)],['Paid',money(st.paid)],['Due',money(st.due)],['Advance',money(st.wallet)]].forEach(function(x){
+        var d=el('div'); d.appendChild(el('div','small muted',x[0])); var b=el('div'); b.style.fontWeight='800'; b.textContent=x[1]; d.appendChild(b); s.appendChild(d);
+      });
+      c.appendChild(s);
+      var acts = el('div');
+      acts.appendChild(btn('Statement PDF','primary',function(){ openDoc('/api/patients/'+p.id+'/statement.pdf'); }));
+      acts.appendChild(btn('Full record PDF','ghost',function(){ openDoc('/api/patients/'+p.id+'/record.pdf'); }));
+      acts.appendChild(btn('New consent form','ghost',function(){ consentNew(p); }));
+      c.appendChild(acts);
+      var visits = (tl.visits||[]).slice(0,10);
+      c.appendChild(el('h3',null,'Recent visits'));
+      c.appendChild(tbl(['Date','Diagnosis','Doctor'], visits.map(function(v){ return trow([String(v.created_at||'').slice(0,10), v.diagnosis||'—', v.doctor_name||'—']); })));
+      c.appendChild(el('h3',null,'Consent forms'));
+      c.appendChild(tbl(['Kind','Signed',''], cons.map(function(x){
+        return trow([x.title||x.kind, x.signed_at? 'yes' : 'no', btn('PDF','ghost',function(){ openDoc('/api/consents/'+x.id+'/pdf'); })]);
+      })));
+      c.appendChild(el('h3',null,'Money'));
+      c.appendChild(tbl(['Bill','Kind','Total','Paid',''], (st.invoices||[]).slice(0,15).map(function(i){
+        return trow(['#'+i.id, i.kind, money(i.total), money(i.paid), btn('UPI QR','ghost',function(){ upiSheet(i.id); })]);
+      })));
+      c.appendChild(btn('← Patient desk','ghost',function(){ desk.tab='patient'; loadDesks(); }));
+      body.appendChild(c);
+    }).catch(function(e){ toast(e.message); });
+  }
+
+  function consentNew(p){
+    api('/api/consent-templates').then(function(tpl){
+      var body = $('deskBody'); body.innerHTML='';
+      var c = card('Consent form for ' + p.name);
+      var kind = document.createElement('select');
+      tpl.forEach(function(t){ var o=document.createElement('option'); o.value=t.kind; o.textContent=t.title; kind.appendChild(o); });
+      var subject = document.createElement('input'); subject.placeholder='Procedure or treatment';
+      var sign = document.createElement('input'); sign.placeholder='Typed name of the person signing'; sign.value = p.name||'';
+      var witness = document.createElement('input'); witness.placeholder='Witness (optional)';
+      c.appendChild(field('Kind', kind)); c.appendChild(field('For', subject)); c.appendChild(field('Signed by', sign)); c.appendChild(field('Witness', witness));
+      c.appendChild(btn('Write and sign','primary',function(){
+        api('/api/consents',{method:'POST',body:{patient_id:p.id,kind:kind.value,procedure:subject.value,sign_name:sign.value,witness:witness.value}})
+          .then(function(res){ toast('Consent saved'); openDoc('/api/consents/'+res.id+'/pdf'); patientDesk(p); })
+          .catch(function(e){ toast(e.message); });
+      }));
+      c.appendChild(btn('← Back','ghost',function(){ patientDesk(p); }));
+      body.appendChild(c);
+    }).catch(function(e){ toast(e.message); });
+  }
+
+  function upiSheet(invoiceId){
+    api('/api/invoices/'+invoiceId+'/upi').then(function(u){
+      var body = $('deskBody'); body.innerHTML='';
+      var c = card('UPI payment for bill #' + invoiceId);
+      if (!u.configured) {
+        c.appendChild(el('div','small', u.note || 'UPI ID set karein'));
+        c.appendChild(btn('← Back','ghost',function(){ desk.tab='patient'; loadDesks(); }));
+        body.appendChild(c); return;
+      }
+      c.appendChild(el('div','small','Ask the patient to scan, then type the UTR from their app.'));
+      var amt = el('div'); amt.style.fontSize='26px'; amt.style.fontWeight='800'; amt.textContent = money(u.amount); c.appendChild(amt);
+      var img = document.createElement('img');
+      img.width = 220; img.height = 220; img.alt = 'UPI QR';
+      fetch(API + '/api/invoices/' + invoiceId + '/upi.png', { headers: { Authorization: 'Bearer ' + token } })
+        .then(function(r){ return r.ok ? r.blob() : null; })
+        .then(function(b){ if (b) img.src = URL.createObjectURL(b); })
+        .catch(function(){});
+      c.appendChild(img);
+      c.appendChild(el('div','small muted', u.link));
+      var utr = document.createElement('input'); utr.placeholder='UTR / reference number';
+      c.appendChild(field('UTR', utr));
+      c.appendChild(btn('Mark paid','primary',function(){
+        api('/api/invoices/'+invoiceId+'/upi-paid',{method:'POST',body:{utr:utr.value.trim()}})
+          .then(function(r){ toast('Paid · due ' + money(r.due)); desk.tab='patient'; loadDesks(); })
+          .catch(function(e){ toast(e.message); });
+      }));
+      c.appendChild(btn('← Back','ghost',function(){ desk.tab='patient'; loadDesks(); }));
+      body.appendChild(c);
+    }).catch(function(e){ toast(e.message); });
   }
 
   /* ---------------- resume session ---------------- */
