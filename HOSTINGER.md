@@ -65,3 +65,17 @@ after that, pushes keep it healthy on their own.
 
 `/api/health` reports the database too: `{"ok":true,"database":"ok"}`. When the database
 cannot start, the site still loads and the API answers 503 with the real reason.
+
+## Patient data must live outside the checkout
+
+The application root is a Git checkout, so a deploy can replace anything inside it.
+`server/db.js` therefore puts the database at `DB_PATH` when set, otherwise in
+`~/yashclinic-data/yashclinic.db` (outside the repository), and only falls back to
+the old in-checkout file when the home directory is not writable. On first boot it
+copies an existing in-checkout database across, so nothing is lost by the move.
+
+`/api/health` reports `storage: "external"` when this is working. If it says
+`"checkout"`, set `DB_PATH` in the Node.js panel to a folder outside the website.
+
+This matters: before the fix every deploy reseeded the demo clinic and wiped the
+patients, bills and stock added since the previous deploy.

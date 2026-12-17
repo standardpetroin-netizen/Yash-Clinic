@@ -53,7 +53,41 @@ function openDatabase(file) {
   throw err;
 }
 
-const dbFile = process.env.DB_PATH || path.join(__dirname, 'yashclinic.db');
+// ---- where the database lives ---------------------------------------------
+// The app root is a Git checkout, so anything inside it can be replaced by a
+// deploy. Keep patient data outside the checkout: DB_PATH, else a data folder in
+// the hosting account's home directory, else the old in-checkout file.
+const fs = require('fs');
+const os = require('os');
+
+function pickDbFile() {
+  if (process.env.DB_PATH) return { file: process.env.DB_PATH, external: true };
+  const legacy = path.join(__dirname, 'yashclinic.db');
+  const home = process.env.HOME || os.homedir();
+  if (home) {
+    const external = path.join(home, 'yashclinic-data', 'yashclinic.db');
+    try {
+      fs.mkdirSync(path.dirname(external), { recursive: true });
+      fs.accessSync(path.dirname(external), fs.constants.W_OK);
+      if (!fs.existsSync(external) && fs.existsSync(legacy)) {
+        try {
+          fs.copyFileSync(legacy, external);
+          console.log('[yash-clinic] moved existing database to', external);
+        } catch (e) {
+          console.error('[yash-clinic] could not migrate database:', (e && e.message) || e);
+        }
+      }
+      return { file: external, external: true };
+    } catch (e) {
+      console.error('[yash-clinic] external data folder not usable:', (e && e.message) || e);
+    }
+  }
+  return { file: legacy, external: false };
+}
+
+const picked = pickDbFile();
+const dbFile = picked.file;
+console.log('[yash-clinic] database file:', dbFile, picked.external ? '(outside checkout)' : '(inside checkout)');
 const db = openDatabase(dbFile);
 const dbDriver = db.driver || 'unknown';
 db.pragma('journal_mode = WAL');
@@ -341,4 +375,4 @@ function seed() {
 }
 seed();
 
-module.exports = { db, today, dbDriver, dbFile };
+module.exports = { db, today, dbDriver, dbFile, dbExternal: picked.external };

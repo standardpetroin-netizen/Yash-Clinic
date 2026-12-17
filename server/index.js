@@ -819,6 +819,7 @@ app.get('/api/health', (req, res) => res.json({
   time: nowIso(),
   database: dbError ? 'error' : 'ok',
   driver: dbError ? null : require('./db').dbDriver,
+  storage: dbError ? null : (require('./db').dbExternal ? 'external' : 'checkout'),
   node: process.version,
   detail: dbError ? String((dbError && dbError.message) || dbError).slice(0, 300) : undefined,
 }));
