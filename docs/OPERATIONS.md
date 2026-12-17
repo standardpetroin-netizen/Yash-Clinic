@@ -131,3 +131,60 @@ and danger alerts go out as high-priority FCM messages even when the app is clos
 Until that key exists the alarm still rings inside an open app (three bursts of the system
 alert tone plus haptics) and the Ops centre says **not set up** rather than claiming
 otherwise.
+
+---
+
+# Second wave: clinical depth, compliance, money truth, reliability
+
+## Clinical
+- **Vaccination register** (`/api/clinical/vaccines/schedule`): 32-dose India routine schedule
+  (BCG, OPV, Pentavalent, Rotavirus, PCV, MR, JE, Vitamin A, DPT boosters, Typhoid, Varicella, HPV, Td).
+  Needs the patient's date of birth (`patients.dob`). `/api/clinical/vaccines/due?days=7` is the
+  reception/nurse call list.
+- **Growth chart** (`/api/clinical/growth`): weight and height percentiles against the WHO reference
+  (0-60 months, boys/girls, linear interpolation between reference points).
+- **Problem list** (`/api/clinical/problems`): active diagnoses travel with the patient and can be resolved.
+- **Dose calculator** (`/api/clinical/dose`): mg/kg -> mg -> ml of the syrup actually on the shelf
+  (parses `125mg/5ml` style strengths).
+- **Rx templates and favourites** (`/api/rx/templates`, `/api/rx/favourites`, `/api/rx/last`):
+  one-tap repeat of the last prescription, saved templates per doctor.
+- In the app: Patient 360 -> **Clinical** tab (vaccines, growth, problems); doctor consult has
+  Repeat last, Templates, Dose and a Hindi microphone (speech_to_text).
+
+## Compliance
+- **Licences** (`/api/compliance/licences`): fire NOC, PCB/BMW authorisation, clinical establishment,
+  drug licence; warns 30 days before expiry.
+- **Autoclave register** (`/api/compliance/autoclave`): cycle number, temperature, pressure, minutes,
+  indicator, operator. `/api/compliance/alerts` flags a gap of more than 3 days.
+- **Bio-medical waste** (`/api/compliance/bmw`): category, weight, bags, vendor, manifest number.
+- **DPDP desk** (`/api/dpdp/*`): editable consent notice, purposes, retention years, DPO contact,
+  data-principal requests (access / correction / erasure) with a 30-day due date, breach log and a
+  summary of records past retention.
+- **Consent forms** (`/api/consents`) print as an A5 PDF with signature and witness lines.
+  **Referral letters** print from `/api/visits/:id/referral.pdf`.
+
+## Quality
+- **Lab two-person rule**: a report must be verified (`/api/lab/orders/:id/verify`) before it can be
+  authorised (`/api/lab/orders/:id/authorise`), and the verifier cannot authorise their own report.
+- **Critical value call-back** (`/api/lab/orders/:id/critical-callback`): who was told, when and the
+  read-back. Full log at `/api/lab/critical-log`.
+
+## Money
+- **Credit notes** (`POST /api/invoices/:id/credit-note`): numbered `CN-YYYYMM-0001`, GST split on the
+  invoice's own rate, cannot exceed the bill, updates the invoice paid/status, prints as a PDF.
+- **Doctor payouts with 194J TDS** (`POST /api/doctor-payouts/run`): 10% above the 30,000 FY threshold
+  (configurable in `settings` key `tds`), statement PDF per payout, 26Q CSV at `/api/finance/tds26q`.
+- **Ageing**: `/api/claims/aging` and `/api/panels/aging` bucket outstanding money by 0-30/31-60/61-90/90+.
+- **Acquisition** (`/api/reports/acquisition`): patients and revenue by referral source.
+- **Review asks** (`/api/reviews/ask`): sends the Google review link on WhatsApp and logs it.
+
+## Reliability
+- **Tests**: `cd server && node --test tests/` — 29 end-to-end tests (billing, GST, stock, safety,
+  TDS, vaccination, 2FA, rate limits, backups).
+- **Error log + watchdog**: every server error is stored (`/api/security/errors`); the watchdog checks
+  database read/write, disk, backup age, stuck messages and error rate every 15 minutes and messages the
+  owner when something is wrong (`/api/monitor/status`, `/api/jobs/watchdog?key=...`).
+- **File storage**: prescription scans are written to `~/yashclinic-data/files` (encrypted) instead of
+  the database; `/api/admin/storage/migrate` moves the old blobs out.
+- **2FA + sessions**: TOTP for the owner (`/api/security/2fa/*`) with six recovery codes, login devices
+  listed, and "log out all devices" via a per-user token version.

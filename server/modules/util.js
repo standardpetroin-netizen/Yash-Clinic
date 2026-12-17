@@ -62,4 +62,12 @@ function rupeesInWords(num) {
 
 const money = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-module.exports = { J, parse, nowIso, today, audit, ensureColumn, ensureTable, phoneDigits, csv, csvCell, rupeesInWords, money };
+
+// Money and download helpers shared by every printable document.
+const inr = (n) => 'Rs ' + money(n);
+function pdfHeaders(res, filename) {
+  res.setHeader('content-type', 'application/pdf');
+  res.setHeader('content-disposition', `inline; filename="${filename}"`);
+  res.setHeader('cache-control', 'private, max-age=60');
+}
+module.exports = { J, parse, nowIso, today, audit, ensureColumn, ensureTable, phoneDigits, csv, csvCell, rupeesInWords, money, inr, pdfHeaders };

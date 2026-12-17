@@ -22,6 +22,7 @@ function out(r) { return { ...r, history: parse(r.notes, null) || r.notes || nul
 
 function mount(app, ctx) {
   const { auth } = ctx;
+  init();
 
   app.get('/api/claims', auth(['admin', 'reception']), (req, res) => {
     const d = db();
@@ -88,4 +89,4 @@ function mount(app, ctx) {
   });
 }
 
-module.exports = { mount, STATUSES };
+module.exports = { mount, init, STATUSES };

@@ -59,6 +59,24 @@ class PDF {
     this.size = name;
   }
 
+  get width() { return this.W; }
+  get height() { return this.H; }
+
+  // Horizontal rule at y.
+  hr(x1, y, x2, o = {}) { return this.line(x1, y, x2, y, o); }
+
+  // Wrapped paragraph. Advances this.y and returns the new y so callers can
+  // simply stack paragraphs without measuring text themselves.
+  paragraph(str, x, y, o = {}) {
+    const size = o.size || 9.5;
+    const lh = o.lineHeight || size * 1.35;
+    const width = o.width || this.W - x * 2;
+    const lines = this.wrap(String(str || ''), width, size, !!o.bold);
+    lines.forEach((line, i) => this.text(line, x, y + i * lh, { size, bold: o.bold, color: o.color }));
+    this.y = y + lines.length * lh;
+    return this;
+  }
+
   newPage() {
     this.ops = [];
     this.pages.push(this.ops);

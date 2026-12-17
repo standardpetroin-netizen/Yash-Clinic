@@ -7,9 +7,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core.dart';
 import '../design.dart';
 import '../i18n.dart';
+import 'ops2.dart';
 
 /// A printable document or CSV, opened with the session token in the query so the
 /// phone's browser or downloader can fetch it without extra headers.
+Future<void> openDocUrl(BuildContext c, String path) => openDoc(c, path);
+
 String docUrl(String path) {
   final t = Api.token ?? '';
   final sep = path.contains('?') ? '&' : '?';
@@ -34,7 +37,7 @@ class OpsCenter extends StatefulWidget {
 
 class _OpsCenterState extends State<OpsCenter> {
   late int tab = widget.initial;
-  static const tabs = ['Overview', 'Messages', 'Money', 'Pharmacy', 'Follow-ups', 'Claims', 'Equipment', 'Backups', 'Exports', 'Security'];
+  static const tabs = ['Overview', 'Messages', 'Money', 'Pharmacy', 'Follow-ups', 'Claims', 'Equipment', 'Backups', 'Exports', 'Security', 'Compliance', 'Quality', 'Accounts', 'Growth', 'Reliability'];
 
   @override
   Widget build(BuildContext context) => PageScroll(children: [
@@ -56,7 +59,12 @@ class _OpsCenterState extends State<OpsCenter> {
           6 => const _Equipment(),
           7 => const _Backups(),
           8 => const _Exports(),
-          _ => const _Security(),
+          9 => const _Security(),
+          10 => const ComplianceTab(),
+          11 => const QualityTab(),
+          12 => const MoneyTruthTab(),
+          13 => const GrowthTab(),
+          _ => const ReliabilityTab(),
         },
       ]);
 }

@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../i18n.dart';
 import '../core.dart';
 import 'common.dart';
 import '../design.dart';
+import 'clinical_cards.dart';
 import 'ops.dart';
 import 'rx.dart';
 import 'live.dart';
@@ -503,6 +505,121 @@ class _ConsultScreenState extends State<ConsultScreen> {
     return 'WHO reference: at ${age}y the expected weight is about ${exp.toStringAsFixed(1)} kg. ${w != null ? 'Recorded: ${w['weight']} kg.' : ''} Check the UIP schedule for due vaccines (BCG, OPV, Penta, MR, DPT booster).';
   }
 
+  // ---- speed tools: dictation, repeat prescription, templates --------------
+  bool _listening = false;
+  final _speech = stt.SpeechToText();
+
+  Future<void> _dictate() async {
+    if (_listening) {
+      await _speech.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+    final ok = await _speech.initialize(onStatus: (st) {
+      if (st == 'done' || st == 'notListening') { if (mounted) setState(() => _listening = false); }
+    });
+    if (!ok) {
+      if (mounted) toast(context, I18n.t('Microphone not available on this device'), error: true);
+      return;
+    }
+    setState(() => _listening = true);
+    await _speech.listen(
+      listenOptions: stt.SpeechListenOptions(localeId: 'hi_IN'),
+      onResult: (r) {
+        final text = r.recognizedWords;
+        final base = advice.text.trim();
+        advice.text = base.isEmpty ? text : '$base $text';
+        advice.selection = TextSelection.fromPosition(TextPosition(offset: advice.text.length));
+        if (mounted) setState(() {});
+      },
+    );
+  }
+
+  Future<void> _repeatLast() async {
+    try {
+      final last = await Api.get('/api/rx/last', {'patient_id': '${widget.appt['patient_id']}'});
+      if (last == null) { if (mounted) toast(context, I18n.t('No previous prescription for this patient')); return; }
+      final items = List.from((last as Map)['items'] ?? []);
+      if (items.isEmpty) return;
+      setState(() {
+        rx.clear();
+        for (final i in items) {
+          rx.add({'drug_id': i['drug_id'], 'name': i['name'], 'generic': i['generic'], 'strength': i['strength'], 'dosage': i['dosage'] ?? '1-0-1', 'days': i['days'] ?? 5, 'timing': i['timing'] ?? 'after food'});
+        }
+        if ((last['advice'] ?? '').toString().isNotEmpty && advice.text.isEmpty) advice.text = last['advice'];
+        if ((last['diagnosis'] ?? '').toString().isNotEmpty && dx.text.isEmpty) dx.text = last['diagnosis'];
+      });
+      _checkCdss();
+      if (mounted) toast(context, '${items.length} ${I18n.t('medicines copied from')} ${last['visit_date']}');
+    } catch (e) {
+      if (mounted) toast(context, '$e', error: true);
+    }
+  }
+
+  Future<void> _templates() async {
+    try {
+      final list = List.from(await Api.get('/api/rx/templates'));
+      if (!mounted) return;
+      final picked = await showModalBottomSheet<Map>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        builder: (c) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SheetHead(title: I18n.t('My templates'), sub: I18n.t('One tap fills the whole prescription')),
+            const SizedBox(height: 8),
+            if (list.isEmpty)
+              Blank(title: I18n.t('No templates yet'), body: I18n.t('Build a prescription once and save it as a template.'), icon: Icons.bookmark_border_rounded)
+            else
+              for (final t in list)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${t['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+                  subtitle: Text('${List.from(t['items'] ?? []).length} ${I18n.t('medicines')} • ${t['diagnosis'] ?? ''}', style: Tx.tiny),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    onPressed: () async { await Api.delete('/api/rx/templates/${t['id']}'); Navigator.pop(c); _templates(); },
+                  ),
+                  onTap: () => Navigator.pop(c, Map.from(t)),
+                ),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              onPressed: () async {
+                if (rx.isEmpty) { if (c.mounted) toast(c, I18n.t('Add at least one medicine first'), error: true); return; }
+                final name = TextEditingController(text: dx.text.isEmpty ? 'Template' : dx.text);
+                final ok = await showDialog<bool>(context: c, builder: (x) => AlertDialog(
+                  title: Text(I18n.t('Save as template')),
+                  content: TextField(controller: name, decoration: InputDecoration(labelText: I18n.t('Template name'))),
+                  actions: [TextButton(onPressed: () => Navigator.pop(x, false), child: Text(I18n.t('Cancel'))), FilledButton(onPressed: () => Navigator.pop(x, true), child: Text(I18n.t('Save')))],
+                ));
+                if (ok == true) {
+                  await Api.post('/api/rx/templates', {'name': name.text, 'diagnosis': dx.text, 'advice': advice.text, 'items': rx});
+                  if (c.mounted) { Navigator.pop(c); toast(c, I18n.t('Template saved')); }
+                }
+              },
+              icon: const Icon(Icons.add_rounded, size: 16),
+              label: Text(I18n.t('Save current as template')),
+            ),
+          ]),
+        ),
+      );
+      if (picked == null) return;
+      setState(() {
+        rx.clear();
+        for (final i in List.from(picked['items'] ?? [])) {
+          rx.add({'drug_id': i['drug_id'], 'name': i['name'], 'generic': i['generic'], 'strength': i['strength'], 'dosage': i['dosage'] ?? '1-0-1', 'days': i['days'] ?? 5, 'timing': i['timing'] ?? 'after food'});
+        }
+        if ((picked['advice'] ?? '').toString().isNotEmpty) advice.text = picked['advice'];
+        if ((picked['diagnosis'] ?? '').toString().isNotEmpty) dx.text = picked['diagnosis'];
+      });
+      _checkCdss();
+    } catch (e) {
+      if (mounted) toast(context, '$e', error: true);
+    }
+  }
+
   // ---- Rx builder ----
   Widget _rxTab() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (alerts.isNotEmpty) ...[
@@ -520,17 +637,34 @@ class _ConsultScreenState extends State<ConsultScreen> {
         Surface(
           title: I18n.t('Prescription'),
           sub: '${rx.length} ${I18n.t('medicines')} • ${I18n.t('interaction check runs on every add')}',
-          action: FilledButton.icon(
-            onPressed: () async {
-              final d = await sheet<Map>(context, (c) => const DrugPicker(), full: true);
-              if (d != null) {
-                setState(() => rx.add({'drug_id': d['id'], 'name': d['name'], 'generic': d['generic'], 'strength': d['strength'], 'dosage': '1-0-1', 'days': 5, 'timing': 'after food'}));
-                _checkCdss();
-              }
-            },
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: Text(I18n.t('Add medicine')),
-          ),
+          action: Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton.icon(
+              onPressed: () async {
+                final d = await sheet<Map>(context, (c) => const DrugPicker(), full: true);
+                if (d != null) {
+                  setState(() => rx.add({'drug_id': d['id'], 'name': d['name'], 'generic': d['generic'], 'strength': d['strength'], 'dosage': '1-0-1', 'days': 5, 'timing': 'after food'}));
+                  _checkCdss();
+                }
+              },
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(I18n.t('Add medicine')),
+            ),
+            OutlinedButton.icon(
+              onPressed: _repeatLast,
+              icon: const Icon(Icons.replay_rounded, size: 16),
+              label: Text(I18n.t('Repeat last')),
+            ),
+            OutlinedButton.icon(
+              onPressed: _templates,
+              icon: const Icon(Icons.bookmark_border_rounded, size: 16),
+              label: Text(I18n.t('Templates')),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => showDoseCalculator(context, weight: (timeline?['vitals'] as List?)?.isNotEmpty == true ? null : null),
+              icon: const Icon(Icons.calculate_outlined, size: 16),
+              label: Text(I18n.t('Dose')),
+            ),
+          ]),
           child: rx.isEmpty
               ? Blank(title: I18n.t('No medicines yet'), body: I18n.t('Search by brand or generic name.'), icon: Icons.medication_outlined)
               : Column(children: [
@@ -620,7 +754,20 @@ class _ConsultScreenState extends State<ConsultScreen> {
               label: Text(icd == null ? I18n.t('Search ICD-10 code') : 'ICD-10: $icd'),
             ),
             const SizedBox(height: 12),
-            TextField(controller: advice, maxLines: 3, decoration: InputDecoration(labelText: I18n.t('Advice, diet and precautions'), alignLabelWithHint: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(T.rSm)))),
+            TextField(
+              controller: advice,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: I18n.t('Advice, diet and precautions'),
+                alignLabelWithHint: true,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(T.rSm)),
+                suffixIcon: IconButton(
+                  tooltip: I18n.t('Speak in Hindi'),
+                  onPressed: _dictate,
+                  icon: Icon(_listening ? Icons.mic_rounded : Icons.mic_none_rounded, color: _listening ? T.heart : T.muted),
+                ),
+              ),
+            ),
             const SizedBox(height: 12),
             InkWell(
               onTap: () async {

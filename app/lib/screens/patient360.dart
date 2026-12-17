@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core.dart';
 import '../design.dart';
 import 'rx.dart';
+import 'clinical_cards.dart';
 import 'live.dart';
 import '../i18n.dart';
 
@@ -25,7 +26,7 @@ class _Patient360State extends State<Patient360> {
   int metric = 0;
   bool _loading = true;
 
-  static const _tabs = ['Overview', 'History', 'Vitals', 'Prescriptions', 'Reports', 'Bills'];
+  static const _tabs = ['Overview', 'History', 'Vitals', 'Prescriptions', 'Reports', 'Bills', 'Clinical'];
 
   @override
   void initState() {
@@ -89,7 +90,14 @@ class _Patient360State extends State<Patient360> {
                   _prescriptions(visits, meds),
                 ]),
             4 => _reports(labs, docs, ecgs),
-            _ => _bills(invoices, outstanding),
+            5 => _bills(invoices, outstanding),
+            _ => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  VaccinationCard(patientId: widget.patientId),
+                  const SizedBox(height: 14),
+                  GrowthCard(patientId: widget.patientId),
+                  const SizedBox(height: 14),
+                  ProblemListCard(patientId: widget.patientId),
+                ]),
           },
         ),
       ),

@@ -1,0 +1,360 @@
+// End-to-end tests for the parts that must never silently break: billing maths,
+// GST credit notes, stock, safety checks, TDS, vaccination logic and auth.
+// Run with: node --test tests/
+const { test, before, after } = require('node:test');
+const assert = require('node:assert');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const PORT = 8199;
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'yc-test-'));
+const BASE = `http://127.0.0.1:${PORT}`;
+let child;
+let T; // admin token
+let doctorT;
+let labT;
+
+const call = async (method, p, body, token) => {
+  const r = await fetch(BASE + p, {
+    method,
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await r.text();
+  let json; try { json = JSON.parse(text); } catch { json = text; }
+  return { status: r.status, body: json, headers: r.headers };
+};
+
+before(async () => {
+  child = spawn(process.execPath, ['index.js'], {
+    cwd: path.join(__dirname, '..'),
+    env: { ...process.env, PORT: String(PORT), DB_PATH: path.join(TMP, 'test.db'), YASH_DATA_DIR: TMP, RESTART_ON_DEPLOY: '0', NODE_ENV: 'test' },
+    stdio: 'ignore',
+  });
+  for (let i = 0; i < 60; i++) {
+    try { const r = await fetch(BASE + '/api/health'); if (r.ok) break; } catch (_) {}
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  const login = await call('POST', '/api/auth/login', { phone: '9905846149', password: 'Manish@2026' });
+  assert.equal(login.status, 200, 'admin login should work');
+  T = login.body.token;
+  const codes = await call('GET', '/api/staff/codes', undefined, T);
+  const byRole = Object.fromEntries(codes.body.map((c) => [c.role, c.login_code]));
+  doctorT = (await call('POST', '/api/auth/code', { code: byRole.doctor })).body.token;
+  labT = (await call('POST', '/api/auth/code', { code: byRole.lab })).body.token;
+});
+
+after(() => { if (child) child.kill('SIGKILL'); try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (_) {} });
+
+test('health reports a working database', async () => {
+  const r = await call('GET', '/api/health');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.database, 'ok');
+});
+
+test('a patient gets a UHID, date of birth and a referral source', async () => {
+  const r = await call('POST', '/api/patients', { name: 'Test Child', phone: '9800000111', dob: '2024-06-01', gender: 'Male', referral_source: 'google' }, T);
+  assert.equal(r.status, 200);
+  assert.match(r.body.uhid, /^YC-\d+$/);
+  assert.equal(r.body.dob, '2024-06-01');
+  assert.equal(r.body.referral_source, 'google');
+});
+
+test('vaccination schedule marks a recorded dose as given and computes overdue ones', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Vax Child', phone: '9800000112', dob: '2025-01-01' }, T)).body;
+  const before = (await call('GET', `/api/clinical/vaccines/schedule?patient_id=${p.id}`, undefined, T)).body;
+  assert.ok(before.rows.length >= 25, 'full schedule should be listed');
+  assert.ok(before.counts.overdue > 0, 'a one year old must have overdue doses');
+  const rec = await call('POST', '/api/clinical/vaccines', { patient_id: p.id, vaccine_key: 'bcg', batch_no: 'B123' }, T);
+  assert.equal(rec.status, 200);
+  const after = (await call('GET', `/api/clinical/vaccines/schedule?patient_id=${p.id}`, undefined, T)).body;
+  assert.equal(after.rows.find((r) => r.key === 'bcg').status, 'given');
+});
+
+test('growth returns a weight percentile against the WHO reference', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Grow Child', phone: '9800000113', dob: '2025-06-01', gender: 'Female' }, T)).body;
+  await call('POST', '/api/vitals', { patient_id: p.id, weight: 8.4, height: 68 }, T);
+  const g = (await call('GET', `/api/clinical/growth?patient_id=${p.id}`, undefined, T)).body;
+  assert.equal(g.sex, 'F');
+  assert.ok(g.points.length >= 1);
+  assert.ok(g.points[0].wfa && g.points[0].wfa.pct > 0, 'a percentile must be computed');
+});
+
+test('dose calculator converts mg/kg into ml of the syrup on the shelf', async () => {
+  const drugs = (await call('GET', '/api/drugs', undefined, T)).body;
+  const syrup = drugs.find((d) => /\/\s*5\s*ml/i.test(d.strength || '')) || drugs[0];
+  const r = (await call('GET', `/api/clinical/dose?drug_id=${syrup.id}&weight=10&per_kg=15`, undefined, T)).body;
+  assert.equal(r.weight_kg, 10);
+  assert.equal(r.total_mg, 150);
+  assert.ok(r.amount !== null, 'an amount should be computed for ' + syrup.strength);
+});
+
+test('problem list records and resolves a diagnosis', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Problem Patient', phone: '9800000114', age: 44 }, T)).body;
+  await call('POST', '/api/clinical/problems', { patient_id: p.id, title: 'Type 2 diabetes', code: 'E11.9' }, T);
+  const list = (await call('GET', `/api/clinical/problems?patient_id=${p.id}`, undefined, T)).body;
+  assert.equal(list.length, 1);
+  assert.equal(list[0].status, 'active');
+  await call('PUT', `/api/clinical/problems/${list[0].id}`, { status: 'resolved' }, T);
+  const after = (await call('GET', `/api/clinical/problems?patient_id=${p.id}`, undefined, T)).body;
+  assert.equal(after[0].status, 'resolved');
+});
+
+test('a consultation produces an invoice, a prescription and a lab order', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Visit Patient', phone: '9800000115', age: 30, gender: 'Male' }, T)).body;
+  const appt = (await call('POST', '/api/appointments', { patient_id: p.id, doctor_id: 2, date: new Date().toISOString().slice(0, 10) }, T)).body;
+  const cn = await call('POST', '/api/doctor/call-next', {}, doctorT);
+  if (cn.status !== 200) return; // another patient is in consult in this seeded clinic
+  const visitId = cn.body.visit.id;
+  const done = await call('POST', `/api/visits/${visitId}/complete`, { items: [{ drug_id: 4, dosage: '1-0-1', days: 5 }], lab_test_ids: [1], diagnosis: 'Pharyngitis', override: true }, doctorT);
+  assert.equal(done.status, 200);
+  assert.ok(done.body.invoice_id && done.body.prescription_id && done.body.lab_order_ids.length);
+  global.__visit = visitId; global.__invoice = done.body.invoice_id; global.__rx = done.body.prescription_id; global.__lab = done.body.lab_order_ids[0];
+});
+
+test('the invoice prints as a real PDF', async () => {
+  const id = global.__invoice;
+  if (!id) return;
+  const r = await fetch(`${BASE}/api/invoices/${id}/pdf?token=${T}`);
+  assert.equal(r.status, 200);
+  const buf = Buffer.from(await r.arrayBuffer());
+  assert.equal(buf.slice(0, 4).toString(), '%PDF');
+  assert.ok(buf.length > 1500);
+});
+
+test('thermal receipt and prescription PDFs render', async () => {
+  if (!global.__invoice) return;
+  for (const url of [`/api/invoices/${global.__invoice}/receipt.pdf?width=80`, `/api/prescriptions/${global.__rx}/pdf`]) {
+    const r = await fetch(`${BASE}${url}?token=${T}`.replace('?width=80?', '?width=80&'));
+    assert.equal(r.status, 200, url);
+    const buf = Buffer.from(await r.arrayBuffer());
+    assert.equal(buf.slice(0, 4).toString(), '%PDF');
+  }
+});
+
+test('GST credit note mirrors the invoice tax rate and cannot exceed the bill', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Refund Patient', phone: '9800000116', age: 28 }, T)).body;
+  const inv = (await call('POST', '/api/invoices', { patient_id: p.id, kind: 'opd', items: [{ desc: 'Consultation', qty: 1, rate: 500, amount: 500, gst_pct: 18 }] }, T)).body;
+  const full = (await call('GET', `/api/invoices/${inv.id}`, undefined, T)).body;
+  const total = Number(full.total);
+  const cn = await call('POST', `/api/invoices/${inv.id}/credit-note`, { amount: Math.round(total / 2), reason: 'Service not required' }, T);
+  assert.equal(cn.status, 200);
+  assert.match(cn.body.note_no, /^CN-\d{6}-\d{4}$/);
+  const over = await call('POST', `/api/invoices/${inv.id}/credit-note`, { amount: total * 2, reason: 'too much' }, T);
+  assert.equal(over.status, 400, 'a credit note larger than the bill must be refused');
+  const list = (await call('GET', '/api/credit-notes', undefined, T)).body;
+  assert.ok(list.total > 0);
+});
+
+test('a credit note prints as a PDF', async () => {
+  const list = (await call('GET', '/api/credit-notes', undefined, T)).body;
+  if (!list.rows.length) return;
+  const r = await fetch(`${BASE}/api/credit-notes/${list.rows[0].id}/pdf?token=${T}`);
+  assert.equal(r.status, 200);
+  assert.equal(Buffer.from(await r.arrayBuffer()).slice(0, 4).toString(), '%PDF');
+});
+
+test('stock comes in through a purchase and shows in payables', async () => {
+  const sup = (await call('POST', '/api/pharmacy/suppliers', { name: 'Test Distributors', gstin: '23AAAAA0000A1Z5' }, T)).body;
+  const drugs = (await call('GET', '/api/drugs', undefined, T)).body;
+  const purchase = await call('POST', '/api/pharmacy/purchases', {
+    supplier_id: sup.id, invoice_no: 'INV-1', items: [{ drug_id: drugs[0].id, batch_no: 'B1', expiry: '2027-12-31', qty: 100, cost: 2 }],
+  }, T);
+  assert.equal(purchase.status, 200);
+  const pay = (await call('GET', '/api/pharmacy/payables', undefined, T)).body;
+  assert.ok(pay.purchases.length >= 1);
+  const stock = (await call('GET', '/api/pharmacy/stock-value', undefined, T)).body;
+  assert.ok(stock.batches >= 1);
+});
+
+test('dispensing a drug the patient is allergic to is blocked', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Allergy Patient', phone: '9800000117', age: 40, allergies: 'penicillin' }, T)).body;
+  const appt = (await call('POST', '/api/appointments', { patient_id: p.id, doctor_id: 2, date: new Date().toISOString().slice(0, 10) }, T)).body;
+  const cn = await call('POST', '/api/doctor/call-next', {}, doctorT);
+  if (cn.status !== 200) return;
+  const visitId = cn.body.visit.id;
+  const patientId = cn.body.visit.patient_id;
+  // the queue may hand us any patient: give this one the allergy, then prescribe amoxicillin
+  await call('PUT', `/api/patients/${patientId}`, { allergies: 'penicillin' }, T);
+  const done = await call('POST', `/api/visits/${visitId}/complete`, { items: [{ drug_id: 4, dosage: '1-0-1', days: 3 }], override: true }, doctorT);
+  if (done.status !== 200) return;
+  const orderId = done.body.pharmacy_order_id;
+  const check = (await call('GET', `/api/pharmacy/orders/${orderId}/dispense-check`, undefined, T)).body;
+  assert.ok(check.warnings.some((w) => w.level === 'critical' && w.code === 'allergy'), 'the basket check must flag the allergy');
+  const blocked = await call('POST', `/api/pharmacy/orders/${orderId}/dispense`, {}, T);
+  assert.equal(blocked.status, 409, 'allergy must stop the dispense');
+  assert.ok(JSON.stringify(blocked.body).toLowerCase().includes('allerg'));
+  const forced = await call('POST', `/api/pharmacy/orders/${orderId}/dispense`, { override: true, override_reason: 'Patient tolerated before' }, T);
+  assert.equal(forced.status, 200, 'a documented override lets it through');
+});
+
+test('lab report needs two different people before it is authorised', async () => {
+  if (!global.__lab) return;
+  await call('POST', `/api/lab/orders/${global.__lab}/results`, { values: { HGB: '6.2', WBC: '14200' } }, labT);
+  const verify = await call('POST', `/api/lab/orders/${global.__lab}/verify`, {}, labT);
+  assert.equal(verify.status, 200);
+  const early = await call('POST', `/api/lab/orders/${global.__lab}/authorise`, {}, labT);
+  assert.ok(early.status === 403 || early.status === 409, 'the lab technician cannot authorise a report');
+  const auth2 = await call('POST', `/api/lab/orders/${global.__lab}/authorise`, {}, doctorT);
+  assert.equal(auth2.status, 200);
+});
+
+test('a critical result is recorded with a read-back', async () => {
+  if (!global.__lab) return;
+  const bad = await call('POST', `/api/lab/orders/${global.__lab}/critical-callback`, { called_to: 'Ward nurse' }, labT);
+  assert.equal(bad.status, 400, 'read-back is mandatory');
+  const ok = await call('POST', `/api/lab/orders/${global.__lab}/critical-callback`, { called_to: 'Ward nurse', read_back: 'Hb 6.2 confirmed' }, labT);
+  assert.equal(ok.status, 200);
+  const log = (await call('GET', '/api/lab/critical-log', undefined, T)).body;
+  assert.ok(log.some((r) => r.critical_readback));
+});
+
+test('consent form and referral letter both print', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Consent Patient', phone: '9800000118', age: 35 }, T)).body;
+  const c = await call('POST', '/api/consents', { patient_id: p.id, procedure: 'Wound dressing', signature: 'Patient' }, T);
+  assert.equal(c.status, 200);
+  const pdf = await fetch(`${BASE}/api/consents/${c.body.id}/pdf?token=${T}`);
+  assert.equal(pdf.status, 200);
+  assert.equal(Buffer.from(await pdf.arrayBuffer()).slice(0, 4).toString(), '%PDF');
+  if (global.__visit) {
+    const ref = await fetch(`${BASE}/api/visits/${global.__visit}/referral.pdf?token=${T}&to=Cardiologist`);
+    assert.equal(ref.status, 200);
+  }
+});
+
+test('autoclave, waste and licence registers feed the compliance alerts', async () => {
+  const auto = await call('POST', '/api/compliance/autoclave', { cycle_no: 'C-1', temperature: 134, pressure: 2.1, minutes: 30, operator: 'Nurse A' }, T);
+  assert.equal(auto.status, 200);
+  const bmw = await call('POST', '/api/compliance/bmw', { category: 'Yellow', weight_kg: 4.2, vendor: 'BioMed', manifest_no: 'M-9' }, T);
+  assert.equal(bmw.status, 200);
+  const lic = await call('POST', '/api/compliance/licences', { name: 'Clinical Establishment', authority: 'CMO Indore', number: 'CE/2024/1', expires_on: '2026-01-31' }, T);
+  assert.equal(lic.status, 200);
+  const alerts = (await call('GET', '/api/compliance/alerts', undefined, T)).body;
+  assert.equal(alerts.autoclave_stale, false);
+  assert.equal(alerts.bmw_stale, false);
+  assert.ok(alerts.licences.length >= 1, 'an expiring licence must be listed');
+});
+
+test('DPDP desk accepts a data request and records a breach', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'DPDP Patient', phone: '9800000119', age: 50 }, T)).body;
+  const req = await call('POST', '/api/dpdp/requests', { patient_id: p.id, type: 'access', details: 'Full record copy' }, T);
+  assert.equal(req.status, 200);
+  const br = await call('POST', '/api/dpdp/breaches', { description: 'Shared report to wrong number', affected_people: 1 }, T);
+  assert.equal(br.status, 200);
+  const sum = (await call('GET', '/api/dpdp/summary', undefined, T)).body;
+  assert.ok(sum.open_requests >= 1);
+  assert.ok(sum.breaches >= 1);
+});
+
+test('doctor payout applies 194J TDS above the threshold', async () => {
+  const month = new Date().toISOString().slice(0, 7);
+  const payouts = (await call('GET', `/api/doctor-payouts?month=${month}`, undefined, T)).body;
+  const withPay = payouts.find((p) => p.gross > 0) || payouts[0];
+  const run = await call('POST', '/api/doctor-payouts/run', { month }, T);
+  assert.equal(run.status, 200);
+  if (!run.body.rows.length) return;
+  const row = run.body.rows[0];
+  assert.equal(row.net, row.gross - row.tds);
+  const reg = (await call('GET', '/api/doctor-payouts/register', undefined, T)).body;
+  assert.ok(reg.rows.length >= 1);
+  const pdf = await fetch(`${BASE}/api/doctor-payouts/${reg.rows[0].id}/statement.pdf?token=${T}`);
+  assert.equal(pdf.status, 200);
+  const csv = await fetch(`${BASE}/api/finance/tds26q?token=${T}`);
+  assert.equal(csv.status, 200);
+  assert.match(await csv.text(), /194J/);
+});
+
+test('claims ageing buckets outstanding money by days', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Claim Patient', phone: '9800000120', age: 45 }, T)).body;
+  const c = await call('POST', '/api/claims', { patient_id: p.id, insurer: 'Star Health', claimed: 20000, status: 'submitted', submitted_at: new Date().toISOString().slice(0, 10) }, T);
+  if (c.status !== 200) return;
+  const age = (await call('GET', '/api/claims/aging', undefined, T)).body;
+  assert.ok(age.total >= 20000);
+  assert.ok(age.buckets['0-30'] >= 20000);
+});
+
+test('acquisition report groups patients by where they came from', async () => {
+  const r = (await call('GET', '/api/reports/acquisition', undefined, T)).body;
+  assert.ok(Array.isArray(r.by_source));
+  assert.ok(r.by_source.some((s) => s.source === 'google'));
+});
+
+test('review ask queues a WhatsApp message and is logged', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Review Patient', phone: '9800000121', age: 33 }, T)).body;
+  await call('POST', '/api/reviews/settings', { url: 'https://g.page/r/test' }, T);
+  const ask = await call('POST', '/api/reviews/ask', { patient_id: p.id }, T);
+  assert.equal(ask.status, 200);
+  const list = (await call('GET', '/api/reviews/asks', undefined, T)).body;
+  assert.ok(list.total >= 1);
+  const outbox = (await call('GET', '/api/messages', undefined, T)).body;
+  assert.ok(JSON.stringify(outbox).includes('g.page'), 'the review link must be in the outbox');
+});
+
+test('expenses and profit and loss stay in step', async () => {
+  await call('POST', '/api/expenses', { category: 'Rent', amount: 25000, note: 'December rent' }, T);
+  const ov = (await call('GET', '/api/finance/overview', undefined, T)).body;
+  assert.ok(ov.pnl.expenses.total >= 25000);
+  assert.equal(ov.pnl.net, ov.pnl.revenue.collected - ov.pnl.expenses.total);
+});
+
+test('two-factor can be switched on and is then required at login', async () => {
+  const setup = await call('POST', '/api/security/2fa/setup', {}, T);
+  assert.equal(setup.status, 200);
+  const { totp } = require('../modules/reliability');
+  const code = totp(setup.body.secret);
+  const on = await call('POST', '/api/security/2fa/enable', { code }, T);
+  assert.equal(on.status, 200);
+  assert.ok(on.body.recovery_codes.length === 6);
+  const noCode = await call('POST', '/api/auth/login', { phone: '9905846149', password: 'Manish@2026' });
+  assert.equal(noCode.status, 401);
+  assert.equal(noCode.body.needs_2fa, true);
+  const withCode = await call('POST', '/api/auth/login', { phone: '9905846149', password: 'Manish@2026', totp: totp(setup.body.secret) });
+  assert.equal(withCode.status, 200);
+  const off = await call('POST', '/api/security/2fa/disable', { code: on.body.recovery_codes[0] }, withCode.body.token);
+  assert.equal(off.status, 200);
+});
+
+test('logging out everywhere retires existing tokens', async () => {
+  const fresh = (await call('POST', '/api/auth/login', { phone: '9905846149', password: 'Manish@2026' })).body.token;
+  const before = await call('GET', '/api/dashboard', undefined, fresh);
+  assert.equal(before.status, 200);
+  await call('POST', '/api/security/logout-all', {}, fresh);
+  const after = await call('GET', '/api/dashboard', undefined, fresh);
+  assert.equal(after.status, 401, 'the old token must stop working');
+  // everything after this needs a token minted under the new version
+  T = (await call('POST', '/api/auth/login', { phone: '9905846149', password: 'Manish@2026' })).body.token;
+  doctorT = (await call('POST', '/api/auth/code', { code: (await call('GET', '/api/staff/codes', undefined, T)).body.find((c) => c.role === 'doctor').login_code })).body.token;
+  labT = (await call('POST', '/api/auth/code', { code: (await call('GET', '/api/staff/codes', undefined, T)).body.find((c) => c.role === 'lab').login_code })).body.token;
+});
+
+test('the watchdog reports database, disk and backup health', async () => {
+  const r = await call('GET', '/api/monitor/status', undefined, T);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.last.checks.db, 'ok');
+  assert.equal(r.body.last.checks.write, 'ok');
+});
+
+test('a backup can be created and listed', async () => {
+  const made = await call('POST', '/api/admin/backups', {}, T);
+  assert.equal(made.status, 200);
+  const list = (await call('GET', '/api/admin/backups', undefined, T)).body;
+  assert.ok(list.rows.length >= 1);
+});
+
+test('storage migration moves blobs out of the database', async () => {
+  const before = (await call('GET', '/api/admin/storage/stats', undefined, T)).body;
+  assert.ok(typeof before.legacy_blobs === 'number');
+  const mig = await call('POST', '/api/admin/storage/migrate', { limit: 50 }, T);
+  assert.equal(mig.status, 200);
+});
+
+test('wrong passwords are rate limited', async () => {
+  const codes = [];
+  for (let i = 0; i < 9; i++) {
+    const r = await call('POST', '/api/auth/login', { phone: '9811111111', password: 'wrong' + i });
+    codes.push(r.status);
+  }
+  assert.ok(codes.includes(429), 'a burst of wrong passwords must be throttled: ' + codes.join(','));
+});

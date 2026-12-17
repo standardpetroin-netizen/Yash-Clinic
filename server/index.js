@@ -80,6 +80,11 @@ function auth(roles) {
     const tok = h.startsWith('Bearer ') ? h.slice(7) : req.query.token;
     try {
       const u = jwt.verify(tok, SECRET);
+      // "log out everywhere" bumps the user's version, which retires old tokens
+      try {
+        const row = db.prepare('SELECT token_version FROM users WHERE id=?').get(u.id);
+        if (row && Number(row.token_version || 0) !== Number(u.tv || 0)) return res.status(401).json({ error: 'Session purani ho gayi, dobara login karein' });
+      } catch (_) {}
       if (roles && !roles.includes(u.role) && u.role !== 'admin') return res.status(403).json({ error: 'Is role ko ye access nahi hai' });
       req.user = u; next();
     } catch { res.status(401).json({ error: 'Login required' }); }
@@ -88,10 +93,32 @@ function auth(roles) {
 const publicUser = (u) => ({ id: u.id, name: u.name, phone: u.phone, role: u.role, specialty: u.specialty, fee: u.fee, reg_no: u.reg_no });
 
 app.post('/api/auth/login', (req, res) => {
-  const { phone, password } = req.body || {};
+  const { phone, password, totp, device_id, device_label } = req.body || {};
   const u = db.prepare('SELECT * FROM users WHERE phone=? AND active=1').get(String(phone || '').trim());
   if (!u || !bcrypt.compareSync(String(password || ''), u.password)) return res.status(401).json({ error: 'Phone ya password galat hai' });
-  const token = jwt.sign({ id: u.id, role: u.role, name: u.name }, SECRET, { expiresIn: '12h' });
+  // Two-factor, when the owner has switched it on.
+  if (u.totp_enabled) {
+    const REL2 = require('./modules/reliability');
+    const code = String(totp || '').replace(/\s/g, '');
+    if (!code) return res.status(401).json({ needs_2fa: true, error: 'Authenticator code daalein' });
+    const recovery = String(u.totp_recovery || '').split(',').filter(Boolean);
+    const ok = REL2.totpVerify(u.totp_secret, code) || recovery.includes(code);
+    if (!ok) { try { require('./modules/reliability').logError('2fa', 'wrong code', req); } catch (_) {} return res.status(401).json({ needs_2fa: true, error: 'Code galat hai' }); }
+    if (recovery.includes(code)) {
+      db.prepare('UPDATE users SET totp_recovery=? WHERE id=?').run(recovery.filter((c) => c !== code).join(','), u.id);
+    }
+  }
+  const token = jwt.sign({ id: u.id, role: u.role, name: u.name, tv: Number(u.token_version || 0) }, SECRET, { expiresIn: '12h' });
+  // Remember the device so a new one shows up in Security.
+  try {
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
+    const ua = String(req.headers['user-agent'] || '').slice(0, 200);
+    const did = String(device_id || '').slice(0, 80) || require('crypto').createHash('sha1').update(ip + ua).digest('hex').slice(0, 16);
+    const ex = db.prepare('SELECT id FROM login_devices WHERE user_id=? AND device_id=?').get(u.id, did);
+    if (ex) db.prepare("UPDATE login_devices SET last_seen=datetime('now'), logins=logins+1, ip=?, user_agent=? WHERE id=?").run(ip, ua, ex.id);
+    else db.prepare("INSERT INTO login_devices(user_id,device_id,label,ip,user_agent,first_seen,last_seen) VALUES(?,?,?,?,?,datetime('now'),datetime('now'))").run(u.id, did, device_label || ua.slice(0, 60), ip, ua);
+    db.prepare("UPDATE users SET last_login_at=datetime('now') WHERE id=?").run(u.id);
+  } catch (_) {}
   audit(u.id, 'login', 'user', u.id);
   res.json({ token, user: publicUser(u), clinic: db.prepare('SELECT * FROM clinics WHERE id=1').get() });
 });
@@ -122,8 +149,8 @@ function nextUhid() {
 }
 function createPatient(b) {
   const first = db.prepare('SELECT id FROM patients WHERE phone=? ORDER BY id LIMIT 1').get(b.phone);
-  const r = db.prepare(`INSERT INTO patients(uhid,name,age,gender,phone,address,blood_group,allergies,chronic,primary_phone_id) VALUES(?,?,?,?,?,?,?,?,?,?)`)
-    .run(nextUhid(), b.name, b.age || null, b.gender || null, b.phone, b.address || null, b.blood_group || null, b.allergies || '', b.chronic || '', first ? first.id : null);
+  const r = db.prepare(`INSERT INTO patients(uhid,name,age,gender,phone,address,blood_group,allergies,chronic,primary_phone_id,dob,referral_source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(nextUhid(), b.name, b.age || null, b.gender || null, b.phone, b.address || null, b.blood_group || null, b.allergies || '', b.chronic || '', first ? first.id : null, b.dob || null, b.referral_source || 'walk-in');
   if (!first) db.prepare('UPDATE patients SET primary_phone_id=id WHERE id=?').run(r.lastInsertRowid);
   // Aadhaar ke last 4 mile to reception ka 10-character login code turant ban jata hai
   if (b.aadhaar && global.__live) { try { global.__live.setCode(r.lastInsertRowid, b.aadhaar); } catch (_) {} }
@@ -1012,6 +1039,11 @@ global.__alarms = alarms;
 
 // live device fabric, patient capture into the case study, and code/ABHA sign-in
 const live = require('./live')({ app, db, auth, audit, notify, today, J, parse, bcrypt, jwt, SECRET, nowIso });
+const REL = require('./modules/reliability');
+const CLIN = require('./modules/clinical');
+const QUAL = require('./modules/quality');
+const MON2 = require('./modules/money2');
+[CLIN, QUAL, MON2, REL].forEach((m) => { try { m.mount(app, { auth, audit, notify, jwt, SECRET, db, today, J, parse }); } catch (e) { console.error('[module] mount failed:', e.message); } });
 global.__live = live;
 app.get('/api/tasks', auth(), (req, res) => { const all = ['admin', 'reception'].includes(req.user.role); res.json(db.prepare(`SELECT t.*, u.name assignee FROM tasks t LEFT JOIN users u ON u.id=t.assigned_to ${all ? '' : 'WHERE t.assigned_to=' + req.user.id} ORDER BY t.done, t.id DESC`).all()); });
 app.post('/api/tasks', auth(['admin']), (req, res) => { const b = req.body; const r = db.prepare('INSERT INTO tasks(title,category,assigned_to,due) VALUES(?,?,?,?)').run(b.title, b.category || 'general', b.assigned_to || null, b.due || today()); res.json({ id: r.lastInsertRowid }); });
@@ -1239,6 +1271,12 @@ const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST || '0.0.0.0';
 
 // Always listen: shared hosting panels (LiteSpeed/Passenger style) load the entry
+// Any unhandled error lands in error_log and the owner gets told once.
+app.use(require('./modules/reliability').errorHandler);
+process.on('uncaughtException', (e) => { try { require('./modules/reliability').logError('uncaught', e); } catch (_) {} console.error('[yash-clinic] uncaught:', e); });
+process.on('unhandledRejection', (e) => { try { require('./modules/reliability').logError('rejection', e); } catch (_) {} console.error('[yash-clinic] rejection:', e); });
+setInterval(() => { try { require('./modules/reliability').watchdog(); } catch (_) {} }, 15 * 60 * 1000);
+
 // file instead of running it as the main module, and then require.main !== module.
 const server = app.listen(PORT, HOST, () => {
   console.log(`[yash-clinic] listening on http://${HOST}:${PORT} (pid ${process.pid}, node ${process.version})`);
