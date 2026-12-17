@@ -1,0 +1,20 @@
+{
+  "name": "yash-clinic",
+  "version": "1.0.0",
+  "description": "Yash Clinic - OPD clinic software (server, Flutter app, site, docs)",
+  "private": true,
+  "scripts": {
+    "start": "node server/index.js",
+    "postinstall": "echo \"Yash Clinic: start with npm start\""
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.2.0",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3"
+  }
+}

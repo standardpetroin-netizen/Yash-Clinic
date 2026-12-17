@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,7 +15,8 @@ const kInk = Color(0xFF0B1B3A);
 const kMuted = Color(0xFF6B7A99);
 
 // Server URL: production default, overridable at build time or from the login screen.
-const String kDefaultServer = String.fromEnvironment('API_BASE', defaultValue: '');
+/// Clinic server baked into the build. Overridable at login / in settings.
+const String kDefaultServer = String.fromEnvironment('API_BASE', defaultValue: 'https://justdeal24x7.com');
 
 ThemeData buildTheme() {
   final scheme = ColorScheme.fromSeed(seedColor: kBrand, primary: kBrand, secondary: kAccent, surface: Colors.white);
@@ -68,9 +70,18 @@ class Api {
   static Map<String, dynamic>? user;
   static Map<String, dynamic>? clinic;
 
+  /// On the web portal the API is same-origin, so prefer the page origin
+  /// unless someone explicitly saved a different server.
+  static String get _sameOrigin {
+    if (!kIsWeb) return kDefaultServer;
+    final o = Uri.base.origin;
+    if (o.isEmpty || o.contains('localhost') || o.contains('127.0.0.1')) return kDefaultServer;
+    return o;
+  }
+
   static Future<void> load() async {
     final p = await SharedPreferences.getInstance();
-    base = p.getString('server') ?? kDefaultServer;
+    base = p.getString('server') ?? _sameOrigin;
     token = p.getString('token');
     final u = p.getString('user');
     if (u != null) user = jsonDecode(u);

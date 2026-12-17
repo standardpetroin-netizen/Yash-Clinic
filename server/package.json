@@ -1,10 +1,12 @@
 {
-  "name": "server",
+  "name": "yash-clinic-server",
   "version": "1.0.0",
-  "description": "",
+  "description": "Yash Clinic API, marketing site, web portal and TV board",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node index.js",
+    "dev": "node index.js",
+    "test": "node -e \"console.log('no tests')\""
   },
   "keywords": [],
   "author": "",
@@ -15,5 +17,8 @@
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

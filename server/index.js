@@ -801,6 +801,22 @@ app.use('/downloads', express.static(path.join(__dirname, 'public', 'downloads')
 app.use('/board', (req, res) => res.sendFile(path.join(__dirname, 'public', 'board.html')));
 app.use('/', express.static(path.join(__dirname, 'public', 'site')));
 
-const PORT = process.env.PORT || 8080;
-if (require.main === module) app.listen(PORT, () => console.log('Yash Clinic server on :' + PORT));
+const PORT = Number(process.env.PORT) || 8080;
+const HOST = process.env.HOST || '0.0.0.0';
+
+// Always listen: shared hosting panels (LiteSpeed/Passenger style) load the entry
+// file instead of running it as the main module, and then require.main !== module.
+const server = app.listen(PORT, HOST, () => {
+  console.log(`[yash-clinic] listening on http://${HOST}:${PORT} (pid ${process.pid}, node ${process.version})`);
+});
+server.on('error', (err) => {
+  console.error('[yash-clinic] failed to listen:', err && err.code, err && err.message);
+  process.exit(1);
+});
+
+process.on('uncaughtException', (e) => console.error('[yash-clinic] uncaughtException:', e && e.stack || e));
+process.on('unhandledRejection', (e) => console.error('[yash-clinic] unhandledRejection:', e && e.stack || e));
+process.on('SIGTERM', () => { console.log('[yash-clinic] SIGTERM, closing'); server.close(() => process.exit(0)); });
+
+module.exports = app;
 module.exports = app;
