@@ -204,8 +204,8 @@ body{overflow-x:clip}
 
 /* ---------- visit + book ---------- */
 .visit{background:var(--soft)}
-.visit-in{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
-.panel{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:30px;box-shadow:var(--shadow-sm)}
+.visit-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:30px;box-shadow:var(--shadow-sm);min-width:0}
 .panel h3{font-size:20px;font-weight:900;margin-bottom:16px}
 .kv{display:grid;gap:14px}
 .kv div{display:flex;gap:12px;font-size:14.5px}
@@ -278,7 +278,7 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   .nav .brand small{display:none}
 }
 @media (max-width:980px){
-  .hero-in,.visit-in{grid-template-columns:1fr}
+  .hero-in,.visit-in{grid-template-columns:minmax(0,1fr)}
   .nav-cta{order:2}
   .nav-links{order:3}
   .hero-in{max-width:760px;gap:26px}
@@ -581,6 +581,46 @@ footer.site .legal{display:flex;justify-content:space-between;gap:16px;flex-wrap
   .ecg-stats b{font-size:16px}
   .emerg-art{aspect-ratio:16/10;border-radius:20px}
   .art{border-radius:20px}
+}
+
+/* ---------- phones: real layout, no overflow, nothing under the sticky bar ---------- */
+@media (max-width:980px){
+  .wrap{padding:0 20px}
+  .visit-in{grid-template-columns:minmax(0,1fr)}
+  .panel{min-width:0}
+  table.hours{font-size:13.5px}
+  .sec{padding:56px 0}
+  .hero{padding:44px 0 48px}
+}
+@media (max-width:620px){
+  .wrap{padding:0 16px}
+  .panel{padding:20px;border-radius:18px}
+  table.hours{font-size:13px}
+  table.hours td{padding:8px 0}
+  table.hours td:last-child{text-align:right}
+  .kv div{gap:10px;font-size:13.5px}
+  .brand small{font-size:10.5px;letter-spacing:0}
+  .btn{padding:12px 18px;font-size:14px}
+  .hero-cta,.emerg-actions{width:100%}
+  .hero-cta .btn,.emerg-actions .btn{flex:1 1 100%;justify-content:center;text-align:center}
+  .art .art-chip{font-size:11.5px;padding:8px 12px;left:12px;bottom:12px;max-width:calc(100% - 24px)}
+  .art .art-top{left:12px;top:12px;font-size:10.5px;letter-spacing:.06em}
+  .ecg-stats{flex-wrap:wrap;gap:16px 22px}
+  .emerg-list li{font-size:14px}
+  .sec-head.split .art{aspect-ratio:4/3}
+  .cloud span{font-size:12.5px;padding:7px 11px}
+  footer.site{padding-bottom:96px}
+}
+@media (max-width:400px){
+  .wrap{padding:0 14px}
+  .panel{padding:16px}
+  .brand{font-size:16px}
+  .brand .mark{width:30px;height:30px;border-radius:9px}
+  .brand .mark svg{width:18px;height:18px}
+  .nav-cta .btn{padding:9px 12px;font-size:12.5px}
+  .sec-head.split .art{aspect-ratio:3/2}
+  .ecg-stats b{font-size:15px}
+  .ecg-stats small{font-size:10px}
 }
 </style>
 </head>
