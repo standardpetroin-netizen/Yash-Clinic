@@ -163,7 +163,18 @@ module.exports = ({ app, db, auth, audit, notify, J, parse, nowIso, jwt, SECRET 
     const rows = db.prepare(`SELECT a.id,a.kind,a.severity,a.title,a.body,a.sound,a.created_at,a.patient_id,a.device_id,a.user_id,
       p.name patient_name, d.name device_name FROM alerts a LEFT JOIN patients p ON p.id=a.patient_id
       LEFT JOIN devices d ON d.id=a.device_id WHERE a.ack_at IS NULL ORDER BY a.id DESC LIMIT 20`).all();
-    const mine = req.user.role === 'admin' || req.user.role === 'reception' ? rows : rows.filter((r) => r.kind !== 'attendance' || r.user_id === req.user.id);
+    // A patient only ever sees an alarm about their own reading: another patient's
+    // danger value is not theirs to read, and a punch is never their business.
+    let mine;
+    if (req.user.role === 'patient') {
+      const own = (req.user.patient_id && db.prepare('SELECT id FROM patients WHERE id=?').get(req.user.patient_id))
+        || db.prepare('SELECT id FROM patients WHERE user_id=? ORDER BY id LIMIT 1').get(req.user.id);
+      mine = own ? rows.filter((r) => r.kind === 'reading' && Number(r.patient_id) === Number(own.id)) : [];
+    } else if (req.user.role === 'admin' || req.user.role === 'reception') {
+      mine = rows;
+    } else {
+      mine = rows.filter((r) => r.kind !== 'attendance' || r.user_id === req.user.id);
+    }
     res.json({ count: mine.length, critical: mine.filter((r) => r.severity === 'critical').length, alerts: mine });
   });
 
