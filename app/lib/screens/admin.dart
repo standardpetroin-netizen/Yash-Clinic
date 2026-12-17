@@ -139,17 +139,20 @@ class DevicesScreen extends StatelessWidget {
         return ListView(padding: const EdgeInsets.all(14), children: [
           Row(children: [Expanded(child: StatCard('Online', '$on / ${l.length}', Icons.sensors, color: const Color(0xFF1E8E3E))), const SizedBox(width: 10), Expanded(child: StatCard('Offline', '${l.length - on}', Icons.sensors_off, color: const Color(0xFFB3261E)))]),
           const SizedBox(height: 10),
+          FilledButton.icon(onPressed: () => sheet(c, (x) => const AddHardwareSheet(), full: true).then((_) => reload()), icon: const Icon(Icons.add), label: Text(I18n.t('Add hardware'))),
+          const SizedBox(height: 8),
           Row(children: [
-            Expanded(child: FilledButton.icon(onPressed: () => sheet(c, (x) => const AddHardwareSheet(), full: true).then((_) => reload()), icon: const Icon(Icons.add), label: Text(I18n.t('Add hardware')))),
-            const SizedBox(width: 8),
-            OutlinedButton.icon(
-              onPressed: () async {
-                final u = Uri.parse('${Api.base}/downloads/Yash-Clinic-Hardware-Guide.pdf');
-                await launchUrl(u, mode: LaunchMode.externalApplication);
-              },
+            Expanded(child: OutlinedButton.icon(
+              onPressed: () async => launchUrl(Uri.parse('${Api.base}/downloads/Yash-Clinic-Hardware-Guide.pdf'), mode: LaunchMode.externalApplication),
               icon: const Icon(Icons.menu_book),
-              label: Text(I18n.t('Guide')),
-            ),
+              label: Text(I18n.t('Connection guide')),
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton.icon(
+              onPressed: () async => launchUrl(Uri.parse('${Api.base}/downloads/Yash-Clinic-Hardware-Prices.pdf'), mode: LaunchMode.externalApplication),
+              icon: const Icon(Icons.receipt_long),
+              label: Text(I18n.t('Price list')),
+            )),
           ]),
           const SizedBox(height: 4),
           Card(color: const Color(0xFFEAF2FF), child: const Padding(padding: EdgeInsets.all(12), child: Text('Ye sab devices clinic ke Edge Agent se jude hote hain (USB / BLE / HL7 / ASTM / DICOM / ADMS). Edge Agent sirf outbound HTTPS se cloud se baat karta hai: koi inbound port khulta nahi.', style: TextStyle(fontSize: 12.5, height: 1.4)))),
