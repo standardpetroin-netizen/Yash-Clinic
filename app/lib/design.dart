@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import '../core.dart';
+import 'i18n.dart';
 
 /// Yash Clinic design system.
 ///
@@ -855,14 +856,23 @@ class _SegTabsState extends State<SegTabs> {
           ),
         ),
         alignment: left ? Alignment.centerLeft : Alignment.centerRight,
-        child: GestureDetector(
-          onTap: () => _nudge(left ? -180 : 180),
-          behavior: HitTestBehavior.opaque,
-          child: Container(
-            width: 28, height: 28, margin: const EdgeInsets.symmetric(horizontal: 2),
-            decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: T.line), boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))]),
-            child: Icon(left ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, size: 18, color: T.brand),
+        // A real button, so a tap, a keyboard and a screen reader all work.
+        child: IconButton(
+          onPressed: () => _nudge(left ? -180 : 180),
+          iconSize: 18,
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+          tooltip: I18n.t(left ? 'Scroll sections left' : 'Scroll sections right'),
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.white,
+            side: BorderSide(color: T.line),
+            minimumSize: const Size(28, 28),
+            maximumSize: const Size(28, 28),
+            shape: const CircleBorder(),
+            shadowColor: const Color(0x22000000),
+            elevation: 1,
           ),
+          icon: Icon(left ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: T.brand),
         ),
       );
 }

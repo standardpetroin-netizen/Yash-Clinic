@@ -437,6 +437,8 @@ const Map<String, Map<String, String>> _dict = {
     'First time? The admin code is on /setup': 'Pehli baar? Admin code /setup par hai',
     'Copy login link': 'Login link copy karein',
     'Login link copied. Send it to them: it opens the app with their code filled in.': 'Login link copy ho gaya. Unhe bhejein: app khulega aur code pehle se bhara hoga.',
+    'Scroll sections left': 'Sections ko left scroll karein',
+    'Scroll sections right': 'Sections ko right scroll karein',
     // nav
     'Dashboard': 'Dashboard',
     'Live flow': 'Live flow',
