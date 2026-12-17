@@ -5,6 +5,7 @@ import '../core.dart';
 import '../design.dart';
 import '../i18n.dart';
 import 'ops.dart' show openDocUrl;
+import 'fixdesk.dart';
 
 Future<void> _open(BuildContext c, String path) async => openDocUrl(c, path);
 
@@ -183,6 +184,10 @@ class _QualityTabState extends State<QualityTab> {
         final p = Map.from(m['pending'] ?? {});
         final rows = List.from(p['rows'] ?? []);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const EarlyWarningCard(),
+          const SizedBox(height: 14),
+          const DuplicatePatientsCard(),
+          const SizedBox(height: 14),
           Surface(
             title: I18n.t('Reports awaiting sign-off'),
             sub: '${p['awaiting_verify'] ?? 0} ${I18n.t('to verify')} • ${p['awaiting_authorise'] ?? 0} ${I18n.t('to authorise')}',
@@ -244,6 +249,8 @@ class _MoneyTruthTabState extends State<MoneyTruthTab> {
         final panels = Map.from(m['panels'] ?? {});
         final reg = Map.from(m['reg'] ?? {});
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const CashShiftCard(),
+          const SizedBox(height: 14),
           Surface(
             title: I18n.t('Credit notes and refunds'),
             sub: '${cn['rows'] == null ? 0 : List.from(cn['rows']).length} ${I18n.t('notes')} • ${inr(cn['total'] ?? 0)}',
@@ -503,6 +510,8 @@ class _ReliabilityTabState extends State<ReliabilityTab> {
             ),
             child: _row(I18n.t('Cost'), I18n.t('Rs 0: TOTP is computed on the phone, nothing is sent')),
           ),
+          const SizedBox(height: 14),
+          const AuditDiffsCard(),
           const SizedBox(height: 14),
           Surface(
             title: I18n.t('Signed-in devices'),

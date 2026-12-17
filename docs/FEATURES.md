@@ -160,3 +160,19 @@ Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam, Punjabi and Odia.
 - Nightly database backups with rotation, download and one-click restore
 - Login rate limits and lockouts, patient record view audit, prescription files encrypted at rest
 - Firebase push plumbing for alarms when the app is closed (needs one service account key)
+
+## Wave three: the eleven gaps closed (v2.0.0)
+
+| Gap | What now exists |
+| --- | --- |
+| Interaction checking was only as good as a free-text column | `server/modules/rxrules.js`: a curated pair table (warfarin+aspirin, ACE+potassium, metformin+contrast, ceftriaxone+calcium, sildenafil+nitrate, clarithromycin+simvastatin and more), matched on brand, generic or class. Severity is critical / high / medium and every alert carries the advice, not just the name. |
+| No dose ceiling, kidney or pregnancy guard | Same engine: adult max per dose and per day, eGFR bands per drug, pregnancy category X/D, paediatric age limits. eGFR is computed with CKD-EPI 2021 from the latest creatinine in the patient's lab results (`GET /api/patients/:id/egfr`). |
+| Five separate vital thresholds, no combined score | NEWS2 in `server/modules/ews.js`, scored on every set of triage vitals, stored on the row, red flags raised as alarms, `GET /api/patients/:id/ews` (with trend) and `GET /api/ews/board` for the whole day, worst first. |
+| No line across visits | `GET /api/patients/:id/trends` and `/trends/:analyte`: every numeric lab value becomes a series with first, latest, change and the reference range. Handles both the lab's array shape and plain name→value maps. |
+| Branch numbers were placeholders | `/api/branches` computes appointments, patients and revenue per branch from real rows; `/api/branches/truth` is the same view with the date spelled out. Nothing is hardcoded any more. |
+| No shift cash reconciliation | `cash_shifts` table, `GET /api/cash/shift` (expected cash from the payments actually recorded, cash in minus expenses and refunds, split by mode), `POST /api/cash/shift/close` with denominations, counted vs expected, variance, handover and note. A variance of Rs 1 or more also goes out on push. |
+| Claims had no documents | `claim_documents` table with `POST /api/claims/:id/documents` (8 MB, base64), list and `GET /api/claim-documents/:id/file`. Preauth, discharge summary, bills. |
+| Audit said what, not how much | `audit_log.before_json` / `after_json`, filled on payments, and `GET /api/audit/diffs` returns both values so a changed amount is explainable. |
+| New screens were English-only | 238 Hindi and 127 Hinglish strings added for the Ops centre, the clinical cards and the front desk. |
+| Duplicate patients split the history | `GET /api/patient-duplicates` finds the same person filed twice (same phone plus same name or same age and gender); `POST /api/patients/merge` moves appointments, visits, invoices, vitals, lab orders, prescriptions, documents, captures, readings, messages, claims and wallet to the surviving record and retires the duplicate. Dry run supported. |
+| A full slot was a lost patient | `waitlist` table with priority ordering (emergency, senior, VIP, follow-up, normal), `POST /api/waitlist`, `POST /api/waitlist/offer` to give the next cancellation to the first in line (with a push), and `POST /api/waitlist/:id/done`. |

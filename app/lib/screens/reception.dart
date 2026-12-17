@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'waitlist.dart';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:signature/signature.dart';
@@ -66,6 +67,8 @@ class _ReceptionHomeState extends State<ReceptionHome> {
               FilledButton.icon(onPressed: _register, icon: const Icon(Icons.person_add_alt_1_rounded, size: 18), label: Text(I18n.t('New patient'))),
             ],
           ),
+          const WaitlistCard(),
+          const SizedBox(height: 16),
           LayoutBuilder(builder: (c, box) {
             final cols = box.maxWidth > 900 ? 4 : 2;
             return GridView.count(

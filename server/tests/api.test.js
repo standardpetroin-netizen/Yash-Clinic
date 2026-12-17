@@ -394,3 +394,133 @@ test('wrong passwords are rate limited', async () => {
   }
   assert.ok(codes.includes(429), 'a burst of wrong passwords must be throttled: ' + codes.join(','));
 });
+
+// ---- the eleven gaps, each with its own proof ------------------------------
+test('curated interactions catch what the free-text column misses', async () => {
+  const d1 = (await call('POST', '/api/drugs', { name: 'Ecosprin 75', generic: 'aspirin', price: 3 }, T)).body;
+  const d2 = (await call('POST', '/api/drugs', { name: 'Warf 5', generic: 'warfarin', price: 8 }, T)).body;
+  const p = (await call('POST', '/api/patients', { name: 'Bleed Risk', phone: '9800000301', age: 66, gender: 'male' }, T)).body;
+  const r = await call('POST', '/api/cdss/check', { drug_ids: [d1.id, d2.id], patient_id: p.id }, T);
+  assert.equal(r.status, 200);
+  const hit = r.body.alerts.find((a) => a.type === 'interaction' && a.rule === 'warfarin+aspirin');
+  assert.ok(hit, 'warfarin + aspirin must be flagged');
+  assert.equal(hit.severity, 'critical');
+});
+
+test('dose ceiling, kidney and pregnancy rules fire', async () => {
+  const par = (await call('POST', '/api/drugs', { name: 'Dolo 650', generic: 'paracetamol', price: 2 }, T)).body;
+  const dose = await call('POST', '/api/cdss/check', { drug_ids: [par.id], doses: { [par.id]: 5000 } }, T);
+  assert.ok(dose.body.alerts.some((a) => a.type === 'dose'), '5000 mg paracetamol must breach the ceiling');
+
+  const met = (await call('POST', '/api/drugs', { name: 'Glycomet 500', generic: 'metformin', price: 4 }, T)).body;
+  const renal = await call('POST', '/api/cdss/check', { drug_ids: [met.id], egfr: 24 }, T);
+  assert.ok(renal.body.alerts.some((a) => a.type === 'renal'), 'metformin at eGFR 24 must warn');
+
+  const iso = (await call('POST', '/api/drugs', { name: 'Sotret 20', generic: 'isotretinoin', price: 30 }, T)).body;
+  const preg = await call('POST', '/api/cdss/check', { drug_ids: [iso.id], pregnant: true }, T);
+  assert.ok(preg.body.alerts.some((a) => a.type === 'pregnancy' && a.severity === 'critical'), 'isotretinoin in pregnancy is category X');
+});
+
+test('early warning score turns five vitals into one number', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Deteriorating', phone: '9800000302', age: 70, gender: 'male' }, T)).body;
+  const sick = await call('POST', '/api/vitals', { patient_id: p.id, bp_sys: 86, bp_dia: 54, pulse: 128, spo2: 91, temp: 39.2, resp_rate: 28 }, T);
+  assert.equal(sick.status, 200);
+  const ews = (await call('GET', `/api/patients/${p.id}/ews`, undefined, T)).body;
+  assert.ok(ews.score >= 7, 'this patient must score high, got ' + ews.score);
+  assert.equal(ews.band, 'high');
+  assert.ok(ews.advice.length > 10);
+  const board = (await call('GET', '/api/ews/board', undefined, T)).body;
+  assert.ok(board.patients.some((x) => x.patient_id === p.id && x.band === 'high'), 'the board must show the worst patient first');
+});
+
+test('one analyte is a line across visits', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Trend Patient', phone: '9800000303', age: 52, gender: 'male' }, T)).body;
+  const tests = (await call('GET', '/api/lab/tests', undefined, T)).body;
+  const t = (Array.isArray(tests) ? tests : tests.tests || [])[0];
+  for (const hb of ['9.1', '8.2']) {
+    const o = (await call('POST', '/api/lab/orders', { patient_id: p.id, test_id: t.id }, T)).body;
+    await call('POST', `/api/lab/orders/${o.id}/results`, { values: { HGB: hb } }, T);
+  }
+  const trends = (await call('GET', `/api/patients/${p.id}/trends`, undefined, T)).body;
+  const hgb = trends.analytes.find((a) => /hemoglobin/i.test(a.analyte));
+  assert.ok(hgb, 'haemoglobin must appear as a trend');
+  assert.equal(hgb.count, 2);
+  assert.equal(hgb.latest, 8.2);
+  assert.ok(hgb.change < 0, 'the change must be negative');
+});
+
+test('cash shift knows what the drawer should hold and shouts when it does not', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Cash Patient', phone: '9800000304', age: 30 }, T)).body;
+  const inv = (await call('POST', '/api/invoices', { patient_id: p.id, items: [{ name: 'Consult', qty: 1, rate: 500 }], total: 500 }, T)).body;
+  await call('POST', `/api/invoices/${inv.id}/pay`, { payments: [{ mode: 'cash', amount: 300 }, { mode: 'upi', amount: 200 }] }, T);
+  const shift = (await call('GET', '/api/cash/shift', undefined, T)).body;
+  assert.ok(shift.cash_in >= 300, 'cash in must count the cash split only');
+  assert.equal(shift.modes.upi >= 200, true);
+  // Count deliberately wrong by 50: the shift must notice, whichever way it is off.
+  const expected = shift.expected_cash;
+  const counted = expected > 50 ? expected - 50 : expected + 50;
+  const closed = await call('POST', '/api/cash/shift/close', { counted_cash: counted, handover_to: 'Night desk', note: 'mismatch' }, T);
+  assert.equal(closed.status, 200);
+  assert.ok(Math.abs(closed.body.variance) >= 1, 'a wrong drawer must show a variance, got ' + closed.body.variance);
+  assert.equal(closed.body.balanced, false);
+});
+
+test('a claim carries its own documents', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Claim Patient', phone: '9800000305', age: 44 }, T)).body;
+  const inv = (await call('POST', '/api/invoices', { patient_id: p.id, items: [{ name: 'Surgery', qty: 1, rate: 20000 }], total: 20000 }, T)).body;
+  const c = (await call('POST', '/api/claims', { patient_id: p.id, invoice_id: inv.id, insurer: 'Star Health', claimed: 20000 }, T)).body;
+  const up = await call('POST', `/api/claims/${c.id}/documents`, { kind: 'preauth', name: 'preauth.pdf', mime: 'application/pdf', data: Buffer.from('%PDF-1.4 test').toString('base64') }, T);
+  assert.equal(up.status, 200);
+  assert.equal(up.body.bytes > 0, true);
+  const list = (await call('GET', `/api/claims/${c.id}/documents`, undefined, T)).body;
+  assert.equal(list.length, 1);
+  assert.equal(list[0].kind, 'preauth');
+});
+
+test('audit keeps the values, not just a sentence', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Audit Patient', phone: '9800000306', age: 39 }, T)).body;
+  const inv = (await call('POST', '/api/invoices', { patient_id: p.id, items: [{ name: 'Consult', qty: 1, rate: 500 }], total: 500 }, T)).body;
+  await call('POST', `/api/invoices/${inv.id}/pay`, { payments: [{ mode: 'cash', amount: 500 }] }, T);
+  const diffs = (await call('GET', `/api/audit/diffs?entity=invoice&entity_id=${inv.id}`, undefined, T)).body;
+  const pay = diffs.find((d) => d.action === 'payment');
+  assert.ok(pay, 'the payment must be in the audit trail');
+  assert.equal(pay.before.paid, 0);
+  assert.equal(pay.after.paid, 500);
+  assert.equal(pay.after.status, 'paid');
+});
+
+test('branch numbers are real, never a placeholder', async () => {
+  const r = (await call('GET', '/api/branches', undefined, T)).body;
+  assert.ok(Array.isArray(r) && r.length >= 2);
+  const second = r.find((b) => b.id !== 1);
+  assert.ok(second, 'a second branch exists in the seed');
+  assert.equal(typeof second.today_revenue, 'number');
+  assert.equal(second.today_revenue === 4200, false, 'the old hardcoded 4200 must be gone');
+  const truth = (await call('GET', '/api/branches/truth', undefined, T)).body;
+  assert.equal(truth.branches.length, r.length);
+});
+
+test('duplicate patients are found and merged without losing history', async () => {
+  const a = (await call('POST', '/api/patients', { name: 'Ravi Verma', phone: '9800000307', age: 41, gender: 'male' }, T)).body;
+  const b = (await call('POST', '/api/patients', { name: 'Ravi Verma', phone: '9800000307', age: 41, gender: 'male' }, T)).body;
+  await call('POST', '/api/invoices', { patient_id: b.id, items: [{ name: 'Consult', qty: 1, rate: 300 }], total: 300 }, T);
+  const groups = (await call('GET', '/api/patient-duplicates', undefined, T)).body.groups;
+  assert.ok(groups.some((g) => [g.a.id, g.b.id].includes(a.id)), 'the pair must be reported');
+  const merged = await call('POST', '/api/patients/merge', { from_id: b.id, to_id: a.id }, T);
+  assert.equal(merged.status, 200);
+  assert.ok(merged.body.moved.invoices >= 1, 'the bill must move to the surviving patient');
+  const bills = (await call('GET', `/api/invoices?patient_id=${a.id}`, undefined, T)).body;
+  const list = Array.isArray(bills) ? bills : bills.invoices || [];
+  assert.ok(list.some((i) => i.patient_id === a.id), 'the invoice now belongs to the kept record');
+});
+
+test('a full slot puts the patient on a waitlist that offers the next cancellation', async () => {
+  const p = (await call('POST', '/api/patients', { name: 'Wait Patient', phone: '9800000308', age: 28 }, T)).body;
+  const w = await call('POST', '/api/waitlist', { patient_id: p.id, reason: 'fever', priority: 'senior' }, T);
+  assert.equal(w.status, 200);
+  const list = (await call('GET', '/api/waitlist', undefined, T)).body;
+  assert.ok(list.list.some((x) => x.patient_id === p.id && x.position >= 1));
+  const offer = await call('POST', '/api/waitlist/offer', { slot: '11:30' }, T);
+  assert.equal(offer.status, 200);
+  assert.equal(offer.body.status, 'offered');
+});

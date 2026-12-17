@@ -4,6 +4,7 @@ import '../core.dart';
 import '../design.dart';
 import 'rx.dart';
 import 'clinical_cards.dart';
+import 'trends.dart';
 import 'live.dart';
 import '../i18n.dart';
 
@@ -92,6 +93,10 @@ class _Patient360State extends State<Patient360> {
             4 => _reports(labs, docs, ecgs),
             5 => _bills(invoices, outstanding),
             _ => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  PatientEwsCard(patientId: widget.patientId),
+                  const SizedBox(height: 14),
+                  PatientTrendsCard(patientId: widget.patientId),
+                  const SizedBox(height: 14),
                   VaccinationCard(patientId: widget.patientId),
                   const SizedBox(height: 14),
                   GrowthCard(patientId: widget.patientId),

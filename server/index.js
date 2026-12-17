@@ -19,6 +19,7 @@ try {
   db = { prepare: fail, exec: fail, pragma: fail, transaction: fail };
 }
 const P = require('./protocols');
+const RXR = require('./modules/rxrules');
 const HW = require('./hardware');
 
 const SECRET = process.env.JWT_SECRET || 'yashclinic-dev-secret-change-me';
@@ -416,6 +417,23 @@ app.post('/api/vitals', auth(['nurse', 'doctor', 'reception']), (req, res) => {
     db.prepare("UPDATE appointments SET status='triaged' WHERE id=? AND status IN ('booked','waiting')").run(b.appointment_id);
     if (b.allergies !== undefined || b.chronic !== undefined) db.prepare('UPDATE patients SET allergies=COALESCE(?,allergies), chronic=COALESCE(?,chronic) WHERE id=?').run(b.allergies ?? null, b.chronic ?? null, b.patient_id);
   }
+  // Score every set of vitals so deterioration is visible as one number.
+  try {
+    const EWS = require('./ews');
+    const s = EWS.news2({ resp_rate: b.resp_rate, spo2: b.spo2, bp_sys: b.bp_sys, pulse: b.pulse, temp: b.temp, consciousness: b.consciousness, on_oxygen: b.on_oxygen });
+    if (s.score !== null) {
+      db.prepare('UPDATE vitals SET ews_score=?, ews_band=? WHERE id=?').run(s.score, s.band, r.lastInsertRowid);
+      if (s.red_flag && global.__alarms) {
+        const p = db.prepare('SELECT name, uhid FROM patients WHERE id=?').get(b.patient_id) || {};
+        global.__alarms.raise({
+          kind: 'ews', severity: s.band === 'high' ? 'critical' : 'warn',
+          title: `Early warning score ${s.score} · ${p.name || 'patient'}`,
+          body: s.advice, patient_id: b.patient_id || null, source: 'vitals',
+          reading: { ews: s.score, band: s.band, parts: s.parts },
+        });
+      }
+    }
+  } catch (e) { console.error('[ews]', (e && e.message) || e); }
   res.json(db.prepare('SELECT * FROM vitals WHERE id=?').get(r.lastInsertRowid));
 });
 app.get('/api/patients/:id/vitals', auth(), (req, res) => res.json(db.prepare('SELECT * FROM vitals WHERE patient_id=? ORDER BY id DESC LIMIT 50').all(req.params.id).map((v) => ({ ...v, complaints: parse(v.complaints, []), history: parse(v.history, {}) }))));
@@ -482,15 +500,44 @@ app.get('/api/drugs', auth(), (req, res) => {
   const rows = db.prepare(`SELECT d.*, COALESCE((SELECT SUM(qty) FROM drug_batches b WHERE b.drug_id=d.id AND b.expiry>date('now')),0) stock FROM drugs d WHERE d.name LIKE ? OR d.generic LIKE ? ORDER BY d.name LIMIT 25`).all(q, q);
   res.json(rows);
 });
+// The pharmacy catalogue: a new drug, with the interaction notes that the curated
+// rule engine reads alongside its own built-in table.
+app.post('/api/drugs', auth(['admin', 'pharmacy']), (req, res) => {
+  const b = req.body || {};
+  if (!b.name) return res.status(400).json({ error: 'Dawa ka naam chahiye' });
+  const r = db.prepare('INSERT INTO drugs(name,generic,form,strength,price,gst,drug_class,interacts,barcode) VALUES(?,?,?,?,?,?,?,?,?)')
+    .run(String(b.name).trim(), b.generic || null, b.form || 'tablet', b.strength || null, Number(b.price || 0), Number(b.gst ?? 12), b.drug_class || null, b.interacts || null, b.barcode || null);
+  audit(req.user.id, 'drug-add', 'drug', r.lastInsertRowid, b.name);
+  res.json(db.prepare('SELECT * FROM drugs WHERE id=?').get(r.lastInsertRowid));
+});
 app.get('/api/drugs/:id/substitutes', auth(), (req, res) => {
   const d = db.prepare('SELECT * FROM drugs WHERE id=?').get(req.params.id);
   res.json(db.prepare('SELECT * FROM drugs WHERE generic=? AND id!=? ORDER BY price').all(d.generic, d.id));
 });
 app.post('/api/cdss/check', auth(['doctor', 'pharmacy']), (req, res) => {
-  const { drug_ids = [], patient_id } = req.body || {};
+  const { drug_ids = [], patient_id, doses = {}, pregnant, age, creatinine, egfr } = req.body || {};
   const rows = drug_ids.length ? db.prepare(`SELECT * FROM drugs WHERE id IN (${drug_ids.map(() => '?').join(',')})`).all(...drug_ids) : [];
   const patient = patient_id ? db.prepare('SELECT * FROM patients WHERE id=?').get(patient_id) : null;
-  res.json({ alerts: P.checkInteractions(rows, patient) });
+  // The curated rule engine sits on top of the clinic's own free-text notes.
+  const gfr = Number(egfr || 0) || RXR.egfrFrom(creatinine, age || (patient && patient.age), patient && patient.gender);
+  const curated = RXR.checkRx(rows, patient || {}, { doses, pregnant, age, egfr: gfr });
+  res.json({ alerts: [...P.checkInteractions(rows, patient), ...curated], egfr: gfr });
+});
+
+// Kidney function for a patient, from the latest creatinine in their lab results.
+app.get('/api/patients/:id/egfr', auth(['doctor', 'nurse', 'admin']), (req, res) => {
+  const p = db.prepare('SELECT * FROM patients WHERE id=?').get(req.params.id);
+  if (!p) return res.status(404).json({ error: 'Patient nahi mila' });
+  const rows = db.prepare("SELECT results, created_at FROM lab_orders WHERE patient_id=? AND results IS NOT NULL ORDER BY id DESC LIMIT 40").all(p.id);
+  let creat = 0, at = null;
+  for (const r of rows) {
+    const parsed = parse(r.results, {}) || {};
+    const v = Object.entries(parsed).find(([k]) => /creat/i.test(k));
+    const n = v ? Number(String(v[1]).replace(/[^0-9.]/g, '')) : 0;
+    if (n > 0 && n < 25) { creat = n; at = r.created_at; break; }
+  }
+  const egfr = RXR.egfrFrom(creat, p.age, p.gender);
+  res.json({ patient_id: p.id, creatinine: creat || null, taken_at: at, egfr: egfr || null, band: egfr ? (egfr >= 90 ? 'G1' : egfr >= 60 ? 'G2' : egfr >= 45 ? 'G3a' : egfr >= 30 ? 'G3b' : egfr >= 15 ? 'G4' : 'G5') : null });
 });
 
 // ---------------- prescription + orders ----------------
@@ -505,7 +552,7 @@ app.post('/api/visits/:id/complete', auth(['doctor']), (req, res) => {
   const patient = db.prepare('SELECT * FROM patients WHERE id=?').get(v.patient_id);
   if (items.length) {
     const rows = db.prepare(`SELECT * FROM drugs WHERE id IN (${items.map(() => '?').join(',')})`).all(...items.map((i) => i.drug_id));
-    const alerts = P.checkInteractions(rows, patient);
+    const alerts = [...P.checkInteractions(rows, patient), ...RXR.checkRx(rows, patient, { age: patient && patient.age, doses: Object.fromEntries((items || []).map((i) => [i.drug_id, i.total_qty || i.days_qty || 0])) })];
     const crit = alerts.filter((a) => a.severity === 'critical' || a.severity === 'high');
     if (crit.length && !override) return res.status(409).json({ error: 'CDSS alert: prescription rok diya gaya', alerts });
   }
@@ -686,7 +733,11 @@ app.post('/api/invoices/:id/pay', auth(['reception', 'pharmacy']), (req, res) =>
     paid += Number(s.amount); pays.push({ mode: s.mode, amount: Number(s.amount), ref: s.ref || null, at: nowIso(), by: req.user.id });
   }
   const status = paid >= i.total - 0.001 ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
-  db.prepare('UPDATE invoices SET paid=?, payments=?, status=? WHERE id=?').run(paid, J(pays), status, i.id); res.json(invOut(db.prepare('SELECT * FROM invoices WHERE id=?').get(i.id)));
+  db.prepare('UPDATE invoices SET paid=?, payments=?, status=? WHERE id=?').run(paid, J(pays), status, i.id);
+  audit(req.user.id, 'payment', 'invoice', i.id, J({ paid: Number(paid) - Number(i.paid || 0), mode: splits.map((x) => x.mode).join('+') }));
+  db.prepare('UPDATE audit_log SET before_json=?, after_json=? WHERE id=(SELECT MAX(id) FROM audit_log)')
+    .run(J({ paid: i.paid, status: i.status }), J({ paid, status }));
+  res.json(invOut(db.prepare('SELECT * FROM invoices WHERE id=?').get(i.id)));
 });
 const myFamilyIds = (userId) => db.prepare('SELECT p.id FROM patients p JOIN patients me ON me.phone=p.phone WHERE me.user_id=?').all(userId).map((r) => r.id);
 // The patient's own money view: every bill for them and their family (same phone), newest first.
@@ -1040,6 +1091,8 @@ require('./hr')({ app, db, auth, audit, notify, today, J, parse });
 
 // clinical alarm engine: danger readings and impossible punches
 const alarms = require('./alerts')({ app, db, auth, audit, notify, J, parse, nowIso, jwt, SECRET });
+require('./modules/clinical2')({ app, db, auth, audit, J, parse, nowIso });
+require('./modules/ledger2')({ app, db, auth, audit, J, parse, nowIso, today });
 global.__alarms = alarms;
 
 // live device fabric, patient capture into the case study, and code/ABHA sign-in
@@ -1067,7 +1120,17 @@ app.post('/api/reviews', auth(['patient']), (req, res) => {
   res.json({ routed, google_url: rating >= 4 ? 'https://g.page/r/yash-clinic/review' : null });
 });
 app.get('/api/reviews', auth(['admin']), (req, res) => res.json(db.prepare('SELECT * FROM reviews ORDER BY id DESC').all()));
-app.get('/api/branches', auth(['admin']), (req, res) => res.json(db.prepare('SELECT * FROM branches').all().map((b) => ({ ...b, today_patients: b.id === 1 ? db.prepare('SELECT COUNT(*) c FROM appointments WHERE date=?').get(today()).c : 3, today_revenue: b.id === 1 ? db.prepare("SELECT COALESCE(SUM(paid),0) s FROM invoices WHERE date(created_at)=?").get(today()).s : 4200 }))));
+app.get('/api/branches', auth(['admin']), (req, res) => {
+  // Real numbers only. A branch with nothing today reports zero, never a placeholder.
+  const date = today();
+  const out = db.prepare('SELECT * FROM branches').all().map((b) => {
+    const appts = db.prepare('SELECT COUNT(*) c FROM appointments WHERE date=? AND COALESCE(branch_id,1)=?').get(date, b.id).c;
+    const rev = db.prepare('SELECT COALESCE(SUM(paid),0) s FROM invoices WHERE date(created_at)=? AND COALESCE(branch_id,1)=?').get(date, b.id).s;
+    const pats = db.prepare('SELECT COUNT(DISTINCT patient_id) c FROM appointments WHERE date=? AND COALESCE(branch_id,1)=?').get(date, b.id).c;
+    return { ...b, today_appointments: appts, today_patients: pats, today_revenue: Math.round(rev * 100) / 100 };
+  });
+  res.json(out);
+});
 app.get('/api/audit', auth(['admin']), (req, res) => res.json(db.prepare('SELECT a.*, u.name user_name FROM audit_log a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 200').all()));
 
 // Live pipeline for the whole clinic: every stage of the patient journey, every hardware feed,
