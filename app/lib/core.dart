@@ -12,9 +12,9 @@ const kBlueSoft = Color(0xFFE3EEFB);
 const kGradient = LinearGradient(colors: [Color(0xFF0C4EA2), Color(0xFF2E7BE6)], begin: Alignment.topLeft, end: Alignment.bottomRight);
 const kBrandDark = Color(0xFF083A7A);
 const kHeart = Color(0xFFE31C2D); // the crimson that carries the heart
-const kAccent = Color(0xFF00A6C0); // cyan highlight
+const kAccent = Color(0xFFE31C2D); // the crimson that carries the heart
 const kBg = Color(0xFFF4F8FF);
-const kInk = Color(0xFF0B1B3A);
+const kInk = Color(0xFF0A204B);
 const kMuted = Color(0xFF6B7A99);
 
 // Server URL: production default, overridable at build time or from the login screen.

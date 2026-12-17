@@ -52,8 +52,8 @@ class T {
   static const rLg = 22.0;
   static const rXl = 28.0;
 
-  static List<BoxShadow> get soft => [BoxShadow(color: const Color(0xFF0B1B3A).withValues(alpha: .05), blurRadius: 24, offset: const Offset(0, 8))];
-  static List<BoxShadow> get lift => [BoxShadow(color: const Color(0xFF0B1B3A).withValues(alpha: .10), blurRadius: 40, offset: const Offset(0, 18))];
+  static List<BoxShadow> get soft => [BoxShadow(color: const Color(0xFF0A204B).withValues(alpha: .05), blurRadius: 24, offset: const Offset(0, 8))];
+  static List<BoxShadow> get lift => [BoxShadow(color: const Color(0xFF0A204B).withValues(alpha: .10), blurRadius: 40, offset: const Offset(0, 18))];
 
   static BoxDecoration card({Color? color, double radius = rLg, bool border = true, List<BoxShadow>? shadow}) => BoxDecoration(
         color: color ?? surface,
