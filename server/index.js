@@ -169,6 +169,16 @@ app.get('/api/patients/lookup', auth(), (req, res) => {
   const rows = db.prepare(`SELECT * FROM patients WHERE phone LIKE ? OR uhid LIKE ? OR name LIKE ? OR abha_id LIKE ? ORDER BY id DESC LIMIT 20`).all(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
   res.json(rows.map(patientOut));
 });
+// The whole register, newest first: the bed board, the web console and any picker
+// need this without typing a search term first.
+app.get('/api/patients', auth(), (req, res) => {
+  const q = String(req.query.q || '').trim();
+  const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));
+  const rows = q
+    ? db.prepare('SELECT * FROM patients WHERE name LIKE ? OR phone LIKE ? OR uhid LIKE ? ORDER BY id DESC LIMIT ?').all(`%${q}%`, `%${q}%`, `%${q}%`, limit)
+    : db.prepare('SELECT * FROM patients ORDER BY id DESC LIMIT ?').all(limit);
+  res.json(rows.map(patientOut));
+});
 app.post('/api/patients', auth(['reception', 'nurse', 'doctor']), (req, res) => {
   const b = req.body || {};
   if (!b.name || !b.phone) return res.status(400).json({ error: 'Name aur mobile number zaroori hai' });

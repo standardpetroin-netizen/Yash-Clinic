@@ -751,3 +751,11 @@ test('the Firebase setup check names the step that is missing', async () => {
   assert.equal(test.status, 400, 'without credentials the self test must refuse, not pretend');
   assert.equal(test.body.reason, 'not_configured');
 });
+
+test('the patient register lists patients without a search term', async () => {
+  const r = await call('GET', '/api/patients?limit=5', undefined, T);
+  assert.equal(r.status, 200, 'the bed board picker needs a plain list');
+  assert.ok(Array.isArray(r.body));
+  assert.ok(r.body.length > 0);
+  assert.ok(r.body[0].name);
+});
