@@ -1,0 +1,43 @@
+# Builds an installable Yash Clinic .ipa on a Mac runner. No Apple account needed:
+# the build is unsigned and AltStore or Sideloadly re-signs it on the phone.
+name: iOS ipa
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  ipa:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Flutter packages and pods
+        working-directory: app
+        run: |
+          flutter pub get
+          cd ios && pod install --repo-update
+      - name: Build the iPhone app
+        working-directory: app
+        run: flutter build ios --release --no-codesign
+      - name: Pack the unsigned .ipa
+        working-directory: app
+        run: |
+          VERSION=$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R build/ios/iphoneos/Runner.app "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP" && zip -qry "$GITHUB_WORKSPACE/app/yash-clinic-$VERSION-unsigned.ipa" Payload
+          ls -l "$GITHUB_WORKSPACE/app/yash-clinic-$VERSION-unsigned.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yash-clinic-ipa
+          path: app/*.ipa
+      - name: Attach the .ipa to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${GITHUB_REF_NAME}" app/*.ipa --clobber
