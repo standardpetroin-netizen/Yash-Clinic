@@ -1354,7 +1354,7 @@ class SpecialityTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
           decoration: BoxDecoration(color: tint.withValues(alpha: .08), borderRadius: BorderRadius.circular(18), border: Border.all(color: tint.withValues(alpha: .14))),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Container(
@@ -1363,7 +1363,13 @@ class SpecialityTile extends StatelessWidget {
               child: Icon(icon, size: 21, color: tint),
             ),
             const SizedBox(height: 9),
-            Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: T.ink, height: 1.15)),
+            // One line, never "Cardiolo / gy": the label shrinks to fit its tile
+            // instead of wrapping, so the grid stays tidy at every width and in
+            // every language.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, textAlign: TextAlign.center, maxLines: 1, softWrap: false, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: T.ink, height: 1.15)),
+            ),
             if (count != null) ...[
               const SizedBox(height: 2),
               Text(count!, style: const TextStyle(fontSize: 9.5, color: T.muted, fontWeight: FontWeight.w600)),

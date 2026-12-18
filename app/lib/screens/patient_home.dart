@@ -45,7 +45,6 @@ class _PatientHomeState extends State<PatientHome> {
           final upcoming = l.where((a) => !['completed', 'cancelled'].contains(a['status'])).toList();
           final past = l.where((a) => a['status'] == 'completed').toList();
           final first = Api.user!['name'].toString().trim().split(' ').first;
-          final wide = MediaQuery.sizeOf(context).width > 720;
           return PageScroll(maxWidth: 960, children: [
             _Greeting(name: first),
             const SizedBox(height: 14),
@@ -72,13 +71,18 @@ class _PatientHomeState extends State<PatientHome> {
             else
               _UpcomingCard(a: Map.from(upcoming.first), onChanged: reload, onBook: () => _book(c)),
             SecBar(I18n.t('Specialities'), action: I18n.t('View details'), onAction: () => _book(c)),
-            GridView.count(
-              crossAxisCount: wide ? 6 : 4,
+            LayoutBuilder(builder: (c3, box) {
+              // Enough room for a whole word: a phone gets three tiles across
+              // instead of four, so Cardiology, Paediatrics and Pharmacy each
+              // read on one line.
+              final cols = (box.maxWidth / 108).floor().clamp(3, 6);
+              return GridView.count(
+              crossAxisCount: cols,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               crossAxisSpacing: 9,
               mainAxisSpacing: 9,
-              childAspectRatio: wide ? .92 : .78,
+              childAspectRatio: cols >= 6 ? .92 : (cols == 5 ? .95 : 1.02),
               children: [
                 SpecialityTile(icon: Icons.medical_services_outlined, label: I18n.t('General'), tint: T.brand, onTap: () => _book(c)),
                 SpecialityTile(icon: Icons.favorite_border_rounded, label: I18n.t('Cardiology'), tint: T.red, onTap: () => _book(c)),
@@ -87,7 +91,8 @@ class _PatientHomeState extends State<PatientHome> {
                 SpecialityTile(icon: Icons.biotech_outlined, label: I18n.t('Lab tests'), tint: T.cyan, onTap: () => _book(c)),
                 SpecialityTile(icon: Icons.medication_outlined, label: I18n.t('Pharmacy'), tint: T.green, onTap: () => _book(c)),
               ],
-            ),
+              );
+            }),
             SecBar(I18n.t('Popular doctors'), action: I18n.t('View all'), onAction: () => _book(c)),
             SizedBox(
               height: 200,
