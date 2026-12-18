@@ -188,6 +188,35 @@ app.post('/api/patients', auth(['reception', 'nurse', 'doctor']), (req, res) => 
   notify(p.phone, `Yash Clinic mein swagat hai ${p.name}! Aapka UHID: ${p.uhid}`, p.id);
   res.json(patientOut(p));
 });
+// An admin can remove a patient that was registered by mistake. Guarded by the
+// UHID so a stray tap cannot delete a record, and every dependent row goes with
+// it. Clinical history of OTHER patients is never touched.
+app.delete('/api/patients/:id', auth(['admin']), (req, res) => {
+  const p = db.prepare('SELECT * FROM patients WHERE id=?').get(req.params.id);
+  if (!p) return res.status(404).json({ error: 'Patient nahi mila' });
+  if ((req.query.confirm || '') !== p.uhid) return res.status(400).json({ error: 'Confirm karne ke liye UHID bhejein: ' + p.uhid });
+  const kids = ['appointments', 'vitals', 'visits', 'prescriptions', 'documents', 'lab_orders', 'pharmacy_orders',
+    'invoices', 'wallets', 'device_events', 'notifications', 'reviews', 'admissions', 'anc_cards', 'care_plans',
+    'claims', 'consents', 'feedback', 'med_administrations', 'problems', 'lab_rejections', 'outsourced_tests',
+    'data_requests', 'message_outbox'];
+  const removed = {};
+  db.exec('BEGIN');
+  try {
+    for (const t of kids) {
+      try { removed[t] = db.prepare(`DELETE FROM ${t} WHERE patient_id=?`).run(p.id).changes; } catch (e) { removed[t] = 'skip'; }
+    }
+    removed.appointment_requests = (() => { try { return db.prepare('DELETE FROM appointment_requests WHERE phone=?').run(p.phone).changes; } catch (e) { return 'skip'; } })();
+    removed.patients = db.prepare('DELETE FROM patients WHERE id=?').run(p.id).changes;
+    if (p.user_id) { try { db.prepare('DELETE FROM users WHERE id=?').run(p.user_id); } catch (e) {} }
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    return res.status(500).json({ error: 'Delete fail hua, kuch nahi badla: ' + e.message });
+  }
+  audit(req.user.id, 'delete', 'patient', p.id, `${p.name} (${p.uhid}) removed with its records`);
+  res.json({ ok: true, removed });
+});
+
 app.get('/api/patients/:id', auth(), (req, res) => {
   const p = db.prepare('SELECT * FROM patients WHERE id=?').get(req.params.id);
   if (p) audit(req.user.id, 'view', 'patient', p.id, req.user.role + ' opened the record');
