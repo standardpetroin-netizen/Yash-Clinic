@@ -185,6 +185,22 @@ function labReportPdf(o) {
     rows: rows.length ? rows : [['Results pending', '-', '-', '-']],
     align: ['left', 'left', 'left', 'center'],
   });
+  // An X-ray, a USG or an ECG has no parameter table: the report is the written
+  // findings and impression, so it is printed in full instead of "Results pending".
+  let wy = ty + 8;
+  if (o.findings) {
+    d.text('FINDINGS', 40, wy + 6, { size: 8.5, bold: true, color: MUTED });
+    d.paragraph(String(o.findings), 40, wy + 18, { size: 10, color: INK, width: 515 });
+    wy = d.y + 10;
+  }
+  if (o.impression) {
+    d.text('IMPRESSION', 40, wy + 6, { size: 8.5, bold: true, color: MUTED });
+    d.paragraph(String(o.impression), 40, wy + 18, { size: 10.5, bold: true, color: INK, width: 515 });
+    wy = d.y + 10;
+  }
+  if (o.attachment_count) {
+    d.text(`${o.attachment_count} film / scan file(s) attached in the app and the patient portal`, 40, wy + 6, { size: 8.5, color: MUTED });
+  }
   const abnormal = res.filter((r) => r.flag === 'H' || r.flag === 'L');
   if (abnormal.length) {
     d.rect(40, ty + 12, 515, 16 + abnormal.length * 12, { fill: '#FDECEA' });
@@ -350,6 +366,7 @@ function mount(app, ctx) {
     const d = db();
     const o = d.prepare('SELECT o.*, t.name test_name FROM lab_orders o LEFT JOIN lab_tests t ON t.id=o.test_id WHERE o.id=?').get(req.params.id);
     if (!o) return res.status(404).json({ error: 'Order not found' });
+    try { o.attachment_count = d.prepare('SELECT COUNT(*) n FROM lab_attachments WHERE order_id=?').get(o.id).n; } catch (_) { o.attachment_count = 0; }
     const p = d.prepare('SELECT * FROM patients WHERE id=?').get(o.patient_id) || {};
     if (req.user.role === 'patient') {
       const me = d.prepare('SELECT * FROM patients WHERE user_id=?').get(req.user.id);

@@ -243,9 +243,13 @@ module.exports = ({ app, db, auth, audit, J, parse, nowIso, today }) => {
     const p = db.prepare('SELECT * FROM patients WHERE id=?').get(pid);
     const rx = db.prepare('SELECT r.*, u.name doctor_name FROM prescriptions r LEFT JOIN users u ON u.id=r.doctor_id WHERE r.patient_id=? ORDER BY r.id DESC').all(pid)
       .map((r) => ({ id: r.id, at: r.created_at, doctor: r.doctor_name, items: parse(r.items, []) }));
+    let att = {};
+    try { att = Object.fromEntries(db.prepare('SELECT order_id, COUNT(*) n FROM lab_attachments GROUP BY order_id').all().map((r) => [r.order_id, r.n])); } catch (_) {}
     const lab = db.prepare(`SELECT o.*, t.name test_name FROM lab_orders o LEFT JOIN lab_tests t ON t.id=o.test_id
       WHERE o.patient_id=? ORDER BY o.id DESC`).all(pid)
-      .map((o) => ({ id: o.id, test: o.test_name, status: o.status, at: o.created_at, results: parse(o.results, null) }));
+      .map((o) => ({ id: o.id, test: o.test_name, status: o.status, at: o.created_at, reported_at: o.reported_at,
+        findings: o.findings || null, impression: o.impression || null, reported_by: o.reported_by_name || null,
+        attachment_count: att[o.id] || 0, results: parse(o.results, null) }));
     const docs = db.prepare('SELECT id, kind, title, created_at FROM documents WHERE patient_id=? ORDER BY id DESC').all(pid);
     const consents = db.prepare('SELECT id, kind, title, signed_at FROM consents WHERE patient_id=? ORDER BY id DESC').all(pid);
     const st = statement(pid);

@@ -1978,7 +1978,8 @@ tbody tr:hover{background:#FAFCFF}
       c.appendChild(tbl(['Order','Patient','Test','Status',''], open.slice(0,40).map(function(o){
         var act = el('div');
         if (o.status==='ordered') act.appendChild(btn('Collect','ghost',function(){ api('/api/lab/orders/'+o.id+'/collect',{method:'POST',body:{}}).then(function(){ toast('Collected'); loadDesks(); }).catch(function(e){ toast(e.message); }); }));
-        act.appendChild(btn('Results','primary',function(){ labResults(o); }));
+        act.appendChild(btn(o.report_kind==='imaging' ? 'Write report' : 'Results','primary',function(){ o.report_kind==='imaging' ? labTextReport(o) : labResults(o); }));
+        if (o.report_kind==='imaging') act.appendChild(btn('Attach film','ghost',function(){ labAttach(o); }));
         return trow(['#'+o.id, o.patient_name||'—', o.test_name||o.test_id, o.status, act]);
       })));
     }).catch(function(e){ deskCard(body,'Lab desk', e.message); });
@@ -2003,6 +2004,47 @@ tbody tr:hover{background:#FAFCFF}
     }));
     c.appendChild(btn('← Back','ghost',function(){ desk.tab='labdesk'; loadDesks(); }));
     body.appendChild(c);
+  }
+
+  // An X-ray, a USG or an ECG reading is reported in words, with the film attached.
+  function labTextReport(o){
+    var body = $('deskBody'); body.innerHTML='';
+    var c = card('Report for ' + (o.patient_name||'') + ' · ' + (o.test_name||('test '+o.test_id)));
+    var f = document.createElement('textarea'); f.rows=6; f.value = o.findings || '';
+    var i = document.createElement('textarea'); i.rows=3; i.value = o.impression || '';
+    var by = document.createElement('input'); by.value = (o.reported_by_name || '');
+    c.appendChild(field('Findings', f));
+    c.appendChild(field('Impression', i));
+    c.appendChild(field('Reported by', by));
+    c.appendChild(btn('Save the report','primary',function(){
+      api('/api/lab/orders/'+o.id+'/report-text',{method:'POST',body:{findings:f.value, impression:i.value, reported_by:by.value}}).then(function(){
+        toast('Report ready for the doctor and the patient');
+        var b2 = $('deskBody'); b2.innerHTML='';
+        var c2 = card('Report ready');
+        c2.appendChild(btn('Open report PDF','primary',function(){ openDoc('/api/lab/orders/'+o.id+'/report.pdf'); }));
+        c2.appendChild(btn('Attach the film','ghost',function(){ labAttach(o); }));
+        c2.appendChild(btn('← Lab desk','ghost',function(){ desk.tab='labdesk'; loadDesks(); }));
+        b2.appendChild(c2);
+      }).catch(function(e){ toast(e.message); });
+    }));
+    c.appendChild(btn('← Back','ghost',function(){ desk.tab='labdesk'; loadDesks(); }));
+    body.appendChild(c);
+  }
+
+  function labAttach(o){
+    var inp = document.createElement('input'); inp.type='file'; inp.accept='image/*,application/pdf';
+    inp.onchange = function(){
+      var file = inp.files && inp.files[0]; if (!file) return;
+      if (file.size > 8*1024*1024) { toast('File 8 MB se badi hai'); return; }
+      var fr = new FileReader();
+      fr.onload = function(){
+        api('/api/lab/orders/'+o.id+'/attach',{method:'POST',body:{title:o.test_name||'Film', mime:file.type||'image/jpeg', file:fr.result}})
+          .then(function(){ toast('Film attached'); desk.tab='labdesk'; loadDesks(); })
+          .catch(function(e){ toast(e.message); });
+      };
+      fr.readAsDataURL(file);
+    };
+    inp.click();
   }
 
   function loadPharm(body){ body = body || $('pharmBody');

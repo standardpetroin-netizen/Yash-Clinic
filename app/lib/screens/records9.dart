@@ -43,13 +43,48 @@ class _MyRecordsCardState extends State<MyRecordsCard> {
               TextButton(onPressed: () => _open(c, '/api/my/prescriptions/${r['id']}/pdf'), child: Text(I18n.t('Open'))),
             ]),
           for (final l in labs.take(6))
-            Row(children: [
-              const Icon(Icons.science_outlined, size: 18, color: T.violet),
-              const SizedBox(width: 10),
-              Expanded(child: Text('${l['test'] ?? I18n.t('Test')} • ${l['status']}', style: Tx.small)),
-              if (l['status'] == 'reported')
-                TextButton(onPressed: () => _open(c, '/api/my/lab/${l['id']}/report.pdf'), child: Text(I18n.t('Report'))),
-            ]),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon((l['impression'] ?? '').toString().isNotEmpty ? Icons.image_search_rounded : Icons.science_outlined, size: 18, color: T.violet),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('${l['test'] ?? I18n.t('Test')} • ${l['status']}', style: Tx.small)),
+                  if (l['status'] == 'reported')
+                    TextButton(onPressed: () => _open(c, '/api/my/lab/${l['id']}/report.pdf'), child: Text(I18n.t('Report'))),
+                ]),
+                // An X-ray or USG report reads as an impression, not a table.
+                if ((l['impression'] ?? '').toString().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 28, top: 2),
+                    child: Text('${l['impression']}', style: Tx.tiny.copyWith(color: T.ink)),
+                  ),
+                if ((l['findings'] ?? '').toString().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 28, top: 2),
+                    child: Text('${l['findings']}', style: Tx.tiny, maxLines: 3, overflow: TextOverflow.ellipsis),
+                  ),
+                if ((l['attachment_count'] ?? 0) > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 20),
+                    child: TextButton.icon(
+                      onPressed: () async {
+                        try {
+                          final rows = List.from(await Api.get('/api/my/lab'));
+                          final mine = rows.firstWhere((x) => x['id'] == l['id'], orElse: () => null);
+                          final atts = mine == null ? [] : List.from(mine['attachments'] ?? []);
+                          if (atts.isEmpty) return;
+                          _open(c, '/api/lab/attachments/${atts.first['id']}/file');
+                        } on ApiError catch (e) {
+                          toast(c, e.message, error: true);
+                        }
+                      },
+                      icon: const Icon(Icons.image_outlined, size: 16),
+                      label: Text('${l['attachment_count']} ${I18n.t('film(s) attached')}'),
+                    ),
+                  ),
+              ]),
+            ),
         ],
       ]),
     );

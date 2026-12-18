@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../i18n.dart';
 import '../core.dart';
@@ -420,6 +422,41 @@ class _LabScreenState extends State<LabScreen> {
                         ]),
                       ),
                     ],
+                    if ((o['findings'] ?? '').toString().isNotEmpty || (o['impression'] ?? '').toString().isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: T.brandSofter.withValues(alpha: .5), borderRadius: BorderRadius.circular(T.r), border: Border.all(color: T.line)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          if ((o['findings'] ?? '').toString().isNotEmpty) ...[
+                            Text(I18n.t('Findings'), style: Tx.label),
+                            const SizedBox(height: 3),
+                            Text('${o['findings']}', style: Tx.small),
+                            const SizedBox(height: 8),
+                          ],
+                          if ((o['impression'] ?? '').toString().isNotEmpty) ...[
+                            Text(I18n.t('Impression'), style: Tx.label),
+                            const SizedBox(height: 3),
+                            Text('${o['impression']}', style: Tx.h3.copyWith(fontSize: 13)),
+                          ],
+                          if ((o['reported_by_name'] ?? '').toString().isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text('${I18n.t('Reported by')} ${o['reported_by_name']}', style: Tx.tiny),
+                          ],
+                        ]),
+                      ),
+                    ],
+                    if ((o['attachment_count'] ?? 0) > 0) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          onPressed: () => _openFilms(context, Map.from(o)),
+                          icon: const Icon(Icons.image_search_rounded, size: 17),
+                          label: Text('${o['attachment_count']} ${I18n.t('film(s) attached')}'),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     Row(children: [
                       if (o['status'] == 'reported')
@@ -441,11 +478,21 @@ class _LabScreenState extends State<LabScreen> {
                         const SizedBox(width: 8),
                         FilledButton.icon(
                           onPressed: () async {
-                            final ok = await sheet<bool>(context, (x) => ResultEntry(order: Map.from(o)), full: true);
+                            final imaging = (o['report_kind'] ?? 'pathology') == 'imaging';
+                            final ok = await sheet<bool>(context,
+                                (x) => imaging ? ImagingReport(order: Map.from(o)) : ResultEntry(order: Map.from(o)), full: true);
                             if (ok == true) reload();
                           },
-                          icon: const Icon(Icons.edit_note_rounded, size: 18),
-                          label: Text(I18n.t('Enter result')),
+                          icon: Icon((o['report_kind'] ?? 'pathology') == 'imaging' ? Icons.draw_outlined : Icons.edit_note_rounded, size: 18),
+                          label: Text((o['report_kind'] ?? 'pathology') == 'imaging' ? I18n.t('Write report') : I18n.t('Enter result')),
+                        ),
+                      ],
+                      if (!widget.readOnly && (o['report_kind'] ?? 'pathology') == 'imaging' && o['status'] != 'reported') ...[
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: () => _attachFilm(context, Map.from(o), reload),
+                          icon: const Icon(Icons.attach_file_rounded, size: 17),
+                          label: Text(I18n.t('Attach film')),
                         ),
                       ],
                     ]),
@@ -454,6 +501,134 @@ class _LabScreenState extends State<LabScreen> {
               ),
         ]);
       });
+}
+
+/// Picks the film (a photo of the X-ray, a USG printout, a PDF) and attaches it to
+/// the order, so the doctor and the patient open the same image.
+Future<void> _attachFilm(BuildContext context, Map order, VoidCallback reload) async {
+  final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp']);
+  if (picked.isEmpty) return;
+  final f = picked.first;
+  final bytes = await f.readAsBytes();
+  if (bytes.isEmpty) return;
+  if (bytes.length > 8 * 1024 * 1024) {
+    if (context.mounted) toast(context, I18n.t('File 8 MB se badi hai'), error: true);
+    return;
+  }
+  final ext = (f.extension ?? '').toLowerCase();
+  final mime = ext == 'pdf' ? 'application/pdf' : 'image/${ext == 'png' ? 'png' : ext == 'webp' ? 'webp' : 'jpeg'}';
+  try {
+    await Api.post('/api/lab/orders/${order['id']}/attach', {
+      'title': '${order['test_name'] ?? 'Film'}',
+      'mime': mime,
+      'file': 'data:$mime;base64,${base64Encode(bytes)}',
+    });
+    reload();
+    if (context.mounted) toast(context, I18n.t('Film attached to the report'));
+  } on ApiError catch (e) {
+    if (context.mounted) toast(context, e.message, error: true);
+  }
+}
+
+/// Opens the films of one order in the browser / gallery.
+Future<void> _openFilms(BuildContext context, Map order) async {
+  try {
+    final rows = List.from(await Api.get('/api/lab/orders/${order['id']}/attachments'));
+    if (!context.mounted) return;
+    if (rows.isEmpty) {
+      toast(context, I18n.t('No film attached yet'), error: true);
+      return;
+    }
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: const EdgeInsets.fromLTRB(18, 16, 18, 6), child: Text('${order['test_name']} · ${I18n.t('films')}', style: Tx.h2)),
+          for (final a in rows)
+            ListTile(
+              leading: IconChip((a['mime'] ?? '').toString().contains('pdf') ? Icons.picture_as_pdf_outlined : Icons.image_outlined, color: T.brand, size: 38),
+              title: Text('${a['title'] ?? 'Film'}'),
+              subtitle: Text('${((a['bytes'] ?? 0) / 1024).round()} KB'),
+              trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+              onTap: () => openDoc(context, '/api/lab/attachments/${a['id']}/file'),
+            ),
+          const SizedBox(height: 10),
+        ]),
+      ),
+    );
+  } on ApiError catch (e) {
+    if (context.mounted) toast(context, e.message, error: true);
+  }
+}
+
+/// The report an X-ray, a USG or an ECG needs: findings, impression and a name.
+class ImagingReport extends StatefulWidget {
+  final Map order;
+  const ImagingReport({super.key, required this.order});
+  @override
+  State<ImagingReport> createState() => _ImagingReportState();
+}
+
+class _ImagingReportState extends State<ImagingReport> {
+  final findings = TextEditingController();
+  final impression = TextEditingController();
+  final by = TextEditingController(text: (Api.user?['name'] ?? '').toString());
+  bool busy = false;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(title: Text('${widget.order['test_name']}'), leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context))),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: FilledButton(
+              onPressed: busy ? null : () async {
+                if (findings.text.trim().length < 3 && impression.text.trim().length < 3) {
+                  toast(context, I18n.t('Findings ya impression likhein'), error: true);
+                  return;
+                }
+                setState(() => busy = true);
+                try {
+                  await Api.post('/api/lab/orders/${widget.order['id']}/report-text', {
+                    'findings': findings.text.trim(),
+                    'impression': impression.text.trim(),
+                    'reported_by': by.text.trim(),
+                  });
+                  if (context.mounted) {
+                    toast(context, I18n.t('Report ready for the doctor and the patient'));
+                    Navigator.pop(context, true);
+                  }
+                } on ApiError catch (e) {
+                  if (context.mounted) toast(context, e.message, error: true);
+                }
+                if (mounted) setState(() => busy = false);
+              },
+              child: busy
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                  : Text(I18n.t('Save the report')),
+            ),
+          ),
+        ),
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          Text('${widget.order['patient_name']} • ${widget.order['uhid']} • ${widget.order['age'] ?? '-'} ${I18n.t('yrs')} ${widget.order['gender'] ?? ''}', style: Tx.tiny),
+          const SizedBox(height: 14),
+          TextField(controller: findings, maxLines: 6, decoration: InputDecoration(labelText: I18n.t('Findings'), alignLabelWithHint: true, hintText: I18n.t('What the film shows, in plain words'))),
+          const SizedBox(height: 12),
+          TextField(controller: impression, maxLines: 3, decoration: InputDecoration(labelText: I18n.t('Impression'), alignLabelWithHint: true, hintText: I18n.t('The one-line conclusion'))),
+          const SizedBox(height: 12),
+          TextField(controller: by, decoration: InputDecoration(labelText: I18n.t('Reported by'), prefixIcon: const Icon(Icons.badge_outlined))),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: () => _attachFilm(context, widget.order, () {}),
+            icon: const Icon(Icons.attach_file_rounded, size: 18),
+            label: Text(I18n.t('Attach the film or scan (photo / PDF)')),
+          ),
+          const SizedBox(height: 8),
+          Text(I18n.t('The doctor sees this on Lab Results, the patient sees it in My papers, and it prints on the report PDF.'),
+              style: Tx.tiny),
+        ]),
+      );
 }
 
 class ResultEntry extends StatefulWidget {

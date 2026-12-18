@@ -91,7 +91,10 @@ function encryptDataUri(dataUri) {
 function decryptToBuffer(stored) {
   const s = String(stored || '');
   if (!s.startsWith(ENC_PREFIX)) return Buffer.from(s.replace(/^data:[^,]+,/, ''), 'base64');
-  const [, head, iv, tag, data] = s.slice(ENC_PREFIX.length).split('|');
+  // encryptDataUri writes four parts: head|iv|tag|data. A leading hole here shifted
+  // every part by one, so every encrypted upload (prescription photos, X-ray films)
+  // failed to open with "Invalid authentication tag length".
+  const [, iv, tag, data] = s.slice(ENC_PREFIX.length).split('|');
   const decipher = crypto.createDecipheriv('aes-256-gcm', docKey(), Buffer.from(iv, 'base64'));
   decipher.setAuthTag(Buffer.from(tag, 'base64'));
   return Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]);

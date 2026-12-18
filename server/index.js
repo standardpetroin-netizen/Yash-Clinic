@@ -730,8 +730,15 @@ app.post('/api/pharmacy/sale', auth(['pharmacy']), (req, res) => {
 app.get('/api/lab/tests', auth(), (req, res) => res.json(db.prepare('SELECT * FROM lab_tests').all().map((t) => ({ ...t, params: parse(t.params, []) }))));
 app.get('/api/lab/orders', auth(['lab', 'doctor']), (req, res) => {
   const st = req.query.status;
-  const rows = db.prepare(`SELECT o.*, t.name test_name, t.params, p.name patient_name, p.uhid, p.age, p.gender FROM lab_orders o JOIN lab_tests t ON t.id=o.test_id JOIN patients p ON p.id=o.patient_id ${st ? 'WHERE o.status=?' : ''} ORDER BY o.id DESC LIMIT 100`).all(...(st ? [st] : []));
-  res.json(rows.map((o) => ({ ...o, params: parse(o.params, []), results: parse(o.results, null) })));
+  const rows = db.prepare(`SELECT o.*, t.name test_name, t.params, t.kind test_kind, p.name patient_name, p.uhid, p.age, p.gender FROM lab_orders o JOIN lab_tests t ON t.id=o.test_id JOIN patients p ON p.id=o.patient_id ${st ? 'WHERE o.status=?' : ''} ORDER BY o.id DESC LIMIT 100`).all(...(st ? [st] : []));
+  let att = {};
+  try { att = Object.fromEntries(db.prepare('SELECT order_id, COUNT(*) n FROM lab_attachments GROUP BY order_id').all().map((r) => [r.order_id, r.n])); } catch (_) {}
+  res.json(rows.map((o) => {
+    const params = parse(o.params, []);
+    // A test with no numeric parameters (X-ray, USG, ECG reading) is reported in words.
+    const reportKind = o.test_kind === 'imaging' || params.length === 0 ? 'imaging' : 'pathology';
+    return { ...o, params, results: parse(o.results, null), report_kind: reportKind, attachment_count: att[o.id] || 0 };
+  }));
 });
 app.post('/api/lab/orders', auth(['doctor', 'reception', 'lab']), (req, res) => {
   const { patient_id, test_id, visit_id } = req.body; const bc = 'LB' + Date.now().toString().slice(-7);
@@ -752,7 +759,9 @@ app.post('/api/lab/orders/:id/results', auth(['lab']), (req, res) => {
 });
 app.get('/api/lab/orders/:id/report', auth(), (req, res) => {
   const o = db.prepare('SELECT o.*, t.name test_name FROM lab_orders o JOIN lab_tests t ON t.id=o.test_id WHERE o.id=?').get(req.params.id);
-  res.json({ ...o, results: parse(o.results, []), patient: patientOut(db.prepare('SELECT * FROM patients WHERE id=?').get(o.patient_id)), clinic: db.prepare('SELECT * FROM clinics WHERE id=1').get() });
+  let attachments = [];
+  try { attachments = db.prepare('SELECT id,title,mime,bytes,created_at FROM lab_attachments WHERE order_id=?').all(o.id); } catch (_) {}
+  res.json({ ...o, results: parse(o.results, []), attachments, patient: patientOut(db.prepare('SELECT * FROM patients WHERE id=?').get(o.patient_id)), clinic: db.prepare('SELECT * FROM clinics WHERE id=1').get() });
 });
 
 // ---------------- billing ----------------
@@ -1170,6 +1179,8 @@ VERIFY({ app, db, auth, audit, parse, nowIso, today });
 global.__drawQr = VERIFY.drawQr;
 require('./modules/backup2')({ app, db, auth, audit, nowIso });
 require('./modules/auditchain')({ app, db, auth, audit, nowIso });
+// Imaging and text reports (X-ray, USG, ECG interpretation) with the film attached.
+require('./modules/imaging')({ app, db, auth, audit, notify, J, parse, nowIso, patientOut });
 global.__alarms = alarms;
 
 // live device fabric, patient capture into the case study, and code/ABHA sign-in

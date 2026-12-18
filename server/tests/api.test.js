@@ -547,7 +547,8 @@ const freshVisit = async () => {
   lite.close();
   for (const b of busy) await call('POST', `/api/visits/${b.id}/complete`, { override: true }, dt);
   const p = (await call('POST', '/api/patients', { name: 'Doc Patient ' + Date.now(), phone: '98' + String(Date.now()).slice(-8), age: 36 }, T)).body;
-  const appt = (await call('POST', '/api/appointments', { patient_id: p.id, doctor_id: pick.id, date: '2026-12-17' }, T)).body;
+  const istToday = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+  const appt = (await call('POST', '/api/appointments', { patient_id: p.id, doctor_id: pick.id, date: istToday }, T)).body;
   if (appt && appt.id) await call('POST', '/api/vitals', { patient_id: p.id, appointment_id: appt.id, bp_sys: 120, bp_dia: 80, pulse: 76, spo2: 98, temp: 98.4 }, T);
   const cn = await call('POST', '/api/doctor/call-next', {}, dt);
   if (cn.body && cn.body.visit) return cn.body.visit;
@@ -896,4 +897,67 @@ test('a teleconsult room is one free Jitsi room per appointment, and only its ow
   assert.equal(other.status, 401, 'no token, no room');
   const noAppt = await call('POST', '/api/telemedicine/rooms', {}, doctorT);
   assert.equal(noAppt.status, 400);
+});
+
+// An X-ray, a USG or an ECG interpretation has no numeric parameters, so it must be
+// reportable in words, with the film attached, and it must reach the doctor and the
+// patient with the patient's details.
+test('an imaging test takes a written report and a film, and the patient can read it', async () => {
+  // fresh tokens: an earlier test logs everyone out everywhere
+  const codes = (await call('GET', '/api/staff/codes', undefined, T)).body;
+  const codeOf = (r) => (codes.find((c) => c.role === r) || {}).login_code;
+  const receptionT2 = (await call('POST', '/api/auth/code', { code: codeOf('reception') })).body.token;
+  const labT2 = (await call('POST', '/api/auth/code', { code: codeOf('lab') })).body.token;
+  const doctorT2 = (await call('POST', '/api/auth/code', { code: codeOf('doctor') })).body.token;
+  const pat = await call('POST', '/api/patients', { name: 'Imaging Test', phone: '9000000456', age: 41, gender: 'Female', aadhaar: '123456789012' }, receptionT2);
+  assert.equal(pat.status, 200);
+  const pid = pat.body.id;
+  const tests = await call('GET', '/api/lab/tests', undefined, labT2);
+  const xray = tests.body.find((t) => t.kind === 'imaging');
+  assert.ok(xray, 'an imaging test exists (Chest X-Ray / USG / ECG)');
+  const order = await call('POST', '/api/lab/orders', { patient_id: pid, test_id: xray.id }, labT2);
+  assert.equal(order.status, 200);
+  const oid = order.body.id;
+
+  // the worklist must tell the lab this test is written, not numeric
+  const list = await call('GET', '/api/lab/orders', undefined, labT2);
+  const row = list.body.find((o) => o.id === oid);
+  assert.equal(row.report_kind, 'imaging');
+  assert.equal(row.patient_name, 'Imaging Test');
+
+  const rep = await call('POST', `/api/lab/orders/${oid}/report-text`,
+    { findings: 'Bilateral lung fields clear. No focal consolidation.', impression: 'Normal chest X-ray.', reported_by: 'R. K. Sharma' }, labT2);
+  assert.equal(rep.status, 200);
+  assert.equal(rep.body.status, 'reported');
+
+  // a film attachment, the same data-uri shape the app sends
+  const png = 'data:image/png;base64,' + Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64').toString('base64');
+  const att = await call('POST', `/api/lab/orders/${oid}/attach`, { title: 'Chest X-Ray PA', mime: 'image/png', file: png }, labT2);
+  assert.equal(att.status, 200);
+  const full = await call('GET', `/api/lab/orders/${oid}/full`, undefined, doctorT2);
+  assert.equal(full.body.impression, 'Normal chest X-ray.');
+  assert.equal(full.body.attachments.length, 1);
+
+  // the doctor sees it on the report
+  const doc = await call('GET', `/api/lab/orders/${oid}/report`, undefined, doctorT2);
+  assert.equal(doc.body.impression, 'Normal chest X-ray.');
+  assert.equal(doc.body.attachments.length, 1);
+
+  // the report PDF prints the impression instead of an empty table
+  const pdf = await call('GET', `/api/lab/orders/${oid}/report.pdf`, undefined, doctorT2);
+  assert.equal(pdf.status, 200);
+  assert.ok(String(pdf.headers.get('content-type')).includes('pdf'));
+
+  // the patient's own records carry the impression and the film count
+  const code = await call('GET', `/api/patients/${pid}/login-code`, undefined, receptionT2);
+  const patientToken = (await call('POST', '/api/auth/patient-code', { code: code.body.code })).body.token;
+  assert.ok(patientToken, 'patient code login works');
+  const recs = await call('GET', '/api/my/records', undefined, patientToken);
+  const lab = recs.body.labs.find((l) => l.id === oid);
+  assert.equal(lab.impression, 'Normal chest X-ray.');
+  assert.equal(lab.attachment_count, 1);
+  const mine = await call('GET', '/api/my/lab', undefined, patientToken);
+  assert.equal(mine.body.find((l) => l.id === oid).attachments.length, 1);
+  const film = await call('GET', `/api/lab/attachments/${att.body.id}/file`, undefined, patientToken);
+  assert.equal(film.status, 200);
 });
