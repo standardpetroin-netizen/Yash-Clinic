@@ -9,6 +9,8 @@ Widget wrap(Widget child) => MaterialApp(
     );
 
 void main() {
+  columnRule();
+
   for (final label in ['Cardiology', 'Paediatrics', 'Pharmacy', 'Lab tests']) {
     testWidgets('$label stays on one line in a narrow tile', (tester) async {
       await tester.pumpWidget(wrap(SpecialityTile(icon: Icons.favorite_border_rounded, label: label)));
@@ -27,5 +29,15 @@ void main() {
     expect(tester.takeException(), isNull);
     final box = tester.getRect(find.byType(FittedBox).first);
     expect(box.width, lessThanOrEqualTo(78), reason: 'scaled into the tile, never spilling out');
+  });
+}
+
+void columnRule() {
+  test('a phone gets three speciality tiles across, a desktop up to six', () {
+    expect(specialityColumns(358), 3, reason: 'a 390px phone with padding');
+    expect(specialityColumns(300), 3, reason: 'never fewer than three');
+    expect(specialityColumns(500), 4);
+    expect(specialityColumns(900), 6);
+    expect(specialityColumns(1600), 6, reason: 'never more than six');
   });
 }

@@ -75,7 +75,7 @@ class _PatientHomeState extends State<PatientHome> {
               // Enough room for a whole word: a phone gets three tiles across
               // instead of four, so Cardiology, Paediatrics and Pharmacy each
               // read on one line.
-              final cols = (box.maxWidth / 108).floor().clamp(3, 6);
+              final cols = specialityColumns(box.maxWidth);
               return GridView.count(
               crossAxisCount: cols,
               shrinkWrap: true,

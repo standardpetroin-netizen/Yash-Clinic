@@ -1342,6 +1342,10 @@ class TrendCard extends StatelessWidget {
 }
 
 /// Tinted icon tile used in the speciality grid.
+/// How many speciality tiles fit across a given width. Three on a phone, so a
+/// whole word like "Paediatrics" fits on one line; up to six on a desktop.
+int specialityColumns(double width) => (width / 108).floor().clamp(3, 6);
+
 class SpecialityTile extends StatelessWidget {
   final IconData icon;
   final String label;
