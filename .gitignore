@@ -34,3 +34,10 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+
+# iOS build output
+dist/
+app/ios/Pods/
+app/ios/.symlinks/
+app/ios/Flutter/ephemeral/
+*.ipa
