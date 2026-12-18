@@ -332,16 +332,31 @@ module.exports = function mountLive({ app, db, auth, audit, notify, today, J, pa
 
   function issuePatientToken(p, phone) {
     let u = p.user_id ? db.prepare('SELECT * FROM users WHERE id=?').get(p.user_id) : null;
-    if (!u) u = db.prepare("SELECT * FROM users WHERE phone=? AND role='patient'").get(phone || p.phone);
     if (!u) {
-      const created = db.prepare("INSERT INTO users(name,phone,password,role) VALUES(?,?,?,'patient')").run(p.name, p.phone, bcrypt.hashSync('patient-' + p.id + '-code', 8));
-      u = { id: created.lastInsertRowid, name: p.name, phone: p.phone, role: 'patient' };
+      // users.phone is UNIQUE, and a family shares one mobile while a patient can be
+      // the doctor or the owner too. So a patient identity is never keyed on the
+      // phone alone: reuse a patient user that no other patient claims, and if the
+      // mobile is already taken, park the patient row on an internal suffix. The
+      // patient signs in with the code, never with this phone.
+      u = db.prepare(`SELECT u.* FROM users u WHERE u.phone=? AND u.role='patient'
+        AND NOT EXISTS (SELECT 1 FROM patients x WHERE x.user_id=u.id) ORDER BY u.id LIMIT 1`).get(phone || p.phone);
+    }
+    if (!u) {
+      const pw = bcrypt.hashSync('patient-' + p.id + '-code', 8);
+      let id;
+      try {
+        id = db.prepare("INSERT INTO users(name,phone,password,role) VALUES(?,?,?,'patient')").run(p.name, p.phone, pw).lastInsertRowid;
+      } catch (_) {
+        id = db.prepare("INSERT INTO users(name,phone,password,role) VALUES(?,?,?,'patient')").run(p.name, `${p.phone}-p${p.id}`, pw).lastInsertRowid;
+      }
+      u = { id, name: p.name, phone: p.phone, role: 'patient' };
       db.prepare('UPDATE patients SET user_id=? WHERE id=?').run(u.id, p.id);
     } else if (!p.user_id) {
       db.prepare('UPDATE patients SET user_id=? WHERE id=?').run(u.id, p.id);
     }
     const token = jwt.sign({ id: u.id, role: 'patient', name: u.name, patient_id: p.id }, SECRET, { expiresIn: '30d' });
-    return { token, user: { id: u.id, name: u.name, phone: u.phone, role: 'patient', patient_id: p.id } };
+    // always report the patient's real mobile, never the internal suffix
+    return { token, user: { id: u.id, name: u.name, phone: p.phone, role: 'patient', patient_id: p.id } };
   }
 
   // 10-character reception code sign-in

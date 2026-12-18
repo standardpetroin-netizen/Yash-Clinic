@@ -1281,6 +1281,7 @@ app.post('/api/admin/reset-demo-data', auth(['admin']), (req, res) => {
   db.exec('BEGIN');
   try {
     for (const t of tables) { try { before[t] = db.prepare(`SELECT COUNT(*) c FROM ${t}`).get().c; db.prepare(`DELETE FROM ${t}`).run(); } catch (e) { before[t] = 'skip'; } }
+    db.prepare("UPDATE patients SET user_id=NULL WHERE user_id IS NOT NULL").run();
     db.prepare("DELETE FROM users WHERE role='patient'").run();
     db.prepare("DELETE FROM settings WHERE key='upi_claims'").run();
     try { db.prepare("DELETE FROM sqlite_sequence WHERE name IN ('patients','appointments','visits','invoices','lab_orders','pharmacy_orders','vitals','documents','prescriptions')").run(); } catch (e) { /* no sequence table yet */ }

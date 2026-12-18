@@ -961,3 +961,38 @@ test('an imaging test takes a written report and a film, and the patient can rea
   const film = await call('GET', `/api/lab/attachments/${att.body.id}/file`, undefined, patientToken);
   assert.equal(film.status, 200);
 });
+
+// The owner is a patient of his own clinic and a family shares one mobile, so a
+// patient identity must never collide with a staff account on users.phone.
+test('a patient can sign in by code even when the mobile belongs to staff or a family member', async () => {
+  const codes = (await call('GET', '/api/staff/codes', undefined, T)).body;
+  const recT = (await call('POST', '/api/auth/code', { code: codes.find((c) => c.role === 'reception').login_code })).body.token;
+  const admin = (await call('GET', '/api/staff', undefined, T)).body.find((u) => u.role === 'admin');
+  assert.ok(admin && admin.phone, 'the admin has a phone on record');
+
+  // patient 1: same mobile as the admin
+  const p1 = (await call('POST', '/api/patients', { name: 'Owner As Patient', phone: admin.phone, aadhaar: '111122223333' }, recT)).body;
+  const code1 = (await call('GET', `/api/patients/${p1.id}/login-code`, undefined, recT)).body.code;
+  const r1 = await call('POST', '/api/auth/code', { code: code1 });
+  assert.equal(r1.status, 200, 'patient sign-in must not fail on a staff mobile');
+  assert.equal(r1.body.kind, 'patient');
+  assert.equal(r1.body.user.phone, admin.phone, 'the real mobile is reported back');
+  const mine1 = await call('GET', '/api/my/records', undefined, r1.body.token);
+  assert.equal(mine1.status, 200);
+
+  // patient 2: a second family member on the same mobile
+  const p2 = (await call('POST', '/api/patients', { name: 'Family Member', phone: admin.phone, aadhaar: '444455556666' }, recT)).body;
+  const code2 = (await call('GET', `/api/patients/${p2.id}/login-code`, undefined, recT)).body.code;
+  const r2 = await call('POST', '/api/auth/code', { code: code2 });
+  assert.equal(r2.status, 200, 'the second patient on the same mobile can sign in');
+  assert.equal(r2.body.kind, 'patient');
+  assert.notEqual(r1.body.user.id, r2.body.user.id, 'each patient keeps their own identity');
+  const mine2 = await call('GET', '/api/my/records', undefined, r2.body.token);
+  assert.equal(mine2.status, 200);
+  assert.equal(mine2.body.patient.name, 'Family Member', 'each patient sees only their own file');
+
+  // and the staff login for that mobile is untouched
+  const staff = await call('POST', '/api/auth/code', { code: codes.find((c) => c.role === 'admin').login_code });
+  assert.equal(staff.status, 200);
+  assert.equal(staff.body.kind, 'staff');
+});
